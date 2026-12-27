@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="440" viewBox="0 0 880 440" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+<title id="t">The first and last release look alike. The ones in between do not.</title>
+<desc id="d">Questions out of 300 with their source in the first five results, for 39 LanceDB releases from December 2024 to November 2026: 278 at first, 253 from 0.22.1, 146 from 0.24.0, 231 from 0.25.0, 277 from 0.25.3 and 282 in the last one.</desc>
+<style>.bg{fill:#fff}.ink{fill:#1f2328}.soft{fill:#59636e}.grid{stroke:#d1d9e0}.line{stroke:#0969da}.dot{fill:#0969da;stroke:#fff}@media (prefers-color-scheme:dark){.bg{fill:#0d1117}.ink{fill:#f0f6fc}.soft{fill:#9198a1}.grid{stroke:#3d444d}.line{stroke:#4493f8}.dot{fill:#4493f8;stroke:#0d1117}}</style>
+<rect class="bg" width="880" height="440"/>
+<text class="ink" x="56" y="36" font-size="20" font-weight="600">The first and last release look alike. The ones in between do not.</text>
+<text class="soft" x="56" y="62" font-size="14">Questions, out of 300, with their source in the first five results. LanceDB full-text search, default settings.</text>
+<line class="grid" x1="56" x2="840" y1="392.0" y2="392.0"/><text class="soft" x="46" y="396.0" font-size="12" text-anchor="end">0</text>
+<line class="grid" x1="56" x2="840" y1="296.0" y2="296.0"/><text class="soft" x="46" y="300.0" font-size="12" text-anchor="end">100</text>
+<line class="grid" x1="56" x2="840" y1="200.0" y2="200.0"/><text class="soft" x="46" y="204.0" font-size="12" text-anchor="end">200</text>
+<line class="grid" x1="56" x2="840" y1="104.0" y2="104.0"/><text class="soft" x="46" y="108.0" font-size="12" text-anchor="end">300</text>
+<text class="soft" x="84.2" y="420" font-size="12" text-anchor="middle">Jan 2025</text>
+<text class="soft" x="280.2" y="420" font-size="12" text-anchor="middle">Jul 2025</text>
+<text class="soft" x="479.4" y="420" font-size="12" text-anchor="middle">Jan 2026</text>
+<text class="soft" x="675.4" y="420" font-size="12" text-anchor="middle">Jul 2026</text>
+<path class="line" d="M56.0 125.1H98.2V125.1H124.2V125.1H144.8V125.1H157.8V125.1H158.9V125.1H175.1V125.1H207.6V125.1H236.8V149.1H250.9V149.1H268.2V251.8H289.9V251.8H306.1V251.8H328.9V251.8H350.5V170.2H371.1V170.2H387.4V170.2H419.8V126.1H462.1V126.1H480.5V126.1H502.1V126.1H506.5V126.1H518.4V126.1H519.5V126.1H521.6V126.1H559.5V126.1H563.9V126.1H575.8V126.1H637.5V126.1H638.6V126.1H676.5V126.1H705.7V122.2H718.7V122.2H742.5V122.2H759.9V122.2H781.5V122.2H805.3V121.3H840.0V121.3H840.0V121.3" fill="none" stroke-width="2"/>
+<circle class="dot" cx="56.0" cy="125.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="98.2" cy="125.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="124.2" cy="125.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="144.8" cy="125.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="157.8" cy="125.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="158.9" cy="125.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="175.1" cy="125.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="207.6" cy="125.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="236.8" cy="149.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="250.9" cy="149.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="268.2" cy="251.8" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="289.9" cy="251.8" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="306.1" cy="251.8" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="328.9" cy="251.8" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="350.5" cy="170.2" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="371.1" cy="170.2" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="387.4" cy="170.2" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="419.8" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="462.1" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="480.5" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="502.1" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="506.5" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="518.4" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="519.5" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="521.6" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="559.5" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="563.9" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="575.8" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="637.5" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="638.6" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="676.5" cy="126.1" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="705.7" cy="122.2" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="718.7" cy="122.2" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="742.5" cy="122.2" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="759.9" cy="122.2" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="781.5" cy="122.2" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="805.3" cy="121.3" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="840.0" cy="121.3" r="4" stroke-width="1.5"/>
+<circle class="dot" cx="840.0" cy="121.3" r="4" stroke-width="1.5"/>
+<text class="ink" x="56.0" y="149.1" font-size="14" font-weight="600">278</text><text class="soft" x="88.0" y="149.1" font-size="14">0.17.0</text>
+<text class="ink" x="146.8" y="154.1" font-size="14" font-weight="600">253</text><text class="soft" x="178.8" y="154.1" font-size="14">0.22.1</text>
+<text class="ink" x="178.2" y="256.8" font-size="14" font-weight="600">146</text><text class="soft" x="210.2" y="256.8" font-size="14">0.24.0</text>
+<text class="ink" x="358.5" y="194.2" font-size="14" font-weight="600">231</text><text class="soft" x="390.5" y="194.2" font-size="14">0.25.0</text>
+<text class="ink" x="423.8" y="150.1" font-size="14" font-weight="600">277</text><text class="soft" x="455.8" y="150.1" font-size="14">0.25.3</text>
+<text class="ink" x="762.0" y="145.3" font-size="14" font-weight="600">282</text><text class="soft" x="794.0" y="145.3" font-size="14">0.42.1</text>
+</svg>

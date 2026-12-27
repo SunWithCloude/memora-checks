@@ -55,7 +55,7 @@ export interface Fields {
 /** Ask your retriever every question, one at a time, and save the ranked IDs as JSON Lines. */
 export function record(
   path: string | URL,
-  cases: Map<string, Iterable<SourceId>> | Record<string, Iterable<SourceId>> | Iterable<string>,
+  cases: Map<string, SourceId | Iterable<SourceId>> | Record<string, SourceId | Iterable<SourceId>> | Iterable<string>,
   retrieve: (question: string) => Iterable<SourceId | null> | PromiseLike<Iterable<SourceId | null>>,
 ): Promise<void>;
 export function parse(content: string, fields?: Fields): Run;

@@ -1,6 +1,6 @@
-# The long guide
+# Extended guide
 
-Everything that does not fit on the [front page](../README.md): examples by stack, the reviewed baseline workflow, notebooks, agent skills and privacy.
+Examples by stack, the reviewed baseline workflow, notebooks, agent skills and privacy. For a shorter list, see the [documentation index](README.md).
 
 ## Start here
 
@@ -34,7 +34,9 @@ It checks which sources were retrieved, not the wording of the generated answer.
 ## Research
 
 - [Four retrieval changes on 3,672 public queries](../research/rank-v4/README.md): dense, hybrid and two rerankers against a keyword baseline.
-- [Swapping only the embedding model](../research/rank-v5/README.md): the same model in fp32 instead of quint8 already changes 363 first results.
+- [Swapping only the embedding model](../research/rank-v5/README.md): the same model in fp32 instead of quint8 changes 579 first results ([corrected from 363](../research/rank-v5/README.md#correction-december-26-2026)).
+- [Upgrading pgvector from 0.8 to 1.0](../research/pgvector-1-0/README.md): the same IVFFlat index finds 215 to 217 of 300 sources instead of 142 to 169. You can get the same results on 0.8 with one setting.
+- [Every LanceDB release between two versions](../research/lancedb-every-release/README.md): comparing the first and the last names 8 lost questions; release by release, 162 lost their source at some point.
 - [The earlier 623-query run](../research/rank-v3/README.md).
 - [Explore the rankings in the browser](https://memora.services/benchmarks/recall-at-k.html?method=rerank&corpus=scifact&k=3&q=scifact-1363#explore).
 
@@ -166,7 +168,22 @@ Keep both files local. If a previously correct case fails, investigate the candi
 
 ### Make the check part of your next release
 
-**With pre-commit.** Add this to `.pre-commit-config.yaml` and the comparison runs on every commit; it fails the commit on one regression and passes once the index is fixed (verified with pre-commit 4 and memora-checks 0.1.13):
+**With pre-commit.** Add this to `.pre-commit-config.yaml` and the comparison runs on every commit; it fails the commit on one regression and passes once the index is fixed (verified with pre-commit 4 and memora-checks 0.1.17):
+
+```yaml
+repos:
+  - repo: https://github.com/danielfullsite/memora-checks
+    rev: v0.1.17
+    hooks:
+      - id: memora-checks
+        args: ["baseline.json", "candidate.json", "--max-regressions", "0"]
+```
+
+pre-commit clones this repository at `rev` and runs the CLI from that clone with your `python3` (3.10 or later); nothing is installed.
+
+If the file with your saved results is already committed, compare it with the last commit and keep no second file: `args: ["--baseline-from-git", "HEAD", "results.jsonl", "--k", "5"]`.
+
+On Windows (the hook needs a POSIX shell), or to use the published package instead, take the local form:
 
 ```yaml
 repos:
@@ -175,7 +192,7 @@ repos:
       - id: memora-checks
         name: memora-checks (paired retrieval regression check)
         language: python
-        additional_dependencies: ["memora-checks==0.1.13"]
+        additional_dependencies: ["memora-checks==0.1.17"]
         entry: memora-checks
         args: ["baseline.json", "candidate.json", "--max-regressions", "0"]
         pass_filenames: false

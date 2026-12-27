@@ -129,6 +129,14 @@ export function llamaindexToCases<T extends readonly (readonly LlamaIndexHit[])[
   options: { questions: readonly string[] },
 ): Prediction[];
 
+type PgvectorRow = readonly [NonNullable<NoteId>, ...unknown[]] | { readonly id: NonNullable<NoteId> };
+/** Export the first hit per pgvector query, using null for an empty row list. */
+export function pgvectorToCases(
+  rows: readonly (readonly PgvectorRow[])[],
+  expected: readonly NoteId[],
+  options: { questions: readonly string[] },
+): Prediction[];
+
 /** Export the first hit per Weaviate query, using null for an empty object list.
  * By default the first object's uuid is used; idKey selects a field in properties instead.
  */

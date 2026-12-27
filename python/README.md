@@ -9,7 +9,7 @@ Python 3.10 or newer, no runtime dependencies, no account, no model key. Your da
 ## See it work
 
 ```sh
-python -m pip install memora-checks==0.1.13
+python -m pip install memora-checks==0.1.17
 memora-checks --demo
 ```
 
@@ -24,11 +24,11 @@ recall@2: 0.5 before, 0.5 after (2 questions)
 Run this once, from the folder where your app runs and in the same environment, so it can import your code:
 
 ```sh
-python -m pip install memora-checks==0.1.13
+python -m pip install memora-checks==0.1.17
 memora-checks init
 ```
 
-With uv: `uv run --with memora-checks==0.1.13 memora-checks init`
+With uv: `uv run --with memora-checks==0.1.17 memora-checks init`
 
 It reads your code without running it, lists the functions that look like your search and asks which one answers your users. Without a terminal it stops there: name it with `--search module:function`. Then it calls that function, up to 70 times for the default 12 questions, and writes four files. It never replaces one that exists:
 
@@ -62,6 +62,12 @@ Make your change, save `after.jsonl` the same way, and compare. Set `--k` to the
 
 ```sh
 memora-checks before.jsonl after.jsonl --k 5
+```
+
+Is your results file already in git? Compare it with itself at another commit, and keep no second file:
+
+```sh
+memora-checks --baseline-from-git HEAD~1 results.jsonl --k 5
 ```
 
 No expected sources yet? Pass a list of questions in place of the dictionary. You then see which questions changed their results, without a verdict.
@@ -123,7 +129,7 @@ memora-checks seed queries.jsonl --count 10 --out questions.txt
 memora-checks init --questions questions.txt
 ```
 
-Reads a query log (JSON Lines, a JSON list, CSV with a header, or one question per line; `--field` names the key or column) and picks the questions worth checking: the most asked first, asked at least twice (`--min-asked 1` keeps the rest), at most two that start with the same two words, nothing shorter than five characters. Lines that hold one of these are dropped before they are counted: an e-mail address, a phone number, a run of six or more digits, a URL with a query string, an IBAN, a pasted key or password. Names of people are not detected. No model is involved and the log never leaves your machine; read the picked lines and take out any name before `init` asks your search about them.
+Reads a query log (JSON Lines, a JSON list, CSV with a header, split by commas or semicolons, or one question per line; `--field` names the key or column) and picks the questions worth checking: the most asked first, asked at least twice (`--min-asked 1` keeps the rest), at most two that start with the same two words, nothing shorter than five characters. Lines that hold one of these are dropped before they are counted: an e-mail address, a phone number, a run of six or more digits, a URL with a query string, an IBAN, a pasted key or password. Names of people are not detected. No model is involved and the log never leaves your machine; read the picked lines and take out any name before `init` asks your search about them.
 
 ## Several candidates against one baseline
 
@@ -131,7 +137,7 @@ Reads a query log (JSON Lines, a JSON list, CSV with a header, or one question p
 memora-checks base.jsonl --against l12.jsonl bge.jsonl mpnet.jsonl --k 5 --labels L12,bge-small,mpnet
 ```
 
-One table, one row per candidate (recall before and after, worse, better, mixed, lower), then the questions that got worse in every candidate, then each candidate's own list. Exit code 1 if any candidate exceeds `--max-lost`. `--format csv` gives the table; `--format html --output report.html` gives the table followed by a full side-by-side page per candidate; `--json` gives every result under `candidates`.
+One table, one row per candidate (recall before and after, worse, better, mixed, lower), then the questions that got worse in every candidate, then each candidate's own list. Exit code 1 if any candidate exceeds `--max-lost`. `--format csv` gives the table; `--format markdown` gives a summary and a table for a pull request; `--format html --output report.html` gives the table followed by a full side-by-side page per candidate; `--json` gives every result under `candidates`.
 
 ## A report you can open
 
@@ -139,7 +145,9 @@ One table, one row per candidate (recall before and after, worse, better, mixed,
 memora-checks before.jsonl after.jsonl --k 5 --format html --output report.html
 ```
 
-One file, no scripts, no network: counts, every question that changed with both top-k lists side by side (relevant sources highlighted, sources that left the top k struck through), and a table of every question with the rank of its first relevant source before and after. `--output` also works with `text` and `csv`.
+One file, no scripts, no network: counts, every question that changed with both top-k lists side by side (relevant sources highlighted, sources that left the top k struck through), and a table of every question with the rank of its first relevant source before and after. `--output` also works with `text`, `csv` and `markdown`.
+
+For a pull request, `--format markdown` prints a summary and a table you can paste.
 
 ## Inside pytest
 
@@ -147,7 +155,10 @@ Installing `memora-checks` registers a pytest plugin. Two fixtures; the failure 
 
 ```python
 def test_reindex_kept_every_source(retrieval_check):
-    retrieval_check("before.jsonl", "after.jsonl", k=5)          # files in the ranked format
+    retrieval_check("before.jsonl", "after.jsonl", k=5)          # individual ranked-result files
+
+def test_repeated_runs(retrieval_check):
+    retrieval_check("runs/before", "runs/after", k=5)            # folders of JSON/JSONL runs
 
 def test_new_embedding_model(retrieval_compare):
     retrieval_compare(old_search, new_search, questions, k=5)    # two callables, asked here
@@ -288,12 +299,36 @@ Repeat with the new results and save as `candidate.json`, then run
 same order. Each adapter requires `questions` as a keyword argument so a query
 order mismatch can be detected rather than silently comparing the wrong rows.
 
+### Export first results from Elasticsearch or OpenSearch
+
+Pass one `client.search(...)` response per query, as the client returned it. The adapter
+uses the first hit's `_id` and records an empty `hits` list as `None`. A search that timed
+out or failed on some shards raises `ValueError`, because its hits may be incomplete. The
+adapter does not import either client.
+
+```python
+import json
+from pathlib import Path
+from memora_checks.adapters.elasticsearch import to_cases
+
+questions = ["How do I return it?", "Is it free?"]
+expected = ["returns", None]
+responses = [
+    {"hits": {"hits": [{"_id": "returns", "_score": 1.2}, {"_id": "shipping", "_score": 0.8}]}},
+    {"hits": {"hits": []}},
+]  # Synthetic search responses, one per query
+cases = to_cases(responses, expected, questions=questions)
+Path("baseline.json").write_text(json.dumps(cases), encoding="utf-8")
+```
+
 ### Export first results from LlamaIndex
 
 Pass one list of `NodeWithScore` objects returned by `retriever.retrieve(question)`
 per query. The adapter reads only the first hit's `node.node_id` and records an
 empty list as `None`. Use stable node IDs and the original questions or stable
-labels for both runs. The adapter is duck-typed and adds no dependency on LlamaIndex.
+labels for both runs. For document-level IDs, pass `source_key="file_name"` to
+prefer the first node's metadata value, falling back to `node_id` if that key is
+missing or null. The adapter is duck-typed and adds no dependency on LlamaIndex.
 
 ```python
 import json
@@ -359,6 +394,6 @@ This standalone distribution is licensed under Apache-2.0; see LICENSE and NOTIC
 
 ## CLI privacy / Privacidad del CLI
 
-Checks 0.1.13 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
+Checks 0.1.17 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
 
-Checks 0.1.13 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.
+Checks 0.1.17 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.

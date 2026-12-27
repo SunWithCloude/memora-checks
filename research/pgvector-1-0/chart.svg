@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="524" viewBox="0 0 880 524" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+<title id="t">Same index, same questions, one upgrade</title>
+<desc id="d">Questions out of 300 with their source in the first five results, lowest and highest of five builds. IVFFlat with 100 lists: 142 to 169 in pgvector 0.8.7 and 215 to 217 in 1.0.0 with no filter; 163 to 190 and 253 to 259 with a filter that keeps one paragraph in ten; 164 to 193 and 262 to 270 with one in a hundred. HNSW: 227 to 230 in both with no filter; 268 to 271 and 269 to 272; 270 to 273 and 283 to 285. Exact search finds 230, 276 and 293.</desc>
+<style>.bg{fill:#fff}.ink{fill:#1f2328}.soft{fill:#59636e}.grid{stroke:#d1d9e0}.old{fill:#818b98}.new{fill:#0969da}.exact{stroke:#1f2328}.halo{fill:#fff;stroke:#fff;stroke-width:4px}@media (prefers-color-scheme:dark){.bg{fill:#0d1117}.ink{fill:#f0f6fc}.soft{fill:#9198a1}.grid{stroke:#3d444d}.old{fill:#9198a1}.new{fill:#4493f8}.exact{stroke:#f0f6fc}.halo{fill:#0d1117;stroke:#0d1117}}</style>
+<rect class="bg" width="880" height="524"/>
+<text class="ink" x="24" y="36" font-size="20" font-weight="600">Same index, same questions, one upgrade</text>
+<text class="soft" x="24" y="62" font-size="14">Questions, out of 300, with their source in the first five results. Lowest to highest of five builds, default settings.</text>
+<rect class="old" x="24" y="82" width="22" height="10" rx="5"/><text class="soft" x="54" y="92" font-size="14">pgvector 0.8.7</text>
+<rect class="new" x="176" y="82" width="22" height="10" rx="5"/><text class="soft" x="206" y="92" font-size="14">1.0.0, same index</text>
+<line class="exact" x1="354" x2="354" y1="78" y2="96" stroke-width="2"/><text class="soft" x="364" y="92" font-size="14">exact search, no index</text>
+<line class="grid" x1="220.0" x2="220.0" y1="120" y2="480"/><text class="soft" x="220.0" y="500" font-size="12" text-anchor="middle">100</text>
+<line class="grid" x1="375.0" x2="375.0" y1="120" y2="480"/><text class="soft" x="375.0" y="500" font-size="12" text-anchor="middle">150</text>
+<line class="grid" x1="530.0" x2="530.0" y1="120" y2="480"/><text class="soft" x="530.0" y="500" font-size="12" text-anchor="middle">200</text>
+<line class="grid" x1="685.0" x2="685.0" y1="120" y2="480"/><text class="soft" x="685.0" y="500" font-size="12" text-anchor="middle">250</text>
+<line class="grid" x1="840.0" x2="840.0" y1="120" y2="480"/><text class="soft" x="840.0" y="500" font-size="12" text-anchor="middle">300</text>
+<text class="ink" x="24" y="159.0" font-size="15" font-weight="600">IVFFlat, 100 lists</text>
+<text class="ink" x="24" y="199.0" font-size="14">No filter</text>
+<rect class="old" x="345.2" y="182.0" width="93.7" height="10" rx="5"/>
+<rect class="new" x="571.5" y="196.0" width="16.2" height="10" rx="5"/>
+<line class="exact" x1="623.0" x2="623.0" y1="178.0" y2="210.0" stroke-width="2"/>
+<text class="halo" x="338.2" y="191.0" font-size="12" text-anchor="end">142 to 169</text>
+<text class="soft" x="338.2" y="191.0" font-size="12" text-anchor="end">142 to 169</text>
+<text class="halo" font-weight="600" x="564.5" y="205.0" font-size="12" text-anchor="end">215 to 217</text>
+<text class="ink" font-weight="600" x="564.5" y="205.0" font-size="12" text-anchor="end">215 to 217</text>
+<text class="ink" x="24" y="243.0" font-size="14">Filter that keeps 1 in 10</text>
+<rect class="old" x="410.3" y="226.0" width="93.7" height="10" rx="5"/>
+<rect class="new" x="689.3" y="240.0" width="28.6" height="10" rx="5"/>
+<line class="exact" x1="765.6" x2="765.6" y1="222.0" y2="254.0" stroke-width="2"/>
+<text class="halo" x="403.3" y="235.0" font-size="12" text-anchor="end">163 to 190</text>
+<text class="soft" x="403.3" y="235.0" font-size="12" text-anchor="end">163 to 190</text>
+<text class="halo" font-weight="600" x="682.3" y="249.0" font-size="12" text-anchor="end">253 to 259</text>
+<text class="ink" font-weight="600" x="682.3" y="249.0" font-size="12" text-anchor="end">253 to 259</text>
+<text class="ink" x="24" y="287.0" font-size="14">Filter that keeps 1 in 100</text>
+<rect class="old" x="413.4" y="270.0" width="99.9" height="10" rx="5"/>
+<rect class="new" x="717.2" y="284.0" width="34.8" height="10" rx="5"/>
+<line class="exact" x1="818.3" x2="818.3" y1="266.0" y2="298.0" stroke-width="2"/>
+<text class="halo" x="406.4" y="279.0" font-size="12" text-anchor="end">164 to 193</text>
+<text class="soft" x="406.4" y="279.0" font-size="12" text-anchor="end">164 to 193</text>
+<text class="halo" font-weight="600" x="710.2" y="293.0" font-size="12" text-anchor="end">262 to 270</text>
+<text class="ink" font-weight="600" x="710.2" y="293.0" font-size="12" text-anchor="end">262 to 270</text>
+<text class="ink" x="24" y="335.0" font-size="15" font-weight="600">HNSW</text>
+<text class="ink" x="24" y="375.0" font-size="14">No filter</text>
+<rect class="old" x="608.7" y="358.0" width="19.3" height="10" rx="5"/>
+<rect class="new" x="608.7" y="372.0" width="19.3" height="10" rx="5"/>
+<line class="exact" x1="623.0" x2="623.0" y1="354.0" y2="386.0" stroke-width="2"/>
+<text class="halo" x="601.7" y="367.0" font-size="12" text-anchor="end">227 to 230</text>
+<text class="soft" x="601.7" y="367.0" font-size="12" text-anchor="end">227 to 230</text>
+<text class="halo" font-weight="600" x="601.7" y="381.0" font-size="12" text-anchor="end">227 to 230</text>
+<text class="ink" font-weight="600" x="601.7" y="381.0" font-size="12" text-anchor="end">227 to 230</text>
+<text class="ink" x="24" y="419.0" font-size="14">Filter that keeps 1 in 10</text>
+<rect class="old" x="735.8" y="402.0" width="19.3" height="10" rx="5"/>
+<rect class="new" x="738.9" y="416.0" width="19.3" height="10" rx="5"/>
+<line class="exact" x1="765.6" x2="765.6" y1="398.0" y2="430.0" stroke-width="2"/>
+<text class="halo" x="728.8" y="411.0" font-size="12" text-anchor="end">268 to 271</text>
+<text class="soft" x="728.8" y="411.0" font-size="12" text-anchor="end">268 to 271</text>
+<text class="halo" font-weight="600" x="731.9" y="425.0" font-size="12" text-anchor="end">269 to 272</text>
+<text class="ink" font-weight="600" x="731.9" y="425.0" font-size="12" text-anchor="end">269 to 272</text>
+<text class="ink" x="24" y="463.0" font-size="14">Filter that keeps 1 in 100</text>
+<rect class="old" x="742.0" y="446.0" width="19.3" height="10" rx="5"/>
+<rect class="new" x="782.3" y="460.0" width="16.2" height="10" rx="5"/>
+<line class="exact" x1="818.3" x2="818.3" y1="442.0" y2="474.0" stroke-width="2"/>
+<text class="halo" x="735.0" y="455.0" font-size="12" text-anchor="end">270 to 273</text>
+<text class="soft" x="735.0" y="455.0" font-size="12" text-anchor="end">270 to 273</text>
+<text class="halo" font-weight="600" x="775.3" y="469.0" font-size="12" text-anchor="end">283 to 285</text>
+<text class="ink" font-weight="600" x="775.3" y="469.0" font-size="12" text-anchor="end">283 to 285</text>
+</svg>

@@ -45,6 +45,8 @@ python ranked_diff.py before.jsonl after.jsonl --k 5
 
 Exit code 0 means no question got worse, 1 means at least one did, 2 means the files cannot be compared. `lower` lists sources that are still inside `--k` but fell in the ranking. They are shown, and they do not fail the check. Allow a few losses with `--max-lost`, or add `--json` for CI.
 
+If the baseline run is already committed, you do not need a separate `before.jsonl`: compare the working file against itself as it was at another git ref with `python ranked_diff.py --baseline-from-git HEAD~1 results.jsonl --k 5` (the packaged CLI accepts the same flag). The baseline is read with `git show`, so nothing extra needs to be checked in.
+
 ## Keep it for your next change
 
 - **Stop a bad change before it ships:** save `before.jsonl` once, create `after.jsonl` in each build, and run the same command there. The build fails when a question loses its source.
@@ -72,10 +74,12 @@ Two fields are optional. `"group": "policies"` adds a count per group, so you ca
 
 It checks source IDs, not the wording of an answer. Keep the questions, the expected sources and `--k` the same in both runs, and use IDs that stay stable when you rebuild the index. The output prints question IDs and source IDs, so keep it private if they are sensitive.
 
-Run the tests with `python -m unittest` in this folder.
+Run the tests with `python -m unittest` in this folder. The [four shared cases](shared-paired-cases/) show each kind of change with its expected result.
 
 ---
 
 **En español:** guarda una corrida antes y otra después de tu cambio, y el script te dice qué preguntas perdieron su fuente. No sube nada ni pide cuenta.
 
 [`report.html`](report.html) is the `--format html` output for the built-in `--demo` data, regenerated with `memora-checks --demo --format html --output examples/ranked/report.html`. [Open it in the browser.](https://htmlpreview.github.io/?https://github.com/danielfullsite/memora-checks/blob/main/examples/ranked/report.html)
+
+Run `memora-checks --demo --format markdown` for a summary and a table you can paste into a pull request.

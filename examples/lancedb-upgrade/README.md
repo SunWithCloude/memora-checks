@@ -20,8 +20,8 @@ From this directory in a clone, choose one of these commands.
 
 ```sh
 python ../ranked/ranked_diff.py before.jsonl after.jsonl --k 5
-uvx memora-checks@0.1.13 before.jsonl after.jsonl --k 5
-npx memora-checks@0.1.13 before.jsonl after.jsonl --k 5
+uvx memora-checks@0.1.17 before.jsonl after.jsonl --k 5
+npx memora-checks@0.1.17 before.jsonl after.jsonl --k 5
 ```
 
 The standalone Python script works offline. The package runners may download the published CLI on first use.
@@ -31,6 +31,8 @@ Expect **exit code 1**. Eight questions lost their source from the top five, twe
 ## What changed?
 
 Since LanceDB 0.23.0, the text index stems words by default. For instance, “presidents” also matches “president” and “presidency”. The expected paragraph for one question moved from rank 2 to 8. Restoring the earlier settings recovered all eight lost top-five hits in this experiment. It also changed which other questions benefited. Choose the trade-off for your own application.
+
+This compares the two ends only. [We ran the releases in between too](../../research/lancedb-every-release/): 162 of the same 300 questions lost their source at some point.
 
 ## Reproduce the views
 

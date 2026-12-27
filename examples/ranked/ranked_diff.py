@@ -4,29 +4,59 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import csv
 import io
 import json
 import os
+import subprocess
 import sys
+import tempfile
 from html import escape
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from uuid import UUID
 
 
 def record(
-    path: str | Path, cases: Mapping[str, Iterable[str]] | Iterable[str], retrieve: Callable[[str], Iterable[str]]
+    path: str | Path,
+    cases: Mapping[str, Iterable[str | int | UUID] | str | int | UUID | None] | Iterable[str],
+    retrieve: Callable[[str], Iterable[str | int | UUID | None]],
 ) -> None:
     """Ask your retriever every question and save the ranked source IDs, one JSON line each.
 
-    Pass {question: [expected source, ...]}, or only the questions if you have no expected sources yet.
+    Pass {question: [expected source, ...]}, a single expected source, or only the questions
+    if you have no expected sources yet. The retriever must return an iterable of source IDs.
+    UUIDs are stored as text; None in a result list preserves a gap in the ranking.
     """
     labels = cases if isinstance(cases, Mapping) else {question: None for question in cases}
     rows = []
     for question, expected in labels.items():
-        row = {"id": question} if expected is None else {"id": question, "relevant": list(expected)}
-        rows.append({**row, "retrieved": list(retrieve(question))})
+        row = {"id": question}
+        if expected is not None:
+            row["relevant"] = _record_ids(expected, f"question {question!r}: relevant")
+        rows.append({**row, "retrieved": _record_ids(retrieve(question), f"question {question!r}: retrieved", gaps=True)})
     Path(path).write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf8")
+
+
+def _record_ids(value: object, where: str, *, gaps: bool = False) -> list[str | int | None]:
+    if not gaps and (isinstance(value, (str, UUID)) or type(value) is int):
+        value = [value]
+    if isinstance(value, (str, bytes, bytearray, Mapping)):
+        raise ValueError(f"{where} must be an iterable of IDs")
+    try:
+        items = iter(value)
+    except TypeError:
+        raise ValueError(f"{where} must be an iterable of IDs") from None
+    result = []
+    for item in items:
+        if isinstance(item, UUID):
+            result.append(str(item))
+        elif isinstance(item, str) and item or type(item) is int or gaps and item is None:
+            result.append(item)
+        else:
+            raise ValueError(f"{where} holds something that is not an ID")
+    return result
 
 
 def _ids(value: object, where: str, *, gaps: bool = False) -> list:
@@ -54,7 +84,7 @@ def _at(value: object, path: str) -> object:
 
 def _document(path: str | Path, fields: Mapping[str, str]) -> tuple[list[tuple[int, object]], object]:
     """The questions of a file, numbered, and what the file says about the run itself."""
-    content = Path(path).read_text(encoding="utf8")
+    content = Path(path).read_text(encoding="utf-8-sig")
     try:
         whole = json.loads(content)
     except ValueError:
@@ -65,7 +95,7 @@ def _document(path: str | Path, fields: Mapping[str, str]) -> tuple[list[tuple[i
             raise ValueError(f"no list of questions in {fields['rows']}")
         return list(enumerate(rows, 1)), whole if isinstance(whole, dict) else {}
     rows = []
-    for number, line in enumerate(content.splitlines(), 1):
+    for number, line in enumerate(content.split("\n"), 1):
         if line.strip():
             try:
                 rows.append((number, json.loads(line)))
@@ -140,10 +170,21 @@ def _rank(ranked: list, source: str) -> int | None:
     return ranked.index(source) + 1 if source in ranked else None
 
 
+def _side_missing(only: list[str], label: str) -> str:
+    example = f" (such as {json.dumps(only[0], ensure_ascii=False)})" if only else ""
+    return f"{len(only)} only in the {label}{example}"
+
+
 def compare(before: dict, after: dict, k: int) -> dict:
     """Compare what each run found in its first k results, question by question."""
     if before.keys() != after.keys():
-        raise ValueError("the two runs do not hold the same questions")
+        only_first = [key for key in before if key not in after]
+        only_second = [key for key in after if key not in before]
+        raise ValueError(
+            "the two runs do not hold the same questions: "
+            f"{_side_missing(only_first, 'first')}, {_side_missing(only_second, 'second')}. "
+            "Use --common to compare the ones they share"
+        )
     scored, totals = 0, [0.0, 0.0]
     changed = {"worse": [], "better": [], "mixed": [], "lower": []}
     unlabeled, moves = 0, []
@@ -280,10 +321,8 @@ def _where(rank: int | None) -> str:
     return f"rank {rank}" if rank else "not returned"
 
 
-def text(result: dict) -> str:
+def _summary_lines(result: dict) -> list[str]:
     lines = []
-    if "runs" in result:
-        lines.append(f"{result['runs'][0]} runs before, {result['runs'][1]} after: lost means in every run before and none after")
     if result["scored"]:
         lines.append(
             f"recall@{result['k']}: {result['recall_before']} before, {result['recall_after']} after"
@@ -291,6 +330,14 @@ def text(result: dict) -> str:
         )
     if result["scored"] or result["abstentions"]:
         lines.append(", ".join(f"{len(result[kind])} {kind}" for kind in ("worse", "better", "mixed", "lower")))
+    return lines
+
+
+def text(result: dict) -> str:
+    lines = []
+    if "runs" in result:
+        lines.append(f"{result['runs'][0]} runs before, {result['runs'][1]} after: lost means in every run before and none after")
+    lines.extend(_summary_lines(result))
     for kind in ("worse", "mixed", "lower"):
         for case in result[kind]:
             if case.get("abstain"):
@@ -324,14 +371,11 @@ def text(result: dict) -> str:
     return "\n".join(lines)
 
 
-def _csv_report(result: dict, before: list[dict], after: list[dict]) -> str:
+def _report_rows(result: dict, before: list[dict], after: list[dict]):
     changed = {case["id"]: (kind, [x["source"] for x in case["lost"]], [x["source"] for x in case["found"]])
                for kind in ("worse", "better", "mixed", "lower") for case in result[kind]}
     changed.update({case["id"]: ("", case["gone"], case["new"]) for case in result["changed"]})
     unstable = set(result.get("unstable", []))
-    output = io.StringIO(newline="")
-    writer = csv.writer(output, quoting=csv.QUOTE_ALL, lineterminator="\n")
-    writer.writerow(["question", "status", "lost_ids", "gained_ids", "rank_before", "rank_after"])
     runs = [*before, *after]
     for key, (_, _, abstain, _) in before[0].items():
         expected = next((run[key][0] for run in runs if run[key][0] is not None), [])
@@ -342,8 +386,26 @@ def _csv_report(result: dict, before: list[dict], after: list[dict]) -> str:
             first = {next((i for i, source in enumerate(run[key][1], 1) if source in targets), None) for run in side}
             ranks.append(first.pop() if len(first) == 1 else None)
         ids = [json.dumps(value, ensure_ascii=False, separators=(",", ":")) for value in (lost, gained)]
-        writer.writerow([key, status, *ids, *ranks])
+        yield [key, status, *ids, *ranks]
+
+
+def _csv_report(result: dict, before: list[dict], after: list[dict]) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, quoting=csv.QUOTE_ALL, lineterminator="\n")
+    writer.writerow(["question", "status", "lost_ids", "gained_ids", "rank_before", "rank_after"])
+    writer.writerows(_report_rows(result, before, after))
     return output.getvalue().removesuffix("\n")
+
+
+def _markdown_table(headers, rows) -> str:
+    def row(values):
+        cells = []
+        for value in values:
+            cell = "" if value is None else str(value).replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+            cells.append(cell.replace("\\", "\\\\").replace("|", "\\|"))
+        return "| " + " | ".join(cells) + " |"
+
+    return "\n".join([row(headers), row(["---"] * len(headers)), *(row(values) for values in rows)])
 
 
 _HTML_STYLE = """
@@ -509,13 +571,20 @@ def _against(args, fields: dict, k: int) -> int:
     plain = "\n".join(lines)
     if args.json:
         report = json.dumps({"k": k, "baseline": args.before, "candidates": [{"label": label, **r} for label, r in rows]}, ensure_ascii=False)
-    elif args.format == "csv":
-        out = io.StringIO(newline="")
-        writer = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\n")
-        writer.writerow(["candidate", "recall_before", "recall_after", "worse", "better", "mixed", "lower"])
-        for label, r in rows:
-            writer.writerow([label, r["recall_before"], r["recall_after"], len(r["worse"]), len(r["better"]), len(r["mixed"]), len(r["lower"])])
-        report = out.getvalue().removesuffix("\n")
+    elif args.format in {"csv", "markdown"}:
+        cells = (
+            [label, r["recall_before"], r["recall_after"], len(r["worse"]), len(r["better"]), len(r["mixed"]), len(r["lower"])]
+            for label, r in rows
+        )
+        if args.format == "markdown":
+            headers = ("candidate", "recall before", "recall after", "worse", "better", "mixed", "lower")
+            report = f"{lines[0]}\n\n{_markdown_table(headers, cells)}"
+        else:
+            out = io.StringIO(newline="")
+            writer = csv.writer(out, quoting=csv.QUOTE_ALL, lineterminator="\n")
+            writer.writerow(["candidate", "recall_before", "recall_after", "worse", "better", "mixed", "lower"])
+            writer.writerows(cells)
+            report = out.getvalue().removesuffix("\n")
     elif args.format == "html":
         bodies = [html_report(r, *runs, title=f"{args.before} vs {label}").partition("<body>")[2].rpartition("</body>")[0]
                   for label, r, runs in pages]
@@ -541,6 +610,11 @@ def _against(args, fields: dict, k: int) -> int:
 def _render(fmt: str, result: dict, before: list[dict], after: list[dict], plain: str) -> str:
     if fmt == "csv":
         return _csv_report(result, before, after)
+    if fmt == "markdown":
+        headers = ("question", "status", "lost", "gained", "rank before", "rank after")
+        table = _markdown_table(headers, _report_rows(result, before, after))
+        summary = "; ".join(_summary_lines(result))
+        return f"{summary}\n\n{table}" if summary else table
     if fmt == "html":
         return html_report(result, before, after)
     return plain
@@ -586,6 +660,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("before", nargs="?", help="a file, or a folder with several runs of the same version")
     parser.add_argument("after", nargs="?")
+    parser.add_argument("--baseline-from-git", metavar="REF", help="compare the one positional file against itself as it was at this git ref")
     parser.add_argument("--k", type=int, help="how many results reach your model")
     parser.add_argument("--fields", help="names in your own file: rows=results,id=query_id,relevant=gold,retrieved=ids")
     parser.add_argument("--same", help="refuse to compare if these differ between runs: index,model")
@@ -595,11 +670,20 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     parser.add_argument("--report-only", action="store_true", help="exit 0 whatever got worse")
     parser.add_argument("--github-summary", action="store_true", help="also write the report to the job summary")
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--format", choices=("text", "csv", "html"), default="text", help="ranked report output format")
+    parser.add_argument("--format", choices=("text", "csv", "html", "markdown"), default="text", help="ranked report output format")
     parser.add_argument("--output", help="write the report to this file instead of stdout (needed for html)")
     parser.add_argument("--against", nargs="+", metavar="FILE", help="compare the first file with each of these, side by side")
     parser.add_argument("--labels", help="names for the --against files, comma separated (default: file names)")
     args = parser.parse_args(argv)
+    if args.baseline_from_git:
+        if not args.before or args.after or args.against:
+            parser.error("--baseline-from-git takes exactly one file and no --against")
+        args.after = args.before
+        try:
+            args.before = _baseline_from_git(args.baseline_from_git, args.after)
+        except (ValueError, OSError) as error:
+            print(f"Cannot compare: {error}", file=sys.stderr)
+            return 2
     if args.against and args.after:
         parser.error("with --against, name one baseline and put every candidate after --against")
     if args.json and args.format != "text":
@@ -647,6 +731,22 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         report = _render(args.format, result, *runs, report)
     _emit(report, args.output)
     return int(not args.report_only and len(result["worse"]) + len(result["mixed"]) > args.max_lost)
+
+
+def _baseline_from_git(ref: str, candidate: str) -> str:
+    """Copy the candidate file as it was at a git ref into a temporary folder that is removed at exit."""
+    path = Path(candidate)
+    # "./" makes git resolve the name from the file's own folder, whatever characters it has. A git hook can set
+    # GIT_DIR, and git would then take that folder for the top of the repository.
+    env = {key: value for key, value in os.environ.items() if key not in ("GIT_DIR", "GIT_WORK_TREE")}
+    shown = subprocess.run(["git", "show", f"{ref}:./{path.name}"], cwd=path.parent, env=env, capture_output=True)
+    if shown.returncode:
+        raise ValueError(shown.stderr.decode("utf8", "replace").strip() or f"could not read {candidate} at {ref}")
+    folder = tempfile.TemporaryDirectory(prefix="memora-checks-")
+    atexit.register(folder.cleanup)
+    baseline = Path(folder.name, path.name)
+    baseline.write_bytes(shown.stdout)
+    return str(baseline)
 
 
 if __name__ == "__main__":

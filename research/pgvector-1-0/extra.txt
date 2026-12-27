@@ -1,0 +1,53 @@
+  hnsw                                      0.8.7           none  227 of 300  short lists   0  median   0.81 ms  95% under    1.13 ms
+  hnsw                                      0.8.7           half  247 of 300  short lists   0  median   0.82 ms  95% under    1.12 ms
+  hnsw                                      0.8.7          tenth  268 of 300  short lists 294  median   0.82 ms  95% under    1.14 ms
+  hnsw                                      0.8.7      hundredth  270 of 300  short lists 300  median   0.79 ms  95% under    1.08 ms
+  hnsw                                      0.8.7        article  276 of 300  short lists   0  median   2.45 ms  95% under    2.77 ms
+  hnsw                               0.8.7, exact           none  230 of 300  short lists   0  median  42.71 ms  95% under   43.97 ms
+  hnsw                                      0.8.7 distance < 0.4  142 of 300  short lists 293  median   0.94 ms  95% under    1.23 ms
+  hnsw                                      1.0.0           none  227 of 300  short lists   0  median   0.82 ms  95% under    1.19 ms
+  hnsw                                      1.0.0           half  247 of 300  short lists   0  median   0.85 ms  95% under    1.13 ms
+  hnsw                                      1.0.0          tenth  269 of 300  short lists   0  median   1.42 ms  95% under    2.40 ms
+  hnsw                                      1.0.0      hundredth  282 of 300  short lists   0  median   8.49 ms  95% under   13.01 ms
+  hnsw                                      1.0.0        article  276 of 300  short lists   0  median   2.62 ms  95% under    3.05 ms
+  hnsw                               1.0.0, exact           none  230 of 300  short lists   0  median  45.96 ms  95% under   49.03 ms
+  hnsw                                      1.0.0 distance < 0.4  142 of 300  short lists 293  median 115.67 ms  95% under  122.61 ms
+filter by distance, same rows in both versions: 300 of 300
+  hnsw                  1.0.0, iterative_scan off distance < 0.4  142 of 300  short lists 293  median   1.04 ms  95% under    1.38 ms
+  hnsw           1.0.0, README's materialized CTE distance < 0.4  142 of 300  short lists 293  median   0.88 ms  95% under    1.23 ms
+the CTE, same rows as 0.8.7: 300 of 300
+  hnsw             1.0.0, max_scan_tuples 1000000          tenth  269 of 300  short lists   0  median   1.60 ms  95% under    2.66 ms
+  hnsw             1.0.0, max_scan_tuples 1000000      hundredth  282 of 300  short lists   0  median   9.60 ms  95% under   14.22 ms
+  hnsw               1.0.0, scan_mem_multiplier 8          tenth  269 of 300  short lists   0  median   1.67 ms  95% under    2.65 ms
+  hnsw               1.0.0, scan_mem_multiplier 8      hundredth  282 of 300  short lists   0  median   9.66 ms  95% under   14.31 ms
+  hnsw                                1.0.0, both          tenth  269 of 300  short lists   0  median   1.57 ms  95% under    2.63 ms
+  hnsw                                1.0.0, both      hundredth  282 of 300  short lists   0  median   9.05 ms  95% under   13.86 ms
+  hnsw                       1.0.0, relaxed_order          tenth  272 of 300  short lists   0  median   1.53 ms  95% under    2.59 ms
+  hnsw                       1.0.0, relaxed_order      hundredth  292 of 300  short lists   0  median   8.93 ms  95% under   13.81 ms
+  hnsw                       1.0.0, ef_search 200          tenth  273 of 300  short lists   0  median   2.42 ms  95% under    3.14 ms
+  hnsw                       1.0.0, ef_search 200      hundredth  293 of 300  short lists   0  median   3.58 ms  95% under    4.03 ms
+  hnsw          1.0.0, index on the filter column      hundredth  293 of 300  short lists   0  median   1.11 ms  95% under    1.49 ms
+ivf100                                      0.8.7           none  163 of 300  short lists   0  median   0.42 ms  95% under    0.60 ms
+ivf100                                      0.8.7           half  177 of 300  short lists   0  median   0.43 ms  95% under    0.60 ms
+ivf100                                      0.8.7          tenth  186 of 300  short lists  11  median   0.50 ms  95% under    0.71 ms
+ivf100                                      0.8.7      hundredth  187 of 300  short lists 299  median   0.50 ms  95% under    0.74 ms
+ivf100                                      0.8.7        article  266 of 300  short lists  12  median   2.43 ms  95% under    2.70 ms
+ivf100                               0.8.7, exact           none  230 of 300  short lists   0  median  41.47 ms  95% under   44.91 ms
+ivf100                                      1.0.0           none  221 of 300  short lists   0  median   0.85 ms  95% under    1.11 ms
+ivf100                                      1.0.0           half  239 of 300  short lists   0  median   0.89 ms  95% under    1.13 ms
+ivf100                                      1.0.0          tenth  260 of 300  short lists   0  median   0.97 ms  95% under    1.22 ms
+ivf100                                      1.0.0      hundredth  271 of 300  short lists   1  median   1.48 ms  95% under    1.92 ms
+ivf100                                      1.0.0        article  276 of 300  short lists   0  median   2.64 ms  95% under    2.99 ms
+ivf100                               1.0.0, exact           none  230 of 300  short lists   0  median  47.49 ms  95% under   51.91 ms
+ ivf21                                      0.8.7           none  171 of 300  short lists   0  median   0.83 ms  95% under    1.09 ms
+ ivf21                                      0.8.7           half  185 of 300  short lists   0  median   0.89 ms  95% under    1.18 ms
+ ivf21                                      0.8.7          tenth  196 of 300  short lists   0  median   0.96 ms  95% under    1.26 ms
+ ivf21                                      0.8.7      hundredth  203 of 300  short lists 123  median   1.35 ms  95% under    1.78 ms
+ ivf21                                      0.8.7        article  267 of 300  short lists  11  median   2.25 ms  95% under    2.71 ms
+ ivf21                               0.8.7, exact           none  230 of 300  short lists   0  median  42.71 ms  95% under   44.52 ms
+ ivf21                                      1.0.0           none  220 of 300  short lists   0  median   1.32 ms  95% under    1.64 ms
+ ivf21                                      1.0.0           half  240 of 300  short lists   0  median   1.23 ms  95% under    1.60 ms
+ ivf21                                      1.0.0          tenth  262 of 300  short lists   0  median   1.39 ms  95% under    1.73 ms
+ ivf21                                      1.0.0      hundredth  293 of 300  short lists   0  median   3.56 ms  95% under    3.87 ms
+ ivf21                                      1.0.0        article  276 of 300  short lists   0  median   2.65 ms  95% under    2.96 ms
+ ivf21                               1.0.0, exact           none  230 of 300  short lists   0  median  45.23 ms  95% under   49.02 ms

@@ -11,13 +11,19 @@ import { check } from "../src/checks.js";
 
 const cli = fileURLToPath(new URL("../cli/check.js", import.meta.url));
 const python = fileURLToPath(new URL("../../python/memora_checks/ranked.py", import.meta.url));
+const pythonCommand = process.platform === "win32" ? "python" : "python3";
 const dir = mkdtempSync(join(tmpdir(), "memora-ranked-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 const file = (name, rows) => {
   writeFileSync(join(dir, name), rows.map((row) => JSON.stringify(row)).join("\n"));
   return join(dir, name);
 };
-const run = (command, args) => spawnSync(command, args, { encoding: "utf8" });
+const normalize = (result) => ({
+  ...result,
+  stdout: result.stdout?.replaceAll("\r\n", "\n"),
+  stderr: result.stderr?.replaceAll("\r\n", "\n"),
+});
+const run = (command, args) => normalize(spawnSync(command, args, { encoding: "utf8" }));
 
 const before = [
   { id: "lost", relevant: ["a"], retrieved: ["a", "b"], group: "exact" },
@@ -182,9 +188,9 @@ test("own files, several runs and the job summary match Python", { skip: run("py
       const both = [[process.execPath, cli], ["python3", python]].map(([command, script], i) => {
         const summary = join(dir, `summary${i}.md`);
         writeFileSync(summary, "");
-        const out = spawnSync(command, [script, ...args, ...extra], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: summary } });
+        const out = normalize(spawnSync(command, [script, ...args, ...extra], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: summary } }));
         const printed = extra.length && out.status !== 2 ? JSON.parse(out.stdout) : out.stdout;
-        return [out.status, printed, out.stderr, readFileSync(summary, "utf8")];
+        return [out.status, printed, out.stderr, readFileSync(summary, "utf8").replaceAll("\r\n", "\n")];
       });
       assert.deepEqual(both[0], both[1], args.join(" "));
       statuses.add(both[0][0]);
@@ -216,6 +222,59 @@ test("the older first-result check still works, and a .jsonl file asks for --k",
   const asked = run(process.execPath, [cli, join(dir, "a.jsonl"), join(dir, "b.jsonl")]);
   assert.equal(asked.status, 2);
   assert.match(asked.stderr, /add --k/);
+});
+
+test("baseline-from-git compares the current file with its committed version", () => {
+  const root = mkdtempSync(join(tmpdir(), "memora-git-"));
+  const candidate = join(root, "results [1].jsonl");
+  writeFileSync(candidate, JSON.stringify({ id: "q", relevant: ["a"], retrieved: ["a"] }) + "\n");
+  assert.equal(spawnSync("git", ["init", "-q", "-b", "main", root]).status, 0);
+  assert.equal(spawnSync("git", ["add", "."], { cwd: root }).status, 0);
+  assert.equal(spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "initial"], { cwd: root }).status, 0);
+  writeFileSync(candidate, JSON.stringify({ id: "q", relevant: ["a"], retrieved: ["b"] }) + "\n");
+  const args = ["--baseline-from-git", "HEAD", candidate, "--k", "1"];
+  const js = run(process.execPath, [cli, ...args]);
+  const py = process.platform === "win32"
+    ? run("py", ["-3", python, ...args])
+    : run(pythonCommand, [python, ...args]);
+  assert.deepEqual([js.status, js.stdout], [1, py.stdout]);
+  assert.match(js.stdout, /WORSE q: lost a \(rank 1 -> not returned\)/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("baseline-from-git reads the right file inside a git hook", () => {
+  const root = mkdtempSync(join(tmpdir(), "memora-git-"));
+  const candidate = join(root, "data", "results.jsonl");
+  const line = (retrieved) => JSON.stringify({ id: "q", relevant: ["x"], retrieved }) + "\n";
+  mkdirSync(join(root, "data"));
+  // The file with the same name at the top of the repository would be the wrong baseline.
+  writeFileSync(join(root, "results.jsonl"), line(["y", "z", "x"]));
+  writeFileSync(candidate, line(["x", "y"]));
+  assert.equal(spawnSync("git", ["init", "-q", root]).status, 0);
+  assert.equal(spawnSync("git", ["add", "."], { cwd: root }).status, 0);
+  assert.equal(spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "initial"], { cwd: root }).status, 0);
+  writeFileSync(candidate, line(["y", "z", "x"]));
+  const args = [cli, "--baseline-from-git", "HEAD", candidate, "--k", "2"];
+  const js = spawnSync(process.execPath, args, { encoding: "utf8", env: { ...process.env, GIT_DIR: join(root, ".git") } });
+  assert.deepEqual([js.status, js.stderr], [1, ""]);
+  assert.match(js.stdout, /WORSE q: lost x \(rank 1 -> rank 3\)/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test("baseline-from-git reads a committed file larger than 1 MB", () => {
+  const root = mkdtempSync(join(tmpdir(), "memora-git-"));
+  const candidate = join(root, "results.jsonl");
+  const note = "x".repeat(2 ** 20);
+  const line = (retrieved) => JSON.stringify({ id: "q", relevant: ["a"], retrieved, note }) + "\n";
+  writeFileSync(candidate, line(["a"]));
+  assert.equal(spawnSync("git", ["init", "-q", root]).status, 0);
+  assert.equal(spawnSync("git", ["add", "."], { cwd: root }).status, 0);
+  assert.equal(spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "initial"], { cwd: root }).status, 0);
+  writeFileSync(candidate, line(["b"]));
+  const js = run(process.execPath, [cli, "--baseline-from-git", "HEAD", candidate, "--k", "1"]);
+  assert.deepEqual([js.status, js.stderr], [1, ""]);
+  assert.match(js.stdout, /WORSE q: lost a \(rank 1 -> not returned\)/);
+  rmSync(root, { recursive: true, force: true });
 });
 
 test("first-result check names the differing question index and both questions", () => {
@@ -269,4 +328,174 @@ test("ranked candidates match Python for text, CSV, JSON, and the loss gate", ()
     else assert.equal(js.stdout, py.stdout);
   }
   assert.equal(run(process.execPath, [cli, ...args, "--report-only"]).status, 0);
+});
+
+test("ranked candidates write text, CSV, and JSON to --output matching Python", () => {
+  const pythonCommand = process.platform === "win32" ? "python" : "python3";
+  const baseline = file("against-out-base.jsonl", [
+    { id: "lost", relevant: ["a"], retrieved: ["a"] },
+    { id: "kept", relevant: ["b"], retrieved: ["b"] },
+  ]);
+  const a = file("against-out-a.jsonl", [
+    { id: "lost", relevant: ["a"], retrieved: ["x"] },
+    { id: "kept", relevant: ["b"], retrieved: ["b"] },
+  ]);
+  const b = file("against-out-b.jsonl", [
+    { id: "lost", relevant: ["a"], retrieved: ["x"] },
+    { id: "kept", relevant: ["b"], retrieved: ["x"] },
+  ]);
+  const args = [baseline, "--against", a, b, "--k", "1", "--labels", "A,B", "--max-lost", "1"];
+  for (const [name, format] of [["text", []], ["csv", ["--format", "csv"]], ["json", ["--json"]]]) {
+    const nodeOutput = join(dir, `against-node-${name}.out`);
+    const pythonOutput = join(dir, `against-python-${name}.out`);
+    const js = run(process.execPath, [cli, ...args, ...format, "--output", nodeOutput]);
+    const py = run(pythonCommand, [python, ...args, ...format, "--output", pythonOutput]);
+    assert.deepEqual([js.status, js.stdout, js.stderr], [1, "", ""]);
+    assert.equal(py.status, 1, py.stderr);
+    const nodeText = readFileSync(nodeOutput, "utf8");
+    const pythonText = readFileSync(pythonOutput, "utf8").replaceAll("\r\n", "\n");
+    if (format.includes("--json")) assert.deepEqual(JSON.parse(nodeText), JSON.parse(pythonText));
+    else assert.equal(nodeText, pythonText);
+  }
+  const reportOnlyOut = join(dir, "against-node-report-only.txt");
+  const reportOnly = run(process.execPath, [cli, ...args, "--output", reportOnlyOut, "--report-only"]);
+  assert.deepEqual([reportOnly.status, reportOnly.stdout, reportOnly.stderr], [0, "", ""]);
+});
+
+test("Markdown demo prints a pasteable table with no next-step message", () => {
+  const flags = ["--demo", "--format", "markdown"];
+  const result = run(process.execPath, [cli, ...flags]);
+  assert.deepEqual([result.status, result.stderr], [0, ""]);
+  assert.equal(result.stdout, [
+    "recall@2: 0.5 before, 0.5 after (2 questions); 1 worse, 1 better, 0 mixed, 0 lower",
+    "",
+    "| question | status | lost | gained | rank before | rank after |",
+    "| --- | --- | --- | --- | --- | --- |",
+    '| refund window? | worse | ["returns-v2"] | [] | 1 | 3 |',
+    '| download an invoice? | better | [] | ["billing"] | 3 | 1 |',
+    "",
+  ].join("\n"));
+  const py = run(pythonCommand, [python, ...flags]);
+  assert.deepEqual([py.status, py.stdout, py.stderr], [0, result.stdout, ""]);
+});
+
+test("Markdown keeps CSV row order, empty ranks, and escapes pipe cells", () => {
+  const a = file("md-before.jsonl", [
+    { id: "why | now?", relevant: ["a|b"], retrieved: ["a|b"] },
+    { id: "stays", relevant: ["c"], retrieved: ["c"] },
+    { id: "unlabeled", retrieved: ["old"] },
+  ]);
+  const b = file("md-after.jsonl", [
+    { id: "stays", relevant: ["c"], retrieved: ["c"] },
+    { id: "unlabeled", retrieved: ["new"] },
+    { id: "why | now?", relevant: ["a|b"], retrieved: [] },
+  ]);
+  const flags = [a, b, "--k", "1", "--format", "markdown"];
+  const expected = [
+    "recall@1: 1.0 before, 0.5 after (2 questions); 1 worse, 0 better, 0 mixed, 0 lower",
+    "",
+    "| question | status | lost | gained | rank before | rank after |",
+    "| --- | --- | --- | --- | --- | --- |",
+    '| why \\| now? | worse | ["a\\|b"] | [] | 1 |  |',
+    '| stays | same | [] | [] | 1 | 1 |',
+    '| unlabeled |  | ["old"] | ["new"] |  |  |',
+    "",
+  ].join("\n");
+  const stdout = run(process.execPath, [cli, ...flags]);
+  assert.deepEqual([stdout.status, stdout.stdout, stdout.stderr], [1, expected, ""]);
+  const py = run(pythonCommand, [python, ...flags]);
+  assert.deepEqual([py.status, py.stdout, py.stderr], [1, expected, ""]);
+  const output = join(dir, "ranked.md");
+  const saved = run(process.execPath, [cli, ...flags, "--output", output]);
+  assert.deepEqual([saved.status, saved.stdout, saved.stderr], [1, "", ""]);
+  assert.equal(readFileSync(output, "utf8"), expected);
+  assert.equal(run(process.execPath, [cli, ...flags, "--report-only"]).status, 0);
+});
+
+test("Markdown candidate table preserves labels and honors output and loss gate", () => {
+  const base = file("md-base.jsonl", [{ id: "q", relevant: ["a"], retrieved: ["a"] }]);
+  const a = file("md-a.jsonl", [{ id: "q", relevant: ["a"], retrieved: [] }]);
+  const b = file("md-b.jsonl", [{ id: "q", relevant: ["a"], retrieved: ["a"] }]);
+  const flags = [base, "--against", a, b, "--k", "1", "--labels", "A|B,C", "--format", "markdown"];
+  const expected = [
+    `baseline ${base}, 2 candidates, 1 scored questions`,
+    "",
+    "| candidate | recall before | recall after | worse | better | mixed | lower |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
+    "| A\\|B | 1.0 | 0.0 | 1 | 0 | 0 | 0 |",
+    "| C | 1.0 | 1.0 | 0 | 0 | 0 | 0 |",
+    "",
+  ].join("\n");
+  const result = run(process.execPath, [cli, ...flags]);
+  assert.deepEqual([result.status, result.stdout, result.stderr], [1, expected, ""]);
+  const py = run(pythonCommand, [python, ...flags]);
+  assert.deepEqual([py.status, py.stdout, py.stderr], [1, expected, ""]);
+  const output = join(dir, "against.md");
+  const saved = run(process.execPath, [cli, ...flags, "--output", output, "--report-only"]);
+  assert.deepEqual([saved.status, saved.stdout, saved.stderr], [0, "", ""]);
+  assert.equal(readFileSync(output, "utf8"), expected);
+});
+
+test("Markdown and JSON flags conflict", () => {
+  const result = run(process.execPath, [cli, "--demo", "--format", "markdown", "--json"]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /choose --json or --format markdown, not both/);
+  assert.equal(result.stdout, "");
+});
+
+test("mismatched questions name missing counts, JSON examples, and --common like Python", () => {
+  const pythonCommand = process.platform === "win32" ? "python" : "python3";
+  const qFirst = 'only in "first"\nline 2';
+  const qSecond = "only in 'second'";
+  const a = file("mismatch-a.jsonl", [
+    { id: "shared", relevant: ["x"], retrieved: ["x"] },
+    { id: qFirst, relevant: ["x"], retrieved: ["x"] },
+    { id: "later first", relevant: ["x"], retrieved: ["x"] },
+  ]);
+  const b = file("mismatch-b.jsonl", [
+    { id: "shared", relevant: ["x"], retrieved: ["x"] },
+    { id: qSecond, relevant: ["x"], retrieved: ["x"] },
+  ]);
+  const subset = file("mismatch-subset.jsonl", [
+    { id: "shared", relevant: ["x"], retrieved: ["x"] },
+  ]);
+
+  const bothExpected =
+    "Cannot compare: the two runs do not hold the same questions: " +
+    `2 only in the first (such as ${JSON.stringify(qFirst)}), ` +
+    `1 only in the second (such as ${JSON.stringify(qSecond)}). ` +
+    "Use --common to compare the ones they share\n";
+  const oneSideExpected =
+    "Cannot compare: the two runs do not hold the same questions: " +
+    `2 only in the first (such as ${JSON.stringify(qFirst)}), ` +
+    "0 only in the second. " +
+    "Use --common to compare the ones they share\n";
+
+  for (const [args, expected] of [
+    [[a, b, "--k", "1"], bothExpected],
+    [[a, subset, "--k", "1"], oneSideExpected],
+  ]) {
+    const js = run(process.execPath, [cli, ...args]);
+    const py = run(pythonCommand, [python, ...args]);
+    assert.deepEqual([js.status, js.stdout, js.stderr.replaceAll("\r\n", "\n")], [2, "", expected]);
+    assert.deepEqual([py.status, py.stdout, py.stderr.replaceAll("\r\n", "\n")], [2, "", expected]);
+  }
+});
+
+test("HTML candidate reports match Python and escape names", () => {
+  const base = file("base<name>.jsonl", [{ id: "q", relevant: ["a"], retrieved: ["a"] }]);
+  const a = file("html-a.jsonl", [{ id: "q", relevant: ["a"], retrieved: [] }]);
+  const b = file("html-b.jsonl", [{ id: "q", relevant: ["a"], retrieved: ["a"] }]);
+  for (const candidates of [[a], [a, b]]) {
+    const flags = [base, "--against", ...candidates, "--k", "1", "--labels", candidates.length === 1 ? "<first>" : "<first>,second", "--format", "html", "--report-only"];
+    const jsPath = join(dir, "node.html");
+    const pyPath = join(dir, "python.html");
+    const js = run(process.execPath, [cli, ...flags, "--output", jsPath]);
+    const py = run(process.platform === "win32" ? "python" : "python3", [python, ...flags, "--output", pyPath]);
+    assert.deepEqual([js.status, js.stderr, py.status, py.stderr], [0, "", 0, ""]);
+    const html = readFileSync(jsPath, "utf8").replaceAll("\r\n", "\n");
+    assert.equal(html, readFileSync(pyPath, "utf8").replaceAll("\r\n", "\n"));
+    assert.match(html, /&lt;first&gt;/);
+    assert.match(html, /base&lt;name&gt;/);
+  }
 });
