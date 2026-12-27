@@ -830,6 +830,19 @@ def _calls(root: Path, files: list[Path]) -> list[str]:
     return places
 
 
+def _can_prompt() -> bool:
+    if sys.stdin is None or not sys.stdin.isatty():
+        return False
+    if os.name != "nt":
+        return True
+    # On Windows even NUL reports isatty(). Check the input handle, not stdout.
+    import ctypes
+    import msvcrt
+
+    handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno()))
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(ctypes.c_ulong())))
+
+
 def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int) -> dict:
     if wanted:
         exact = [item for item in found if wanted in (_label(item), item["name"], _label(item).partition(":")[2], item["where"])]
@@ -847,7 +860,7 @@ def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int) 
     for number, item in enumerate(good[:5], 1):
         print(f"  {number}. {_label(item)}   {item['where']}")
     print(f"Nothing has been run yet. I will call the one you choose up to {most} times. If it uses a paid model, each call is billed.")
-    if not sys.stdin.isatty():
+    if not _can_prompt():
         raise Stop(f"Say which one answers your users: memora-checks init --search {_label(good[0])}")
     answer = input("Which one answers your users? A number, Enter for 1, or n to stop: ").strip() or "1"
     if not answer.isdecimal() or not 1 <= int(answer) <= len(good[:5]):
@@ -949,7 +962,7 @@ def init(args: argparse.Namespace) -> int:
                 docs = found
             elif len(docs) < 3:
                 said = [(text, f"a question in {place}") for text, place, _ in data[: args.count]]
-        if not said and len(docs) < 3 and sys.stdin.isatty():
+        if not said and len(docs) < 3 and _can_prompt():
             print("\nType a few questions people ask your app, one per line. An empty line ends.")
             while line := input("  > ").strip():
                 said.append((line, "you typed it"))
