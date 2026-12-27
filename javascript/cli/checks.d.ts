@@ -137,5 +137,14 @@ export function pgvectorToCases(
   options: { questions: readonly string[] },
 ): Prediction[];
 
+/** Export the first hit per Weaviate query, using null for an empty object list.
+ * By default the first object's uuid is used; idKey selects a field in properties instead.
+ */
+export function weaviateToCases(
+  results: readonly (readonly Readonly<Record<string, unknown>>[])[],
+  expected: readonly NoteId[],
+  options: { questions: readonly string[]; idKey?: string },
+): Prediction[];
+
 export type IntegrityDecision = "PASS"|"HOLD"|"BLOCK";
 export declare function integrity(input:unknown): {version:1, decision:IntegrityDecision, reasons:string[], rows:Array<{number:number,decision:IntegrityDecision,reasons:string[],oldRank:number|null,newRank:number|null}>};

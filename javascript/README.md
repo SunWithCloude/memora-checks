@@ -232,7 +232,7 @@ The result contains `passed`, `baseline`, `candidate`, `comparison` and both thr
 
 Returns the same aggregate fields as CLI `--json`. The counts include answerable cases, correct first notes (`hits`) and correct abstentions (`rejected`). Accuracy and its signed change (`delta`) are fractions. The two-sided exact McNemar p-value is descriptive and does not affect the gate. Its statistical interpretation assumes independent pairs and may be unreliable when many questions share a profile.
 
-### Export first results from Qdrant, Chroma, Pinecone or LlamaIndex
+### Export first results from Qdrant, Chroma, Pinecone, LlamaIndex, pgvector or Weaviate
 
 For Qdrant, pass one point list or response with a `points` list per query. Each point needs
 an `id`. For Chroma, pass the query result with its `ids` lists in query order. Both adapters
@@ -271,6 +271,16 @@ Select the ID as the first column for array rows (e.g. `["returns", 0.1]`), or a
 field for object rows returned by clients such as `pg` and `postgres.js`. Only the first
 row supplies the actual ID; an empty row array records `null`. Use stable IDs and questions
 in the same order in both runs.
+
+For Weaviate, pass one list of plain object mappings per query to
+`weaviateToCases(results, expected, { questions, idKey: "uuid" })`. It uses
+the first object's `uuid` by default (for example a UUID string); pass a property
+name such as `idKey: "source_id"` to use the first object's
+`properties.source_id` as a stable source ID instead. An empty list records
+`null`. The ID must be present on the first hit; no Weaviate client is needed
+by the adapter. Keep expected IDs and questions in the same query order.
+
+The Weaviate adapter is not yet in npm 0.1.17.
 
 ## GitHub Actions
 
