@@ -204,7 +204,7 @@ Three changes that raised the total number of hits, and what happened to individ
 
 The first row uses SQuAD questions and the other two use five BEIR datasets. Each study includes its data, code and limitations. [All studies](lab/README.md)
 
-**Correction, December 26, 2026:** in one of the five datasets, ArguAna, most queries retrieve their own text, which takes one of the three places. Without it, the reranker loses **182** of 1,500 hits and gains 386, and the embedding change loses **323** of 1,799 and gains 376. Thanks to John6666, who [found it](https://discuss.huggingface.co/t/a-reranker-left-recall-10-identical-and-214-of-1-388-queries-lost-their-evidence/194610/4). [Details](research/rank-v4/README.md#correction-december-26-2026)
+**Correction, December 26, 2026:** in one of the five datasets, ArguAna, most queries retrieve their own text. Without it, the reranker loses **182** hits and the embedding change loses **323**. Thanks to John6666, who [found it](https://discuss.huggingface.co/t/a-reranker-left-recall-10-identical-and-214-of-1-388-queries-lost-their-evidence/194610/4). [Details](research/rank-v4/README.md#correction-december-26-2026)
 
 ## Limitations
 
@@ -213,15 +213,11 @@ The first row uses SQuAD questions and the other two use five BEIR datasets. Eac
 - Source IDs must stay the same between runs. Map them first if rebuilding the index changes them.
 - A small sample can miss a regression. [See how many questions you need](lab/02-smoke-tests/README.md).
 
-## Documentation
-
-- [Documentation index](docs/README.md)
-- Guides by change: [embedding model](docs/guides/embedding-model-change.md), [index](docs/guides/reindex.md), [chunking](docs/guides/chunking-change.md), [reranker](docs/guides/reranker-change.md), [runtime](docs/guides/runtime-change.md)
-- Reference: [Python](python/README.md), [Node.js](javascript/README.md)
-
 ## Contributing
 
 Bug reports, adapters and examples are welcome. Start with the [contributing guide](CONTRIBUTING.md) or a [good first issue](https://github.com/danielfullsite/memora-checks/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). For help, use [Discussions](https://github.com/danielfullsite/memora-checks/discussions). Report vulnerabilities through the [security policy](SECURITY.md).
+
+Ran it on your own project? [Tell us what it found](https://github.com/danielfullsite/memora-checks/issues/new?template=tried-it.yml), also when it found nothing or did not run. To hear about new versions, choose **Watch → Custom → Releases** at the top of this page. Each version is in the [changelog](CHANGELOG.md), and [what comes next](CONTRIBUTING.md#what-comes-next) is in the contributing guide.
 
 ## License
 

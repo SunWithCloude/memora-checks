@@ -18,6 +18,16 @@ Para repetir la prueba, [consulta el ejemplo en Jupyter](https://nbviewer.org/gi
 | Decidir cuántas preguntas usar | [Estudio del tamaño de la muestra](../lab/02-smoke-tests/README.md) |
 | Revisar una reindexación | [Ejemplo](../examples/stale-rag/README.md) |
 
+## Guías según el cambio
+
+En inglés:
+
+- [Modelo de embeddings](guides/embedding-model-change.md)
+- [Índice o documentos](guides/reindex.md)
+- [Partición de textos](guides/chunking-change.md)
+- [Reranker](guides/reranker-change.md)
+- [Entorno de ejecución, máquina o cuantización](guides/runtime-change.md)
+
 ## Integraciones
 
 - [LangChain](../python/README.es.md#langchain)

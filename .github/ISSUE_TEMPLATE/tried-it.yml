@@ -42,3 +42,8 @@ body:
     attributes:
       label: What got in the way, or what was missing
       description: Aggregate counts only; please leave out private questions, documents and source IDs.
+  - type: input
+    id: project
+    attributes:
+      label: Link to your project, only if we may name it as a user
+      description: Optional. This issue is public. Leave it empty and we will not name you.

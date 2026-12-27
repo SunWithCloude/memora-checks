@@ -1,0 +1,107 @@
+# Changelog
+
+What changed in each version of the Python and npm packages, newest first. The [release notes](https://github.com/danielfullsite/memora-checks/releases) have the examples and the longer explanations. Dates are when the package reached PyPI or npm, in UTC.
+
+Changes that can stop a command you already use are marked **Check this**.
+
+## Unreleased
+
+On `main`, not yet in a package.
+
+- **Python:** `retrieval_check(..., common=True)` in pytest compares only the questions both runs share. Thanks @Kartikey22196.
+- **Python and npm:** `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
+- **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
+- **In the repository:** a [GitLab CI example](examples/gitlab-ci/README.md), thanks @Vivekbhamboo7. A [page to try one question](https://danielfullsite.github.io/memora-checks/try/#en) in your browser. The comparison as [one Python file to copy](docs/guides/copy-one-file.md).
+
+## 0.1.17 (2026-12-27)
+
+- **Python:** `--format markdown` prints a summary and a table for a pull request, as npm already did. Thanks @shi1720.
+- **npm:** `--baseline-from-git` compares a results file with itself at another commit, as Python already did. Thanks @dmulizhihui.
+- **npm:** `record` takes one expected source as plain text. Before, it split it into letters. Thanks @Kartikey22196.
+- **Python and npm:** `seed` reads CSV files separated by semicolons. Thanks @CyberKun.
+- **Check this, Python:** the Elasticsearch and OpenSearch adapter raises `ValueError` when a search timed out or failed on some shards. Run that search again. Thanks @Kartikey22196.
+- **Check this, npm:** `record` refuses results that are not IDs, such as whole objects. Return the ID of each result.
+
+## 0.1.16 (2026-12-26)
+
+- **Python:** a [pre-commit hook](docs/guide.md#make-the-check-part-of-your-next-release) that stops a commit when a question loses its source. Thanks @aaqilmohamedkt.
+- **Python:** `--baseline-from-git` compares a results file with itself at another commit. Thanks @aaqilmohamedkt.
+- **Python:** an adapter for Elasticsearch and OpenSearch. Thanks @Kartikey22196.
+- **npm:** no changes. It keeps the same number as Python.
+
+## 0.1.15 (2026-12-26)
+
+- **Python:** the LlamaIndex adapter takes `source_key` to compare documents by a metadata value. Thanks @senarais.
+- **npm:** `--against` with `--format html` writes the HTML page. Before, it wrote plain text into that file. Thanks @jayantkjais.
+- **Check this, Python:** `record` keeps an expected source given as plain text whole. Before, it split it into letters, so record that baseline again. A search that returns a dict or a single text now raises `ValueError`: return a list of IDs. Thanks @Thisismeyassine.
+
+## 0.1.14 (2026-12-26)
+
+- **Python and npm:** when two runs hold different questions, the message counts what is missing on each side and points to `--common`. Thanks @moaedsamer.
+- **Python:** files with a byte order mark or unusual line separators load. Thanks @Song-d-s.
+- **Python:** the pytest fixture `retrieval_check` accepts two folders with several runs each. Thanks @Omolola1607.
+- **npm:** `--format markdown`. Thanks @AyushPaul26.
+- **npm:** `--output` is no longer ignored with `--against`. Thanks @DankOMaster.
+- **npm:** `pineconeToCases` and `llamaindexToCases`, thanks @ShahadatTest, and `pgvectorToCases`, thanks @trydavidqix.
+
+## 0.1.13 (2026-12-26)
+
+- **Python and npm:** the HTML report shows where a source moved when it dropped below your top k. Before, it said "not returned". Counts and exit codes were right and did not change.
+- **npm:** `--format html`, `seed`, `qdrantToCases` and `chromaToCases`, thanks @ShahadatTest, and `--against`, thanks @Nsharma335.
+
+Both packages share one version number from here on. There is no 0.1.12 on npm.
+
+## 0.1.12 (2026-12-26), Python only
+
+- `memora-checks seed` picks the questions worth checking from a query log. It does not detect names, so read the file first.
+- `--format html`, `csv` and `text`, with `--output`. CSV by Shi Wang.
+- `--against` compares several candidates with one baseline.
+- Two pytest fixtures, `retrieval_check` and `retrieval_compare`.
+- Adapters for Qdrant (Ranjan R), Chroma (Faiz), Pinecone, Weaviate and pgvector (Shahadat) and LlamaIndex (Abisena Rais). Stable question labels by Ankit Porwal.
+
+## langchain-memora-checks 0.1.0 (2026-12-26)
+
+- First version of the [LangChain package](integrations/langchain/README.md): record what a retriever or a chain returns, then compare.
+
+## 0.1.11 (2026-12-26), npm only
+
+- `npx memora-checks init` and `run` for TypeScript and JavaScript projects.
+
+## 0.1.10 (2026-12-25), Python only
+
+- `memora-checks init` sets up draft questions, a saved run and a GitHub Actions workflow in your project. `memora-checks run` asks the questions again.
+- `--common` compares the questions both files hold and lists the rest.
+
+## 0.1.9 (2026-12-24)
+
+- `--fields` reads your own JSON or JSON Lines field names. `--same` refuses to compare runs that used different data or settings.
+- Two folders in place of two files compare several runs of each version.
+- `--report-only` and `--github-summary`.
+
+## 0.1.8 (2026-12-24)
+
+- **npm:** the command names each question that lost its source, as Python already did.
+- **Check this, npm:** numeric IDs above 2^53 are rejected, because JavaScript rounds them. Write them as text.
+- **Python:** no changes. It keeps the same number as npm.
+
+## 0.1.7 (2026-12-23)
+
+- Fixed a false alarm when the first k places held only empty results.
+
+## 0.1.6 (2026-12-23)
+
+- **Python:** the command names each question that lost its source between two runs.
+- **Python:** record what a LangChain retriever returns.
+
+## 0.1.5 (2026-12-20)
+
+- Code for optional usage metrics, switched off in the package. It sends nothing. See [CLI privacy](python/README.md#cli-privacy--privacidad-del-cli).
+
+## 0.1.4 (2026-12-20)
+
+- Exact integrity checks for a set of results, the same in Python and Node.js. See [Integrity](INTEGRITY.md).
+- Corrected the package pages on PyPI and npm.
+
+## 0.1.3 (2026-12-16)
+
+- First version on PyPI and npm.
