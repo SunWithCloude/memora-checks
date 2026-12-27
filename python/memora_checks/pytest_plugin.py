@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from .ranked import _files, compare, compare_runs, load, record, text
+from .ranked import _files, compare, compare_runs, load, record, shared, text
 
 
 def pytest_addoption(parser):
@@ -51,14 +51,23 @@ def _judge(result: dict, max_lost: int) -> dict:
 
 @pytest.fixture
 def retrieval_check(request):
-    """Compare ranked-result files or folders of runs and fail when retrieval gets worse."""
+    """Compare ranked-result files or folders of runs and fail when retrieval gets worse.
+
+    ``common=True`` compares the questions both sides hold and lists the rest under "new" and "gone"."""
 
     def run(before: str | Path, after: str | Path, *, k: int | None = None, max_lost: int | None = None,
-            fields: Mapping[str, str] | None = None) -> dict:
+            fields: Mapping[str, str] | None = None, common: bool = False) -> dict:
         k, max_lost = _settings(request, k, max_lost)
         old_runs = [load(path, fields) for path in _files(before)]
         new_runs = [load(path, fields) for path in _files(after)]
-        return _judge(compare_runs(old_runs, new_runs, k), max_lost)
+        extra = {}
+        if common:
+            old_runs, new_runs, extra = shared(old_runs, new_runs)
+        try:
+            result = compare_runs(old_runs, new_runs, k)
+        except ValueError as error:  # The message names the option of the command line.
+            raise ValueError(str(error).replace("--common", "common=True")) from None
+        return _judge({**result, **extra}, max_lost)
 
     return run
 

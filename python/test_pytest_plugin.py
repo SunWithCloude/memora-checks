@@ -17,6 +17,31 @@ BEFORE = [{"id": "refund?", "relevant": ["returns.md"], "retrieved": ["returns.m
 AFTER = [{"id": "refund?", "relevant": ["returns.md"], "retrieved": ["old.md", "faq.md"]},
          {"id": "invoice?", "relevant": ["billing.md"], "retrieved": ["billing.md", "faq.md"]}]
 
+COMMON_TESTS = textwrap.dedent('''
+    import pytest
+
+    def test_added_question_is_listed(retrieval_check, capsys):
+        result = retrieval_check("one.jsonl", "two.jsonl", k=2, common=True)
+        assert (result["new"], result["gone"], result["worse"]) == (["invoice?"], [], [])
+        assert "1 only after, not compared: invoice?" in capsys.readouterr().out
+
+    def test_removed_question_is_listed(retrieval_check):
+        result = retrieval_check("two.jsonl", "one.jsonl", k=2, common=True)
+        assert (result["new"], result["gone"]) == ([], ["invoice?"])
+
+    def test_folders(retrieval_check):
+        result = retrieval_check("one-runs", "two-runs", k=2, common=True)
+        assert (result["runs"], result["new"], result["gone"]) == ([2, 2], ["invoice?"], [])
+
+    def test_without_common(retrieval_check):
+        for before, after in (("one.jsonl", "two.jsonl"), ("one-runs", "two-runs")):
+            with pytest.raises(ValueError, match="do not hold the same questions.* Use common=True to compare"):
+                retrieval_check(before, after, k=2)
+
+    def test_shared_question_got_worse(retrieval_check):
+        retrieval_check("one.jsonl", "two-worse.jsonl", k=2, common=True)
+''')
+
 TESTS = textwrap.dedent('''
     import pytest
 
@@ -90,6 +115,22 @@ class PluginTest(unittest.TestCase):
             self.assertIn("1 question(s) got worse (allowed 0)", r.stdout)
             self.assertIn("WORSE refund?: lost returns.md (rank 1 -> not returned)", r.stdout)
             self.assertNotIn("Traceback", r.stdout)
+
+    def test_common_compares_the_shared_questions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            one, two, worse = BEFORE[:1], [BEFORE[0], AFTER[1]], AFTER
+            for name in ("one-runs", "two-runs"):
+                (folder / name).mkdir()
+            for name, rows in (("one.jsonl", one), ("two.jsonl", two), ("two-worse.jsonl", worse),
+                               ("one-runs/1.jsonl", one), ("one-runs/2.jsonl", one),
+                               ("two-runs/1.jsonl", two), ("two-runs/2.jsonl", two)):
+                (folder / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            (folder / "test_common.py").write_text(COMMON_TESTS, encoding="utf-8")
+            r = run(folder)
+            self.assertIn("1 failed, 4 passed", r.stdout, r.stdout + r.stderr)
+            self.assertIn("FAILED test_common.py::test_shared_question_got_worse", r.stdout)
+            self.assertIn("WORSE refund?: lost returns.md (rank 1 -> not returned)", r.stdout)
 
     def test_missing_k_is_a_usage_error(self):
         with tempfile.TemporaryDirectory() as tmp:

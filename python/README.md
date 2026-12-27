@@ -164,7 +164,7 @@ def test_new_embedding_model(retrieval_compare):
     retrieval_compare(old_search, new_search, questions, k=5)    # two callables, asked here
 ```
 
-`k` can also come from `pytest --memora-k 5`; `max_lost=` or `--memora-max-lost` allows a few. Both fixtures return the same dict as `--json`, so a test can assert on `result["worse"]` directly.
+`k` can also come from `pytest --memora-k 5`; `max_lost=` or `--memora-max-lost` allows a few. After you add a question, `retrieval_check(..., common=True)` compares the questions both runs share and lists the rest under `new` and `gone`. Both fixtures return the same dict as `--json`, so a test can assert on `result["worse"]` directly.
 
 ## Stop a bad change in CI
 
