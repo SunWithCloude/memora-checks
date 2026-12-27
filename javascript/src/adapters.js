@@ -133,3 +133,38 @@ export function weaviateToCases(results, expected, { questions, idKey = "uuid" }
     return id;
   });
 }
+
+function ownField(value, key) {
+  return value && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, key)
+    ? value[key]
+    : undefined;
+}
+
+/** Export the first hit from each Elasticsearch or OpenSearch query response. */
+export function elasticsearchToCases(responses, expected, { questions } = {}) {
+  if (!Array.isArray(responses))
+    throw new TypeError("Expected a list of Elasticsearch or OpenSearch responses, one per query.");
+  return toCases(responses, expected, questions, (response) => {
+    const hitsObj = ownField(response, "hits");
+    const hits = ownField(hitsObj, "hits");
+    if (!Array.isArray(hits))
+      throw new TypeError(
+        "Expected Elasticsearch or OpenSearch responses with a list in hits.hits per query.",
+      );
+    if (ownField(response, "timed_out") === true)
+      throw new TypeError(
+        "An Elasticsearch or OpenSearch search timed out, so its hits may be incomplete. Run it again.",
+      );
+    const shards = ownField(response, "_shards");
+    const failed = ownField(shards, "failed");
+    if (typeof failed === "number" && Number.isInteger(failed) && failed > 0)
+      throw new TypeError(
+        `An Elasticsearch or OpenSearch search failed on ${failed} shard(s), so its hits may be incomplete. Run it again.`,
+      );
+    if (!hits.length) return null;
+    const id = ownField(hits[0], "_id");
+    if (id == null)
+      throw new TypeError("The first Elasticsearch or OpenSearch hit needs an _id.");
+    return id;
+  });
+}
