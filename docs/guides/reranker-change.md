@@ -17,7 +17,7 @@
 5. Compare at the depth your prompt actually uses:
 
    ```sh
-   python examples/ranked/ranked_diff.py before.jsonl after.jsonl --k 3 --format csv
+   memora-checks before.jsonl after.jsonl --k 3 --format csv
    ```
 
    Each row names the question, its status, and the rank of the first relevant document before and after. Exit 1 lists the questions whose relevant document left the top 3.

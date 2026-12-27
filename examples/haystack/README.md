@@ -4,7 +4,7 @@ A Haystack pipeline with `InMemoryDocumentStore` and `InMemoryBM25Retriever` ans
 
 ## Run
 
-Tested on 2026-12-25 with haystack-ai 3.6.0 and memora-checks 0.1.10 on Python 3.13.
+Tested on 2026-12-27 with haystack-ai 3.6.0 and memora-checks 0.1.17 on Python 3.13. The script turns off the usage reports that Haystack sends by default.
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate

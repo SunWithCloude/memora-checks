@@ -12,7 +12,7 @@ Examples by stack, the reviewed baseline workflow, notebooks, agent skills and p
 | Show a `retrieval regressions` badge in your README | [Badge snippet](../examples/github-actions/README.md#put-the-result-in-your-readme) |
 | Run it as a pytest test | [`retrieval_check` and `retrieval_compare` fixtures](../python/README.md#inside-pytest) (0.1.12 or later) |
 | Record what a LangChain chain retrieves, without changing it | [LangChain recorder](../python/README.md#langchain) |
-| Compare two captured Dify retrieval runs | [Dify capture guide and local demo](../examples/dify-capture/) (Marketplace review pending) |
+| Compare two captured Dify retrieval runs | [Dify capture guide and local demo](../examples/dify-capture/) |
 | Compare Knolo receipt integrity with paired retrieval checks | [Local Knolo receipt demo](../examples/knolo-receipts/) |
 | Detect retired LangChain chunks after an interrupted reindex | [Local timeout and stale revision check](../examples/langchain-reindex-timeout/) |
 | Fail a build when the first result gets worse | [Python and Node.js CLI](#reproduce-a-regression-in-minutes-free-local) |

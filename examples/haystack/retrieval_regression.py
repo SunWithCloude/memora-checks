@@ -5,7 +5,10 @@ Runs offline with InMemoryDocumentStore and InMemoryBM25Retriever. No model, no 
 Two indexes are built from the same questions: the reviewed baseline and a candidate
 in which one document was rewritten. memora_checks.check names the question that broke.
 """
+import os
 from importlib.metadata import version
+
+os.environ.setdefault("HAYSTACK_TELEMETRY_ENABLED", "False")  # Haystack reports usage unless this is set first
 
 from haystack import Document, Pipeline
 from haystack.components.retrievers.in_memory import InMemoryBM25Retriever

@@ -6,11 +6,6 @@
 
 **No setup.** [Compare two index changes](../examples/two-updates/README.md) in your browser. Spot a lost source behind a flat average, check the fix and save a private pair for your next change.
 
-**Using Claude or Dify?** [Download the one-question worksheet](https://github.com/danielfullsite/memora-checks/raw/refs/heads/main/docs/first-check.html) and open it in a browser. Assign anonymous IDs to the approved source and the top result before and after a change. Copy either the Claude request or the two Dify inputs. The worksheet works offline. Only send synthetic or authorized anonymous IDs to the service you choose.
-
-With the defaults, expect HOLD in Claude or BLOCK in Dify. Select **Try a corrected result** and repeat for PASS. For a ranked Dify workflow, follow the [capture guide](../examples/dify-capture/README.md).
-
-
 | Task | Page |
 | --- | --- |
 | Install, record two runs and compare them | [Usage](../README.md#usage) |
@@ -18,11 +13,15 @@ With the defaults, expect HOLD in Claude or BLOCK in Dify. Select **Try a correc
 | Compare files you already have | [Map your fields](../python/README.md#your-own-result-file) |
 | Draft questions from a query log | [`memora-checks seed`](../python/README.md#questions-from-what-people-really-asked) |
 | Decide how many questions to use | [Sample size study](../lab/02-smoke-tests/README.md) |
-| Run it without installing a package | [One Python file](../examples/ranked/README.md) |
+| Run it without installing a package | [Copy one Python file](guides/copy-one-file.md) |
 
 Before you run `init`: it reads your code, then calls the search function you choose, up to 70 times for the default 12 questions. If that function uses paid services, those calls may cost money. Use a test index and keep customer data out of files you commit. `seed` leaves out some personal data and keys but can miss names, so read the questions it picks.
 
 You can also record questions without an expected source. The comparison then lists what changed and gives no verdict.
+
+**Using Claude or Dify?** [Download the one-question worksheet](https://github.com/danielfullsite/memora-checks/raw/refs/heads/main/docs/first-check.html) and open it in a browser. Assign anonymous IDs to the approved source and the top result before and after a change. Copy either the Claude request or the two Dify inputs. The worksheet works offline. Only send synthetic or authorized anonymous IDs to the service you choose.
+
+With the defaults, expect HOLD in Claude or BLOCK in Dify. Select **Try a corrected result** and repeat for PASS. For a ranked Dify workflow, follow the [capture guide](../examples/dify-capture/README.md).
 
 ## Guides by change
 
@@ -58,7 +57,7 @@ The HTML report is a single file with question text and source IDs. Review it be
 | Ragas | [Compare two exports](../examples/ragas/README.md) |
 | Promptfoo, DeepEval | [Reuse your evaluations](../examples/README.md#promptfoo-and-deepeval-reuse-your-existing-evaluations) |
 | Qdrant, Chroma | [Adapters](../examples/adapters/README.md) |
-| pgvector, Weaviate, Pinecone, Elasticsearch, OpenSearch | [Python adapters](../python/README.md#export-first-results-from-pgvector) |
+| pgvector, Weaviate, Pinecone, Elasticsearch, OpenSearch | [Python](../python/README.md#export-first-results-from-pgvector) · [Node.js](../javascript/README.md#export-first-results-from-qdrant-chroma-pinecone-llamaindex-pgvector-weaviate-or-elasticsearch) |
 | Haystack | [Pipeline example](../examples/haystack/README.md) |
 | Dify | [Capture and compare](../examples/dify-capture/README.md) |
 | Claude Code, Codex, Cursor | [Agent skills](../skills/README.md) |
@@ -75,6 +74,8 @@ The HTML report is a single file with question text and source IDs. Review it be
 | --- | --- |
 | [Two-year upgrade of six RAG libraries](../reports/2026-12-two-year-upgrade/README.md) | Three libraries did not change a single question. In the other three, 68 questions gained their source and 31 lost it. |
 | [LanceDB example](../examples/lancedb-upgrade/README.md) | Hits in the first five rose from 278 to 282 of 300. [Eight questions lost their source](../examples/lancedb-upgrade/eight-losses.md). |
+| [pgvector 0.8 to 1.0](../research/pgvector-1-0/README.md) | The same IVFFlat index finds 215 to 217 of 300 sources instead of 142 to 169. One setting gives the same on 0.8. |
+| [Every LanceDB release between two versions](../research/lancedb-every-release/README.md) | Comparing the first and the last shows 8 lost questions. Release by release, 162 lost their source at some point. |
 | [Four retrieval changes on 3,672 queries](../research/rank-v4/README.md) | A cross-encoder kept Recall@10 identical and moved 214 queries out of the top three. |
 | [Lab 01: retrieval depth](../lab/01-retrieval-depth/README.md) | Switching MiniLM-L6 to MPNet gained 367 top-three hits and lost 318. Searching six deep recovered 170 of the losses. |
 | [Lab 02: sample size](../lab/02-smoke-tests/README.md) | A random sample of 20 of the 300 LanceDB questions misses every one of the eight losses 57% of the time. |

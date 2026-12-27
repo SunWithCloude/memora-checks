@@ -11,4 +11,4 @@ Each guide is the same five-step procedure applied to one kind of change. Pick t
 | Add or swap a reranker | [Test retrieval after adding a reranker](reranker-change.md) |
 | Move to another runtime, machine or quantization of the same model | [Test retrieval after changing the runtime](runtime-change.md) |
 
-The common procedure: freeze a set of questions with their expected source IDs, record the first hit before the change, record it again after, and compare the two recordings question by question. The comparison, not the average, tells you which questions broke.
+The common procedure: freeze a set of questions with their expected source IDs, save what your search returns before the change, save it again after, and compare both files question by question. The comparison, not the average, tells you which questions broke.

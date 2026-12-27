@@ -7,17 +7,22 @@
 **Procedure.** Chunking changes the chunk IDs, so the comparison has to be at the document level:
 
 1. Label each question with the stable ID of the source document (`doc-key:revision`), not a chunk ID.
-2. Record the document ID of the first retrieved chunk per question as `baseline.json`, with the current chunking. Map chunk to document in your callback: the adapters' `payload_key` / `metadata_key` take any metadata field you store.
-3. Re-chunk and re-embed into a separate collection.
-4. Record `candidate.json` against the new collection, same questions, same order.
-5. Compare:
+2. With the current chunking, save the document of each retrieved chunk with [`record`](../../python/README.md#compare-two-versions-of-your-retriever), in order. Return the metadata field that names the document instead of the chunk ID:
 
-   ```sh
-   memora-checks baseline.json candidate.json --max-regressions 0
+   ```python
+   record("before.jsonl", questions, lambda q: [hit.metadata["source_id"] for hit in search(q)])
    ```
 
-   For the top-k view, record the ranked lists and use the [ranked comparison](../../examples/ranked/) with `--k`; its `--format csv` gives one row per question with the rank of the first relevant document before and after.
+3. Re-chunk and re-embed into a separate collection.
+4. Ask the same questions against the new collection. Save them as `after.jsonl`.
+5. Compare. Set `--k` to the number of chunks that reach your model:
 
-**Reading the result.** A regression where the new first chunk is from the right document but the wrong passage is a chunk-boundary problem: look at the overlap. One where it is from a different document is a ranking problem: the new chunks changed the similarity landscape.
+   ```sh
+   memora-checks before.jsonl after.jsonl --k 5
+   ```
+
+   Exit code 1 names each question that lost its document. Add `--format csv` for one row per question, with the rank of the first relevant document before and after.
+
+**Reading the result.** A question that lost its document is a ranking problem: the new chunks changed the similarity landscape. If the document is still there but the answer got worse, the passage may have been cut at a chunk boundary: look at the overlap.
 
 **Scope.** Retrieval only. Whether the retrieved chunk is enough for the model to answer is a separate question, and this check does not answer it.

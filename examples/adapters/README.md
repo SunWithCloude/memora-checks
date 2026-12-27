@@ -16,7 +16,7 @@ accuracy 3/3 before, 2/3 after; 1 worse, 0 better
   WORSE How many days do I have to return an order?: expected returns-v2, got shipping-v1
 ```
 
-Verified on 2026-12-25 with qdrant-client 1.21.0, chromadb 1.5.9 and memora-checks 0.1.10 on Python 3.13.
+Verified on 2026-12-27 with qdrant-client 1.21.0, chromadb 1.5.9 and memora-checks 0.1.17 on Python 3.13.
 
 ```sh
 python -m pip install memora-checks qdrant-client   # or chromadb
@@ -39,4 +39,4 @@ raise SystemExit(0 if report.passed else 1)
 
 Save `baseline` as JSON next to your evaluation data and compare it from the CLI or CI with `memora-checks baseline.json candidate.json --max-regressions 0`.
 
-Want one for pgvector, Weaviate, Pinecone, Milvus or Elasticsearch? Copy either file, change the query call, and open a pull request; the issue list has them tagged `good first issue`.
+For pgvector, Weaviate, Pinecone, Elasticsearch, OpenSearch and LlamaIndex, the Python package already reads the results your client returns: [see each one](../../python/README.md#export-first-results-from-pgvector). For another store, copy either file, change the query call and open a pull request.
