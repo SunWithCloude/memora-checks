@@ -1,0 +1,6 @@
+{"id":"booking-es","relevant":["policy-es-v2"],"retrieved":["policy-es-v1","calendar","hours","policy-es-v2"]}
+{"id":"booking-en","relevant":["policy-en-v2"],"retrieved":["policy-en-v2","calendar","hours"]}
+{"id":"hours","relevant":["hours"],"retrieved":["hours","calendar"]}
+{"id":"invoice","relevant":["invoice"],"retrieved":[]}
+{"id":"location","relevant":["map"],"retrieved":["hours","map"]}
+{"id":"unlisted","relevant":[],"abstain":true,"retrieved":[]}

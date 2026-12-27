@@ -1,0 +1,812 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0
+  Memora Checks. Copyright 2026 Memora contributors.
+  Offline example using the parsing and comparison functions from javascript/src/ranked.js.
+  Sync the two generated blocks with python3 check.py --sync. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Memora Checks · Two updates</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1e1c36;--dim:#605f75;--paper:#fff;--bg:#f6f6fb;--line:#dedfea;--pop:#583bd6;--tint:#eeebff;--red:#a53628;--rose:#ffebe7;--green:#09634f;--mint:#dcf5eb;--amber:#895006;--sand:#fff1d7;--font:Inter,ui-sans-serif,system-ui,sans-serif}
+body{margin:0;font:15px/1.5 var(--font);color:var(--ink);background:var(--bg)}
+button,input,select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:9px 14px;max-width:100%;min-width:0}
+button,select{cursor:pointer}
+button{font-weight:650;font-size:14px}
+button:disabled{opacity:.45;cursor:default}
+button:hover:not(:disabled),select:hover{border-color:var(--pop)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #9483f7;outline-offset:3px}
+button.primary{background:#5c3fdb;color:white;border-color:#5c3fdb}
+button.primary:hover:not(:disabled){background:#4628bf;color:white}
+[hidden]{display:none!important}
+.wrap{max-width:1080px;margin:auto;padding-inline:24px}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+.row,header .wrap,.brand,.tools,.tabs,.group {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row,header .wrap{justify-content:space-between}
+header .wrap{min-height:75px;padding-block:12px}
+.brand{font-size:20px;letter-spacing:-.75px;font-weight:740;gap:8px}
+.brand svg{width:37px;height:37px}
+.brand span{color:var(--pop)}
+.tools{gap:6px}.tools button{padding:6px 9px;border:0;min-height:36px}
+[aria-pressed=true]{background:var(--tint);color:var(--pop);border-color:transparent}
+small,.sub,footer,label{color:var(--dim);font-size:13px}
+.offline{margin-right:18px;display:inline-flex;align-items:center;gap:7px}
+.offline:before{content:"";border-radius:50%;background:#16a27d;width:8px;height:8px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(27px,4vw,39px);letter-spacing:-.047em;line-height:1.15;max-width:26ch;text-wrap:balance}
+h2{font-size:20px;letter-spacing:-.03em}
+main{padding-block:28px 40px}
+#scenario{max-width:100%;font-size:14px;font-weight:600}
+#hero{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;padding:30px;background:var(--paper);border:1px solid var(--line);border-radius:20px;margin-block:20px}
+#story{color:var(--dim);margin-top:14px;max-width:60ch;line-height:1.55;overflow-wrap:anywhere}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 9px;border-radius:7px;line-height:1.5;color:var(--dim);background:var(--bg)}
+#kind{margin-bottom:14px}#badge{margin-left:6px;font:600 12px ui-monospace,monospace;color:var(--dim)}
+.alert{color:var(--red);background:var(--rose)}.good{color:var(--green);background:var(--mint)}.warning{color:var(--amber);background:var(--sand)}.info{color:var(--pop);background:var(--tint)}
+#steps{margin-top:22px}
+.board{align-self:stretch;background:var(--bg);border-radius:14px;padding:19px 22px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+#meter{display:grid;gap:10px}.bar{background:var(--line);height:9px;border-radius:99px;margin-top:5px}.bar div{height:100%;background:#907deb;border-radius:99px}.current .bar div{background:#5c3fdb}
+.board .row{font-size:14px;font-variant-numeric:tabular-nums}
+.board hr{width:100%;margin:2px 0;border:0;border-bottom:1px solid var(--line)}
+.tabs{gap:6px}.tabs button{font-size:13px;min-height:36px;padding:7px 11px}
+#sheet,#return,.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;margin-top:14px;overflow:hidden}
+#sheet table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+th,td{padding:13px 16px;border-block-end:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+tr:last-child td{border:0}
+th{font-size:12px;background:var(--bg);color:var(--dim);font-weight:630}
+td{font-size:14px}td b{font-weight:660}td small{display:block;margin-top:3px;font-size:12px}
+thead th:first-child{width:23%}thead th:last-child{width:24%}
+code{font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+#return,.panel{padding:23px}
+#return p,.panel p{font-size:14px;color:var(--dim);margin:8px 0 16px;max-width:85ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:13px}
+.grid label{display:grid;gap:5px;min-width:0;align-content:start;font-weight:650}
+.panel input{width:100%}
+input[type=file]{padding:8px;font-size:13px}
+input[type=checkbox]{width:18px;min-height:18px;accent-color:var(--pop);margin:0;flex:none}
+.flag{display:flex;align-items:center;gap:9px;margin-block:14px}
+summary{cursor:pointer;font-weight:650}
+details{margin-top:15px}td details{margin-top:5px;font-size:12px;color:var(--dim)}
+#err{color:var(--red);margin:12px 0 0;font-size:14px}
+footer{margin-top:20px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#feedback{display:block;margin-top:10px;color:var(--green)}
+@media(max-width:750px){
+.wrap{padding-inline:15px}#hero{grid-template-columns:1fr;padding:20px;gap:18px}
+main{padding-block:18px}.offline{display:none}header .wrap{min-height:64px}.brand{font-size:17px}.brand svg{width:29px;height:29px}
+#sheet table,#sheet tbody,#sheet td{display:block;width:100%}
+#sheet thead{position:absolute;clip-path:inset(100%);height:1px;overflow:hidden}
+#sheet tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:12px;border-bottom:1px solid var(--line)}
+#sheet tr.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#sheet tr:last-child{border-bottom:0}
+#sheet td{padding:0;border:0}#sheet td:first-child,#sheet td:last-child{grid-column:1/-1}
+td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font-weight:600;color:var(--dim);margin-bottom:4px}
+#return,.panel{padding:17px}#steps{margin-top:15px}.board{padding:15px}
+}
+@media(prefers-color-scheme:dark){
+:root{--paper:#1c1c2c;--ink:#f5f4ff;--bg:#12121d;--line:#39394c;--pop:#baaaff;--dim:#b3b3c9;--tint:#352b59;--rose:#47252b;--red:#ffb3a6;--mint:#123f37;--green:#7de6c7;--amber:#ffd591;--sand:#423322;color-scheme:dark}
+}
+@media print{button,header .tools,#upload,.tabs,#return,#scenario{display:none}#sheet tr{break-inside:avoid}}
+</style>
+<header><div class="wrap">
+<div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" aria-hidden="true">
+  <defs>
+    <linearGradient id="memora-violet" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024">
+      <stop stop-color="#a88aff"/>
+      <stop offset="1" stop-color="#552fe8"/>
+    </linearGradient>
+  </defs>
+  <path stroke="url(#memora-violet)" stroke-width="76" fill="none"
+    d="M512 112a184 400 0 1 1 0 800a184 400 0 1 1 0-800Z
+       M858.41016 312a184 400 60 1 1-692.82032 400a184 400 60 1 1 692.82032-400Z
+       M165.58984 312a184 400-60 1 1 692.82032 400a184 400-60 1 1-692.82032-400Z"/>
+</svg>Memora <span>Checks</span></div>
+<div class="tools"><small id="privacy" class="offline"></small><button id="en" lang="en">EN</button><button id="es" lang="es">ES</button></div>
+</div></header>
+<main class="wrap">
+<div class="row"><select id="scenario"></select><div class="group"><button id="one"></button><button id="choose"></button></div></div>
+<section class="panel" id="upload" hidden>
+<h2 id="upTitle"></h2><p id="upInfo"></p>
+<div class="grid" id="manual" hidden>
+<label><span id="resumeTitle"></span><input type="file" id="resume" accept=".json"></label>
+<label><span id="approvedTitle"></span><input id="approved" spellcheck="false" autocomplete="off" placeholder="D2" maxlength="64"></label>
+<label><span id="beforeTitle"></span><input id="before" spellcheck="false" autocomplete="off" placeholder="D2 D1" maxlength="1500"></label>
+<label><span id="afterTitle"></span><input id="after" spellcheck="false" autocomplete="off" placeholder="D1" maxlength="1500"></label>
+<label><span id="againTitle"></span><input id="again" spellcheck="false" autocomplete="off" placeholder="D2" maxlength="1500"></label>
+</div>
+<div class="grid" id="files">
+<label><span id="file0Title"></span><input type="file" id="file0" accept=".json,.jsonl,.ndjson"></label>
+<label><span id="file1Title"></span><input type="file" id="file1" accept=".json,.jsonl,.ndjson"></label>
+<label><span id="file2Title"></span><input type="file" id="file2" accept=".json,.jsonl,.ndjson"></label>
+</div>
+<div class="grid" style="margin-top:10px"><label><span id="topTitle"></span><input type="number" min="1" max="1000" step="1" value="3" id="k"></label>
+</div>
+<details><summary id="format"></summary><p id="shape"></p>
+<code>{"id":"Q1","relevant":["D2"],"retrieved":["D2","D1"]}</code><br>
+<code>{"id":"Q2","abstain":true,"retrieved":[]}</code></details>
+<label class="flag"><input type="checkbox" id="confirm"><span id="same"></span></label>
+<button id="compare" class="primary"></button>
+<div id="err" role="alert"></div>
+</section>
+<div id="report">
+<section id="hero" aria-live="polite">
+<div><span id="kind" class="tag"></span><span id="badge"></span><h1 id="headline"></h1>
+<p id="story"></p><div id="steps" class="group"></div></div>
+<div class="board">
+<div class="row"><strong id="metric"></strong><small id="coverage"></small></div>
+<div id="meter"></div><hr><div id="quiet" class="row"></div>
+</div>
+</section>
+<div class="row"><h2 id="detail"></h2><div id="filters" class="tabs"></div></div>
+<section id="sheet"><table><thead id="cols"></thead><tbody id="rows"></tbody></table></section>
+<section id="return">
+<h2 id="repeat"></h2><p id="reminder"></p>
+<div class="grid">
+<label><span id="actionLabel"></span><select id="action"></select></label>
+<label><span id="reasonLabel"></span><select id="reason"></select></label>
+</div>
+<div class="group" style="margin-top:15px"><button id="receipt" disabled></button><button id="keep" hidden></button></div>
+<small id="feedback" role="status"></small>
+</section>
+<footer><span id="scope"></span><span>Memora Checks · Apache 2.0</span></footer>
+</div>
+</main>
+<script>
+"use strict";
+// BEGIN bundled sources
+const checks = (() => {
+const KINDS = ["worse", "better", "mixed", "lower"];
+
+function ids(value, where, gaps = false) {
+  if (!Array.isArray(value)) throw new Error(`${where} must be a list of IDs`);
+  return value.map((item) => {
+    if (gaps && item === null) return null;
+    // JSON.parse rounds larger integers, so two different IDs could look the same.
+    if (Number.isInteger(item) && !Number.isSafeInteger(item))
+      throw new Error(`${where} holds a number too large for JavaScript. Write it as text`);
+    if (!(typeof item === "string" && item) && !Number.isInteger(item))
+      throw new Error(`${where} holds something that is not an ID`);
+    return String(item);
+  });
+}
+
+function first(row, ...names) {
+  const name = names.find((n) => Object.hasOwn(row, n));
+  return name === undefined ? null : row[name];
+}
+
+// Python sorts text by code point. The default order here is by UTF-16 unit.
+function byCodePoint(a, b) {
+  const [x, y] = [[...a], [...b]];
+  for (let i = 0; i < Math.min(x.length, y.length); i++)
+    if (x[i] !== y[i]) return x[i].codePointAt(0) - y[i].codePointAt(0);
+  return x.length - y.length;
+}
+
+// A file that says only whether each question was answered well, true or false, gets this one source.
+const HIT = "(hit)";
+const FIELDS = ["rows", "id", "relevant", "retrieved", "hit", "group", "abstain"];
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const at = (value, path) =>
+  path.split(".").reduce((inner, name) => (isObject(inner) && Object.hasOwn(inner, name) ? inner[name] : null), value);
+
+/** The questions of a file, numbered, and what the file says about the run itself. */
+function document(content, fields) {
+  let whole = null;
+  try {
+    whole = JSON.parse(content);
+  } catch {
+    // JSON Lines.
+  }
+  if (Array.isArray(whole) || fields.rows) {
+    const rows = fields.rows ? at(whole, fields.rows) : whole;
+    if (!Array.isArray(rows)) throw new Error(`no list of questions in ${fields.rows}`);
+    return [rows.map((row, index) => [index + 1, row]), isObject(whole) ? whole : {}];
+  }
+  const rows = [];
+  for (const [index, line] of content.split(/\r\n|\n|\r/).entries()) {
+    if (!line.trim()) continue;
+    try {
+      rows.push([index + 1, JSON.parse(line)]);
+    } catch {
+      throw new Error(`line ${index + 1} is not valid JSON`);
+    }
+  }
+  return [rows, rows.map(([, row]) => row).find((row) => isObject(row) && row.event === "run") ?? {}];
+}
+
+function renamed(original, number, fields) {
+  const row = { ...original };
+  for (const [ours, theirs] of Object.entries(fields)) {
+    const value = ours === "rows" || ours === "hit" ? null : at(original, theirs);
+    if (value !== null) row[ours] = value;
+    else if (["id", "relevant", "retrieved"].includes(ours)) throw new Error(`line ${number} has no ${theirs}`);
+  }
+  if (fields.id && Number.isSafeInteger(row.id)) row.id = String(row.id);
+  if (fields.hit) {
+    const hit = at(original, fields.hit);
+    if (![true, false, 1, 0].includes(hit)) throw new Error(`line ${number}: ${fields.hit} must be true or false, or 1 or 0`);
+    Object.assign(row, { relevant: [HIT], retrieved: hit ? [HIT] : [] });
+  }
+  return row;
+}
+
+/**
+ * Read JSON Lines text, or a JSON list. A line with an "event" other than "question" is skipped (run logs).
+ * `expected` is null when the line names no expected sources at all.
+ * Pass fields if your file uses other names: { id: "query_id", relevant: "gold", retrieved: "ids" }. Dots reach
+ * inside. `rows` is where the list sits in a JSON file, `hit` a true or false per question instead of sources.
+ */
+function parse(content, fields = {}) {
+  if (Object.keys(fields).some((name) => !FIELDS.includes(name)))
+    throw new Error("fields are rows, id, relevant, retrieved, hit, group and abstain");
+  if (fields.hit && (fields.relevant || fields.retrieved))
+    throw new Error("name hit, or relevant and retrieved, not both");
+  const rows = new Map();
+  for (const [number, original] of document(content, fields)[0]) {
+    const at = `line ${number}`;
+    if (!isObject(original)) throw new Error(`${at} is not a JSON object`);
+    if (Object.hasOwn(original, "event") && original.event !== "question") continue;
+    const row = Object.keys(fields).length ? renamed(original, number, fields) : original;
+    const id = first(row, "id");
+    if (typeof id !== "string" || !id) throw new Error(`${at} needs a text id`);
+    if (rows.has(id)) throw new Error(`${at} repeats an id`);
+    const abstain = Object.hasOwn(row, "abstain") ? row.abstain : false;
+    const group = first(row, "group", "kind");
+    if (typeof abstain !== "boolean" || !(group === null || typeof group === "string"))
+      throw new Error(`${at}: abstain is true or false, group is text`);
+    let expected = first(row, "relevant", "expected", "evidence");
+    if (abstain && expected === null) expected = [];
+    if (typeof expected === "string" || Number.isInteger(expected)) expected = [expected];
+    if (expected !== null) expected = [...new Set(ids(expected, `${at}: relevant`))].sort(byCodePoint);
+    if (abstain && expected.length) throw new Error(`${at}: a question to abstain on has no expected source`);
+    const retrieved = ids(first(row, "retrieved", "ranked"), `${at}: retrieved`, true);
+    rows.set(id, { expected, retrieved, abstain, group });
+  }
+  if (!rows.size) throw new Error("no questions found");
+  return rows;
+}
+
+// Four decimals, as Python's round(): an exact tie goes to the even digit. Only odd multiples of 1/32 can tie.
+function round(value) {
+  if (Math.abs(value * 32) % 2 !== 1) return Number(value.toFixed(4));
+  const low = Math.floor(value * 1e4);
+  return (low % 2 ? low + 1 : low) / 1e4;
+}
+
+const same = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]);
+
+/** Compare what each run found in its first k results, question by question. */
+function compare(before, after, k) {
+  if (!Number.isInteger(k) || k < 1) throw new Error("k must be an integer of at least 1");
+  if (before.size !== after.size || [...before.keys()].some((id) => !after.has(id))) {
+    const onlyFirst = [...before.keys()].filter((id) => !after.has(id));
+    const onlySecond = [...after.keys()].filter((id) => !before.has(id));
+    const side = (only, label) =>
+      `${only.length} only in the ${label}${only.length ? ` (such as ${JSON.stringify(only[0])})` : ""}`;
+    throw new Error(
+      `the two runs do not hold the same questions: ${side(onlyFirst, "first")}, ${side(onlySecond, "second")}. Use --common to compare the ones they share`,
+    );
+  }
+  let [scored, abstentions, unlabeled] = [0, 0, 0];
+  const totals = [0, 0];
+  const changed = Object.fromEntries(KINDS.map((kind) => [kind, []]));
+  const moves = [];
+  const groups = new Map();
+  for (const [id, { expected: named, retrieved: old, abstain, group }] of before) {
+    const next = after.get(id);
+    // Expected sources may be written in one run only.
+    if ((named && next.expected && !same(named, next.expected)) || next.abstain !== abstain || next.group !== group)
+      throw new Error("the expected sources or labels changed between the two runs");
+    if (abstain) abstentions++;
+    const expected = named ?? next.expected;
+    const runs = [old, next.retrieved];
+    const tops = runs.map((run) => new Set(run.slice(0, k).filter((source) => source !== null)));
+    if (expected === null) {
+      unlabeled++;
+      const gone = [...tops[0]].filter((source) => !tops[1].has(source));
+      const came = [...tops[1]].filter((source) => !tops[0].has(source));
+      if (gone.length || came.length) moves.push({ id, group, gone, new: came });
+      continue;
+    }
+    const item = { id, group, lost: [], found: [], lower: [] };
+    let kind = null;
+    if (abstain) {
+      const quiet = tops.map((top) => !top.size);
+      if (quiet[0] !== quiet[1]) kind = quiet[0] ? "worse" : "better";
+      item.abstain = true;
+    } else if (expected.length) {
+      const [had, has] = tops;
+      const count = (top) => expected.filter((source) => top.has(source)).length;
+      scored++;
+      totals[0] += count(had) / expected.length;
+      totals[1] += count(has) / expected.length;
+      const rank = (run, source) => run.indexOf(source) + 1 || null;
+      for (const source of expected) {
+        const move = { source, before: rank(old, source), after: rank(next.retrieved, source) };
+        if (had.has(source) && !has.has(source)) item.lost.push(move);
+        else if (!had.has(source) && has.has(source)) item.found.push(move);
+        else if (had.has(source) && move.after > move.before) item.lower.push(move);
+      }
+      if (item.lost.length) kind = item.found.length ? "mixed" : "worse";
+      else kind = item.found.length ? "better" : item.lower.length ? "lower" : null;
+    } else continue;
+    if (group !== null) {
+      if (!groups.has(group)) groups.set(group, { questions: 0, worse: 0, better: 0, mixed: 0, lower: 0 });
+      const counts = groups.get(group);
+      counts.questions++;
+      if (kind) counts[kind]++;
+    }
+    if (kind) changed[kind].push(item);
+  }
+  if (!scored && !abstentions && !unlabeled) throw new Error("no question names an expected source");
+  return {
+    k,
+    scored,
+    abstentions,
+    unlabeled,
+    skipped: before.size - scored - abstentions - unlabeled,
+    recall_before: scored ? round(totals[0] / scored) : null,
+    recall_after: scored ? round(totals[1] / scored) : null,
+    ...changed,
+    changed: moves,
+    groups: Object.fromEntries(groups),
+  };
+}
+return {parse, compare};
+})();
+const sample = ["{\"id\":\"booking-es\",\"relevant\":[\"policy-es-v2\"],\"retrieved\":[\"policy-es-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"booking-en\",\"relevant\":[\"policy-en-v2\"],\"retrieved\":[\"policy-en-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"hours\",\"relevant\":[\"hours\"],\"retrieved\":[\"calendar\"]}\n{\"id\":\"invoice\",\"relevant\":[\"invoice\"],\"retrieved\":[]}\n{\"id\":\"location\",\"relevant\":[\"map\"],\"retrieved\":[\"map\",\"hours\"]}\n{\"id\":\"unlisted\",\"relevant\":[],\"abstain\":true,\"retrieved\":[]}\n", "{\"id\":\"booking-es\",\"relevant\":[\"policy-es-v2\"],\"retrieved\":[\"policy-es-v1\",\"calendar\",\"hours\",\"policy-es-v2\"]}\n{\"id\":\"booking-en\",\"relevant\":[\"policy-en-v2\"],\"retrieved\":[\"policy-en-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"hours\",\"relevant\":[\"hours\"],\"retrieved\":[\"hours\",\"calendar\"]}\n{\"id\":\"invoice\",\"relevant\":[\"invoice\"],\"retrieved\":[]}\n{\"id\":\"location\",\"relevant\":[\"map\"],\"retrieved\":[\"hours\",\"map\"]}\n{\"id\":\"unlisted\",\"relevant\":[],\"abstain\":true,\"retrieved\":[]}\n", "{\"id\":\"booking-es\",\"relevant\":[\"policy-es-v2\"],\"retrieved\":[\"policy-es-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"booking-en\",\"relevant\":[\"policy-en-v2\"],\"retrieved\":[\"policy-en-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"hours\",\"relevant\":[\"hours\"],\"retrieved\":[\"hours\",\"calendar\"]}\n{\"id\":\"invoice\",\"relevant\":[\"invoice\"],\"retrieved\":[]}\n{\"id\":\"location\",\"relevant\":[\"map\"],\"retrieved\":[\"hours\",\"map\"]}\n{\"id\":\"unlisted\",\"relevant\":[],\"abstain\":true,\"retrieved\":[]}\n"];
+// END bundled sources
+
+// All inputs stay in memory until an explicit local download.
+const $ = id => document.getElementById(id);
+const put = (id, s) => $(id).textContent = s;
+const el = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+const presets = [{title:["Booking · Synthetic example","Reservas · Ejemplo sintético"], files:sample}];
+// Extra public examples can be added in a local review copy.
+let language = navigator.language.startsWith("es") ? "es" : "en";
+const t = (en, es) => language === "es" ? es : en;
+let data, step, selected, view, generation = 0, manual = false;
+const fields = ["file0","file1","file2","k","confirm"];
+const capsule = "memora.checks.next.v1";
+const ready = (item,k) => item.retrieved.slice(0,k).filter(x => x !== null);
+const rank = (item,x) => item.retrieved.indexOf(x)+1 || null;
+
+function parseFile(text) {
+  // Benchmark inputs only. Reject run metadata instead of silently ignoring its k or method.
+  let records;
+  try { records=JSON.parse(text); }
+  catch { records=text.split(/\r?\n/).filter(line=>line.trim()).map(line=>JSON.parse(line)); }
+  if (!Array.isArray(records)) records=[records];
+  const allowed = new Set(["id","relevant","retrieved","abstain","group"]);
+  if (records.some(r=>!r || typeof r!=="object" || Object.keys(r).some(key=>!allowed.has(key)))) throw Error("shape");
+  const run = checks.parse(text);
+  if (run.size > 500) throw Error("size");
+  for (const [id, item] of run) {
+    if (!item.abstain && !item.expected?.length) throw Error("labels");
+    if (id.length > 180 || item.expected.length > 20 || item.retrieved.length > 200 ||
+        [...item.expected, ...item.retrieved].some(x => x?.length > 180)) throw Error("size");
+  }
+  return run;
+}
+
+function create(files,k) {
+  const runs = files.map(parseFile);
+  // Each update has both a previous run and an independent fixed reference.
+  const pairs = runs.slice(1).map((r,i) => checks.compare(runs[i],r,k));
+  const fixed = checks.compare(runs[0], runs.at(-1), k);
+  return {runs,pairs,fixed,k};
+}
+
+function describe({runs,k,pairs}, index) {
+  const report = pairs[index-1];
+  const types = new Map();
+  for (const type of ["worse","mixed","better","lower"])
+    for (const row of report[type]) types.set(row.id,{type,row});
+  const all = [];
+  for (const [id, first] of runs[0]) {
+    const versions = runs.slice(0,index+1).map(run => run.get(id));
+    const a = versions.at(-2), b = versions.at(-1);
+    const {type,row} = types.get(id) || {};
+    const held = (v,src) => ready(v,k).includes(src);
+    const missing = first.expected.filter(src => !held(b,src));
+    const old = missing.filter(src => !held(a,src));
+    const lost = !!(type === "worse" || type === "mixed");
+    const silent = v => !ready(v,k).length;
+    const oldGap = first.abstain ? !silent(a) && !silent(b) : old.length > 0;
+    const fromReference = index === 2 && (first.abstain ? silent(first) && !silent(b) : missing.some(src=>held(first,src)));
+    const regained = index === 2 && (first.abstain ?
+      silent(first) && !silent(a) && silent(b) : !!row?.found.some(m => held(first,m.source)));
+    const higher = first.expected.some(src => held(a,src) && held(b,src) && rank(b,src)<rank(a,src));
+    const flag = lost ? "loss" : regained ? "recovered" : type === "better" ? "gain"
+      : oldGap ? "gap" : type === "lower" ? "lower" : higher ? "higher" : "steady";
+    all.push({id,versions,first,lost,oldGap,regained,fromReference,flag,old,row});
+  }
+  const priority = ["loss","recovered","gain","gap","lower","higher","steady"];
+  return all.sort((a,b) => priority.indexOf(a.flag)-priority.indexOf(b.flag));
+}
+
+const losses = report => report.worse.length + report.mixed.length;
+function optionList(id, items, keep = true) {
+  const picker = $(id), previous = picker.value;
+  picker.replaceChildren(...items.map(([key,name]) => new Option(name,key)));
+  if (keep && items.some(([k]) => k === previous)) picker.value = previous;
+}
+function buttons(id, entries) {
+  const area = $(id);
+  area.replaceChildren(...entries.map(([name,fn,active,cls])=>{
+    const btn = el("button",name,cls);
+    if (active !== null) btn.setAttribute("aria-pressed",String(active));
+    btn.onclick = fn;
+    return btn;
+  }));
+}
+function updateLabels() {
+  document.documentElement.lang = language;
+  document.title = t("Memora Checks · Two updates","Memora Checks · Dos cambios");
+  for (const lang of ["es","en"]) $(lang).setAttribute("aria-pressed",String(lang === language));
+  put("privacy",t("On this device","En este dispositivo"));
+  $("scenario").setAttribute("aria-label",t("Example","Ejemplo"));
+  const items = presets.map((p,i) => [String(i),t(...p.title)]);
+  if (selected === -1) items.push(["-1",t("My results","Mis resultados")]);
+  optionList("scenario",items,false);
+  $("scenario").value = String(selected);
+  $("scenario").disabled = items.length===1;
+  const cancel = t("Cancel","Cancelar");
+  put("one",!$("upload").hidden && manual ? cancel : t("Try one question","Probar una pregunta"));
+  put("choose",!$("upload").hidden && !manual ? cancel : t("Use my files","Usar mis archivos"));
+  $("manual").hidden=!manual;
+  $("files").hidden=manual;
+  $("format").parentNode.hidden=manual;
+  put("upTitle",t("Check your own search results","Compara tus resultados de búsqueda"));
+  put("upInfo",t("Choose two or three local files. To resume, open your saved pair first, then one new result. Files stay on this device.",
+    "Elige dos o tres archivos locales. Para continuar, abre primero tu par guardado y luego un resultado nuevo. Los archivos se quedan en el dispositivo."));
+  $("k").parentNode.hidden=false;
+  if(manual) {
+    put("upTitle",t("One question, one approved source","Una pregunta, una fuente aprobada"));
+    put("upInfo",t("Use anonymous aliases like D1 and D2. List results in rank order separated by spaces. A dash means no result. Leave the last field blank until your next update.",
+      "Usa alias anónimos como D1 y D2. Escribe los resultados en orden y separados por espacios. Un guion indica que faltaron resultados. Deja vacío el último campo hasta el siguiente cambio."));
+    put("resumeTitle",t("Saved pair (optional)","Par guardado (opcional)"));
+    if ($("resume").files.length) put("upInfo",t("Use a pair saved from one question. Enter only the latest results. The original labels, reference and cutoff come from the pair.",
+      "Usa un par guardado de una pregunta. Escribe sólo los resultados nuevos. El par conserva las etiquetas, la referencia y el límite."));
+    for (const id of ["approved","before","again"]) $(id).parentNode.hidden=!!$("resume").files.length;
+    $("k").parentNode.hidden=!!$("resume").files.length;
+    put("approvedTitle",t("Approved source","Fuente aprobada"));
+    put("beforeTitle",t("Reference results","Resultados de referencia"));
+    put("afterTitle",t("Changed results","Resultados tras el cambio"));
+    put("againTitle",t("Next update (optional)","Otro cambio (opcional)"));
+  }
+  put("file0Title",t("Reference or saved pair","Referencia o par guardado"));
+  put("file1Title",t("Next result","Resultado nuevo"));
+  put("file2Title",t("Second change (optional)","Segundo cambio (opcional)"));
+  put("topTitle",t("Results used per question (k)","Resultados por pregunta (k)"));
+  put("format",t("Show the JSONL format","Ver el formato JSONL"));
+  put("shape",t("Use anonymous IDs. One line per question or a JSON array. UTF-8, 1 MiB per file, 500 questions, 20 approved and 200 retrieved IDs per question, 180 characters per ID. Include labels in every file.",
+    "Usa identificadores anónimos. Una línea por pregunta o un arreglo JSON. UTF-8, 1 MiB por archivo, 500 preguntas, 20 fuentes aprobadas y 200 recuperadas por pregunta, 180 caracteres por identificador. Incluye las etiquetas en cada archivo."));
+  put("same",t("I checked the order, method and cutoff. All runs use the same reviewed questions.",
+    "Verifiqué el orden, método y límite. Todas las versiones usan las mismas preguntas revisadas."));
+  put("compare",t("Compare locally","Comparar en local"));
+  put("detail",t("Evidence by question","Evidencia por pregunta"));
+  put("repeat",t("What would you do next?","¿Qué harías ahora?"));
+  put("actionLabel",t("My decision","Mi decisión"));
+  put("reasonLabel",t("Main reason","Motivo principal"));
+  optionList("action",[
+    ["",t("Choose a decision","Elige una decisión")],["investigate",t("Investigate now","Investigar ahora")],
+    ["track",t("Track an existing gap","Seguir una carencia previa")],["continue",t("Continue the review","Continuar la revisión")],
+    ["unsure",t("Need more evidence","Falta evidencia")]]);
+  optionList("reason",[
+    ["",t("Choose a reason","Elige el motivo")],["loss",t("New loss","Pérdida nueva")],
+    ["abstention",t("Unexpected results","Resultados inesperados")],["gap",t("Pre-existing gap","Faltante previo")],
+    ["recovery",t("Source recovered","Fuente recuperada")],["unchanged",t("No new loss","Sin pérdida nueva")],
+    ["rank",t("Rank change","Cambio de posición")],["other",t("Other / unclear","Otro motivo o duda")]]);
+  put("receipt",t("Save decision without IDs","Guardar decisión sin identificadores"));
+  put("keep",t("Save pair with IDs","Guardar par con identificadores"));
+  put("scope",t("Retrieval only. Answer quality and release approval require separate review.",
+    "Sólo recuperación de fuentes. La calidad de la respuesta y la publicación requieren revisión aparte."));
+}
+
+function runNames() {
+  return data.names || presets[selected]?.names || (selected === -1 ?
+    [t("Reference","Referencia"),t("Previous","Anterior"),t("Current","Actual")].filter((_,i)=>i!==1||data.runs.length===3) :
+    [t("Reference","Referencia"),t("Change 1","Cambio 1"),t("Change 2","Cambio 2")]);
+}
+function renderStory(rows) {
+  const {runs,k,pairs,fixed} = data;
+  const r = pairs[step-1], count = losses(r);
+  const isDemo = selected === 0;
+  const preset = presets[selected];
+  const names = runNames();
+  put("kind",preset?.sim ? t("Injected test","Fallo simulado") : selected === -1 ? t("Local files","Archivos locales")
+    : isDemo ? t("Synthetic example","Ejemplo sintético") : t("Public fixture","Casos públicos"));
+  $("kind").className = "tag "+(preset?.sim ? "warning" : "info");
+  put("badge","k = "+k+"  ·  "+runs[0].size+t(" questions"," preguntas"));
+  const gap = rows.filter(x=>x.oldGap).length;
+  const back = rows.filter(x=>x.regained).length;
+  let title = count ? t("New regressions","Regresiones nuevas")+" · "+count :
+    back ? t("Questions with recoveries","Preguntas con recuperaciones")+" · "+back :
+    t("No new regressions","Sin regresiones nuevas");
+  if (step===2 && !count && losses(fixed)) title=t("Losses remain against the reference","Persisten pérdidas frente a la referencia");
+  let story = t("Questions with an existing gap","Preguntas con faltantes previos")+" · "+gap+". ";
+  if (step === 2) story += t("Regressions against the original reference","Regresiones frente a la referencia original")+" · "+losses(fixed)+". ";
+  if (preset?.story) story += t(...preset.story);
+  if (data.story) story += t(...data.story);
+  if (isDemo && step === 1) {
+    title = t("Same score. One lost policy.","Mismo promedio. Una política perdida.");
+    story = t("Start with booking-es. The current policy fell from rank 1 to 4, outside the top three. Finding the hours offset that loss. English booking still works.",
+      "Revisa booking-es. La política vigente cayó del puesto 1 al 4, fuera de los tres primeros. El acierto en horarios compensó la pérdida. La reserva en inglés mantuvo su fuente.");
+  } else if (isDemo) {
+    title = t("The policy is back at #1.","La política volvió al primer lugar.");
+    story = t("The Spanish booking question recovered its approved source. No new losses. The invoice gap predates both changes, so track it separately.",
+      "La pregunta de reservas en español recuperó la fuente aprobada. No hubo pérdidas nuevas. La factura faltaba desde el inicio y se revisa por separado.");
+  }
+  put("headline",title);
+  put("story",story);
+  put("metric","Recall@"+k);
+  put("coverage",r.scored+t(" answerable"," con fuente esperada"));
+  $("meter").replaceChildren();
+  const scores = [pairs[0].recall_before,...pairs.map(p=>p.recall_after)];
+  for (let i=0;i<=step;i++) {
+    const cell = el("div",undefined,i===step ? "current" : "");
+    const line = el("div",undefined,"row");
+    line.append(el("span",names[i]),el("strong",scores[i]===null ? "—" :
+      new Intl.NumberFormat(language,{style:"percent",maximumFractionDigits:2}).format(scores[i])));
+    const bar = el("div",undefined,"bar"), val=el("div");
+    val.style.width = (scores[i]??0)*100+"%";
+    bar.append(val);cell.append(line,bar);$("meter").append(cell);
+  }
+  const quiet = runs.slice(0,step+1).map(run=>[...run.values()].filter(x=>x.abstain && !ready(x,k).length).length);
+  $("quiet").replaceChildren(el("small",t("Correct abstentions","Abstenciones correctas")),
+    el("strong",r.abstentions ? quiet.map(x=>x+"/"+r.abstentions).join(" → ") : t("No cases","Sin casos")));
+  buttons("steps",runs.length === 3 ? [[step===1 ?
+    (isDemo ? t("See the fix →","Ver la corrección →") : t("See second change →","Ver segundo cambio →")) :
+    t("← First change","← Primer cambio"), ()=>show(step===1?2:1),null,"primary"]] : []);
+  $("steps").hidden = runs.length < 3;
+}
+
+function renderRows(rows) {
+  const {k} = data;
+  const tags = {
+    loss:[t("New regression","Regresión nueva"),"alert"], recovered:[t("Recovered","Recuperada"),"good"],
+    gap:[t("Existing gap","Faltante previo"),"warning"], lower:[t("Still in top ","Sigue en top ")+k,"info"],
+    higher:[t("Higher rank","Subió de puesto"),"info"],
+    gain:[t("Improved","Mejora"),"good"],steady:[t("Retained","Conservada"),""]
+  };
+  const labels = runNames().slice(0,step+1);
+  const head=el("tr");
+  for(const title of [t("Question","Pregunta"),...labels,t("Latest change","Último cambio")]) head.append(el("th",title));
+  $("cols").replaceChildren(head);
+  const sets = {all:rows,loss:rows.filter(x=>x.lost),gap:rows.filter(x=>x.oldGap)};
+  const tabs = {all:t("All","Todas"),loss:t("Regressions","Regresiones"),gap:t("Existing gaps","Faltantes previos")};
+  if(step===2) {
+    sets.original=rows.filter(x=>x.fromReference);
+    tabs.original=t("Vs. reference","Frente a referencia");
+  }
+  buttons("filters",Object.keys(sets).map(key=>[tabs[key]+" · "+sets[key].length,()=>{
+    view=key;renderRows(rows);
+    $("filters").children[Object.keys(sets).indexOf(key)].focus();
+  },view===key]));
+  $("rows").replaceChildren();
+  if (!sets[view].length) {
+    const tr = el("tr"), td = el("td",t("No questions in this group.","Ninguna pregunta en este grupo."));
+    td.colSpan = labels.length+2;tr.append(td);$("rows").append(tr);
+  }
+  for (const {id,versions,first,flag,old,row,oldGap,fromReference} of sets[view]) {
+    const tr=el("tr",undefined,step===2?"three":"");
+    const question=el("td");
+    question.append(el("b",id),el("small",first.abstain?t("Expect no result","Debe abstenerse"):first.expected.join(" · ")));
+    tr.append(question);
+    versions.forEach((item,i)=>{
+      const cell = el("td"), hits=ready(item,k);
+      cell.dataset.label = labels[i];
+      if (first.abstain) {
+        cell.append(el("span",hits.length?t("Returned","Con resultados"):t("Abstained","Se abstuvo")));
+      } else {
+        const ranks = first.expected.map(src=>rank(item,src));
+        const inside = ranks.filter(r=>r!==null && r<=k).length;
+        const label = !hits.length && ranks.every(x=>x===null) ? t("Empty","Vacío") :
+          first.expected.length===1 ? ranks[0]===null ? t("Missing","Ausente") : t("Rank ","Puesto ")+ranks[0] :
+          inside+"/"+first.expected.length+t(" found"," presentes");
+        cell.append(el("span",label));
+        if (ranks.length>1) cell.append(el("small",ranks.map(v=>v===null?"—":"#"+v).join(" · ")));
+      }
+      if (hits.length) {
+        const detail = el("details");
+        detail.append(el("summary",t("Top ","Top ")+k),el("code",item.retrieved.slice(0,k).map(s=>s??"—").join(" → ")));
+        cell.append(detail);
+      }
+      tr.append(cell);
+    });
+    const f=el("td"), [label,tone]=tags[flag];
+    f.append(el("span",label,"tag "+tone));
+    if (fromReference) f.append(el("small",t("Worse than reference","Peor que la referencia"),"alert"));
+    if (first.abstain && (flag==="loss" || oldGap)) f.append(el("small",t("Unexpected result","Resultado inesperado")));
+    if (row?.lost.length) f.append(el("small",t("Lost ","Perdió ")+row.lost.map(x=>x.source).join(", ")));
+    if (row?.found.length) f.append(el("small",t("Found ","Encontró ")+row.found.map(x=>x.source).join(", ")));
+    if (old.length) f.append(el("small",t("Already missing ","Ya faltaba ")+old.join(", ")));
+    if (row?.lower.length && flag!=="lower") f.append(el("small",t("Lower rank ","Bajó de puesto ")+row.lower.map(x=>x.source).join(", ")));
+    tr.append(f);$("rows").append(tr);
+  }
+}
+function render() {
+  updateLabels();
+  if ($("report").hidden) return;
+  const rows = describe(data,step);
+  renderStory(rows);renderRows(rows);
+  put("reminder", selected===-1 ?
+    data.source==="manual-aliases" ? t("Save the pair with IDs. Next time choose Try one question, load the pair and enter only your new results. Keep this file private.",
+      "Guarda el par con identificadores. La próxima vez elige Probar una pregunta, carga el par y escribe sólo tus resultados nuevos. Conserva el archivo en privado.") :
+    t("Save the original reference and the displayed result locally. Next time load that pair and a new run at the same k. The pair includes IDs, groups and rankings. Keep it private.",
+      "Guarda la referencia original y el resultado visible. En el próximo cambio carga ese par y una nueva versión con la misma k. El par incluye identificadores, grupos y posiciones. Mantenlo privado.") :
+    t("The decision file contains counts and your two choices. To try your own example, choose Use my files above. You can keep a local pair for the next change.",
+      "El archivo de decisión contiene totales y tus dos elecciones. Con «Usar mis archivos» puedes guardar tu propio par para el siguiente cambio."));
+  $("keep").hidden = selected!==-1;
+  enableDecision();
+}
+function enableDecision() {
+  $("receipt").disabled = !$("reason").value || !$("action").value;
+}
+function show(index) {
+  step=index;view="all";
+  $("reason").value="";$("action").value="";
+  put("feedback","");put("err","");
+  $("upload").hidden=true;$("report").hidden=false;
+  render();
+}
+function choosePreset() {
+  generation++;
+  for (const id of fields.slice(0,3)) $(id).value="";
+  $("confirm").checked=false;$("k").value="3";
+  clearManual();
+  selected=Number($("scenario").value || "0");
+  if (selected === -1) selected=0;
+  data=create(presets[selected].files,3);
+  show(1);
+}
+const aliases = ["approved","before","after","again"];
+$("resume").onchange=()=>{
+  generation++;$("compare").disabled=false;$("confirm").checked=false;
+  put("err","");updateLabels();
+};
+function clearManual(){
+  $("resume").value="";
+  for(const id of aliases) $(id).value="";
+}
+function oneQuestion(k, saved) {
+  const [source,base,first,second] = aliases.map(id=>$(id).value.trim());
+  const valid = s => /^[a-z0-9][a-z0-9_.-]{0,63}$/i.test(s);
+  if(!saved && !valid(source)) throw Error("alias");
+  const files = (saved?[first]:second?[base,first,second]:[base,first]).map(line=>{
+    const ids=line==="-"?[]:line.split(/\s+/);
+    if(ids.length>200 || !ids.every(valid)) throw Error("alias");
+    return JSON.stringify([{id:"Q1",relevant:[source],retrieved:ids}]);
+  });
+  if (saved) {
+    if (saved.reference.length!==1 || saved.previous.length!==1 || saved.reference[0]?.id!=="Q1" ||
+        saved.reference[0]?.relevant?.length!==1 || !Number.isInteger(saved.k) || saved.k<1 || saved.k>1000)
+      throw Error("manualPair");
+    const current={...saved.reference[0],retrieved:JSON.parse(files[0])[0].retrieved};
+    return create([JSON.stringify(saved.reference), JSON.stringify(saved.previous), JSON.stringify([current])],saved.k);
+  }
+  return create(files,k);
+}
+function openPicker(single) {
+  generation++;
+  const open = $("upload").hidden || single!==manual;
+  manual=single;
+  if (!open) {
+    clearManual();
+    for (const id of fields.slice(0,3)) $(id).value="";
+  }
+  $("upload").hidden=!open;$("report").hidden=open;
+  $("confirm").checked=false;put("err","");
+  $("compare").disabled=false;
+  render();
+  if(open) $(manual?"approved":"file0").focus();
+}
+async function read(file) {
+  if(file.size>1048576) throw Error("size");
+  return new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+}
+function readPair(text) {
+  let obj;
+  try { obj=JSON.parse(text); } catch { return null; }
+  if (!obj || Array.isArray(obj) || typeof obj!=="object" || !("schema" in obj)) return null;
+  if(obj.schema!==capsule || !Array.isArray(obj.reference) || !Array.isArray(obj.previous)) throw Error("pair");
+  return obj;
+}
+async function compareFiles() {
+  const request=++generation;
+  const [a,b,c] = fields.slice(0,3).map(id=>$(id).files[0]);
+  const prior = manual && $("resume").files[0];
+  const k=prior?3:Number($("k").value);
+  $("compare").disabled=true;put("err","");
+  try {
+    if ((!manual && (!a || !b)) || !$("confirm").checked || !Number.isInteger(k) || k<1 || k>1000) throw Error("start");
+    if (manual) {
+      const old=prior?readPair(await read(prior)):null;
+      if(request!==generation)return;
+      if(prior&&!old)throw Error("manualPair");
+      const next=oneQuestion(k,old);next.source="manual-aliases";
+      data=next;selected=-1;
+      show(data.runs.length-1);
+      clearManual();
+      for (const id of fields.slice(0,3)) $(id).value="";
+      $("confirm").checked=false;
+      return;
+    }
+    const files = await Promise.all((c?[a,b,c]:[a,b]).map(read));
+    if (request!==generation) return;
+    const saved = readPair(files[0]);
+    if (saved && (saved.k!==k || c)) throw Error("pair");
+    const next = create(saved?[JSON.stringify(saved.reference),JSON.stringify(saved.previous),files[1]]:files,k);
+    data=next;selected=-1;clearManual();
+    show(data.runs.length-1);
+    for (const id of fields.slice(0,3)) $(id).value="";
+    $("confirm").checked=false;
+  } catch(error) {
+    if(request!==generation) return;
+    const issues = {
+      manualPair:t("Use a private pair saved from one question.","Usa un par privado guardado con una pregunta."),
+      alias:t("Use short aliases with letters A–Z or digits. Use - for no results.","Usa alias cortos con letras A–Z o dígitos. Usa - para indicar un resultado vacío."),
+      start:manual?t("Set k from 1 to 1000 and confirm the method.","Elige k entre 1 y 1000 y confirma el método."):t("Choose at least two files, set k from 1 to 1000 and confirm the method.","Elige al menos dos archivos, k de 1 a 1000 y confirma el método."),
+      pair:t("Use the saved pair's k and exactly one new result.","Usa la k del par guardado y exactamente un resultado nuevo."),
+      size:t("An input exceeds the worksheet limits. Check the format or use the CLI.","Excediste los límites del ejemplo. Verifica el formato o usa la CLI."),
+      shape:t("Use only id, relevant, retrieved, abstain and group. For mapping other fields use the CLI.",
+        "Usa sólo id, relevant, retrieved, abstain y group. La CLI permite mapear otros campos."),
+      labels:t("Every question needs approved sources or abstain=true in each run.","Cada pregunta necesita fuentes aprobadas o abstain=true en cada archivo.")
+    };
+    put("err",issues[error.message] || t("Could not compare. Check UTF-8, JSON, unique IDs, identical question sets and unchanged labels.",
+      "No se pudo comparar. Verifica UTF-8, JSON, identificadores únicos, mismas preguntas y etiquetas sin cambios."));
+  } finally {
+    if(request===generation) $("compare").disabled=false;
+  }
+}
+function download(file,obj) {
+  const blob=new Blob([JSON.stringify(obj)],{type:"application/json"});
+  if(blob.size>1048576) {
+    put("feedback",t("This pair exceeds 1 MiB. Keep the original files.","El par supera 1 MiB. Conserva los archivos originales."));
+    return;
+  }
+  const link=el("a");
+  link.download=file;link.href=URL.createObjectURL(blob);
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  put("feedback",t("Download requested. No data was sent.","Descarga solicitada. No se envió ningún dato."));
+}
+$("receipt").onclick=()=>{
+  const r=data.pairs[step-1], rows=describe(data,step);
+  download("memora-review.json",{
+    schema:"memora.checks.review.v1",source:selected===-1?(data.source||"local-files"):presets[selected].sim?"simulation":selected===0?"sample":"public-example",
+    step,k:data.k,questions:rows.length,scored:r.scored,negatives:r.abstentions,
+    regressions:losses(r),oldGaps:rows.filter(x=>x.oldGap).length,
+    recoveredQuestions:rows.filter(x=>x.regained).length,relativeToReference:losses(step===2?data.fixed:r),
+    decision:$("action").value,reason:$("reason").value
+  });
+};
+$("keep").onclick=()=>{
+  if(selected!==-1) return;
+  const compact = run => Array.from(run, ([id,{expected,retrieved,abstain,group}])=>
+    ({id,relevant:expected,retrieved,abstain,group}));
+  download("memora-private-k"+data.k+".json",{
+    schema:capsule,k:data.k,reference:compact(data.runs[0]),previous:compact(data.runs[step])
+  });
+};
+for (const id of fields) $(id)[id==="k"?"oninput":"onchange"]=()=>{
+  generation++;$("compare").disabled=false;put("err","");
+  if(id!=="confirm") $("confirm").checked=false;
+};
+for (const id of ["en","es"]) $(id).onclick=()=>{language=id;put("feedback","");put("err","");render()};
+$("choose").onclick=()=>openPicker(false);
+$("one").onclick=()=>openPicker(true);
+$("scenario").onchange=choosePreset;
+$("action").onchange=$("reason").onchange=enableDecision;
+$("compare").onclick=compareFiles;
+$("scenario").replaceChildren(new Option("","0"));
+choosePreset();
+</script>
+</html>
