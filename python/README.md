@@ -60,6 +60,8 @@ questions = {
 record("before.jsonl", questions, lambda q: [hit.id for hit in my_index.search(q, limit=10)])
 ```
 
+`record` also accepts an `async def` retriever: it awaits every question inside one event loop, and asks for a regular function when an event loop is already running.
+
 Make your change, save `after.jsonl` the same way, and compare. Set `--k` to the number of results that reach your model.
 
 ```sh
