@@ -200,6 +200,12 @@ def get_retriever():
         self.make({"tools_web.py": "def search(query): return []\n", "find.py": SEARCH, **DOCS})
         self.assertIn("--search find:search", self.go("init", code=2))
 
+    def test_no_terminal_and_no_documents(self):
+        self.make({"find.py": "def search(query): return [{'source': 'manual'}]\n"})
+        said = self.go("init", "--search", "find:search", code=2)
+        self.assertIn("memora-checks init --ask", said)
+        self.assertFalse((self.root / "retrieval-check/questions.json").exists())
+
     def test_errors_do_not_print_keys(self):
         self.make({"find.py": "import os\ndef search(query):\n    raise RuntimeError('bad key ' + os.environ['SHOP_KEY'] + ' at postgres://bob:hunter22@db/x and sk-abcdefghijklmnop1234')\n", **DOCS})
         said = self.init(code=2, SHOP_KEY="zebra-zebra-42")
