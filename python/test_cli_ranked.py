@@ -181,6 +181,27 @@ class RankedCommand(unittest.TestCase):
                 ["unstable", "", "[]", "[]", "", "1"], ["unlabeled", "", "[]", "[]", "", ""],
             ])
 
+    def test_partial_drops_across_runs(self):
+        """A drop from 6 of 6 runs to 2 of 6 used to pass as "0 worse"."""
+        def write(folder, hits, runs):
+            folder.mkdir()
+            for i in range(runs):
+                row = {"id": "refund?", "relevant": ["policy"], "retrieved": ["policy" if i < hits else "faq"]}
+                (folder / f"{i}.jsonl").write_text(json.dumps(row))
+        cases = [  # hits and runs before, hits and runs after, exit code, listed as weaker
+            (6, 6, 2, 6, 1, False), (3, 3, 0, 3, 1, False), (5, 5, 1, 5, 1, False), (8, 8, 3, 8, 1, False),
+            (10, 10, 5, 10, 1, False), (2, 2, 0, 1, 1, False), (3, 3, 1, 3, 0, True), (2, 2, 1, 2, 0, True),
+            (10, 10, 7, 10, 0, True), (3, 5, 2, 5, 0, True), (2, 3, 2, 3, 0, False), (2, 6, 6, 6, 0, False),
+        ]
+        for old, runs_old, new, runs_new, expected, weaker in cases:
+            with self.subTest(before=(old, runs_old), after=(new, runs_new)), tempfile.TemporaryDirectory() as tmp:
+                a, b = Path(tmp) / "a", Path(tmp) / "b"
+                write(a, old, runs_old)
+                write(b, new, runs_new)
+                code, out, _ = self.run_cli(a, b, "--k=1")
+                self.assertEqual((code, "WEAKER refund?: policy" in out), (expected, weaker), out)
+                self.assertEqual(f"in {old} of {runs_old} runs before, {new} of {runs_new} after" in out, bool(expected or weaker))
+
     def test_the_one_file_example_is_the_same_code(self):
         example = HERE.parent / "examples" / "ranked" / "ranked_diff.py"
         self.assertEqual(example.read_bytes(), (HERE / "memora_checks" / "ranked.py").read_bytes())

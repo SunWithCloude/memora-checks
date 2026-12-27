@@ -8,6 +8,11 @@ Changes that can stop a command you already use are marked **Check this**.
 
 On `main`, not yet in a package.
 
+- **Check this, Python and npm:** with several runs of each version, a question now counts as worse when its source is found clearly less often, not only when it goes from every run to none. 6 of 6 runs before and 2 of 6 after used to pass, and now fails the check. This can stop a command that passed before:
+  - If both versions have fewer than 5 runs, or each has a single file, no verdict changes.
+  - It also stops a few more versions that did not get worse. With 5 runs of real agents compared with themselves, it stopped 2.5% of the comparisons. The old rule stopped none.
+  - Drops that so few runs cannot prove are listed as `WEAKER`, with their counts, and do not fail the check. Record more runs of those questions to find out.
+  - The first line of the report says the new rule. `--json` adds `weaker`, and each source that moved has `runs`: how many runs found it before and after.
 - **Python:** `retrieval_check(..., common=True)` in pytest compares only the questions both runs share. Thanks @Kartikey22196.
 - **Python and `langchain-memora-checks`:** `RetrievalRecorder` and `compare_retrievers` take one expected source as plain text. Before, they split it into letters and reported it as never found. Thanks @ironutility1996-stack.
 - **Python and npm:** `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.

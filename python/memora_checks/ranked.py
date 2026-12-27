@@ -250,17 +250,35 @@ def shared(before: list[dict], after: list[dict]) -> tuple[list[dict], list[dict
     return *keep, {"new": sorted(new - set(both)), "gone": sorted(old - set(both))}
 
 
+def _chance(hits: int, runs: int) -> float:
+    """How likely this mix of hits and misses is when the hit rate is unknown (Jeffreys prior)."""
+    value = 1.0
+    for i in range(runs):
+        value *= ((i if i < hits else i - hits) + 0.5) / (i + 1)
+    return value
+
+
+def _fell(old: int, runs_old: int, new: int, runs_new: int) -> bool:
+    """Found clearly less often: always before and never after, or two different rates explain the
+    counts at least 10 times better than one shared rate."""
+    if old == runs_old and not new:
+        return True
+    shared_rate = _chance(old + new, runs_old + runs_new)
+    return new * runs_old < old * runs_new and _chance(old, runs_old) * _chance(new, runs_new) >= 10 * shared_rate
+
+
 def compare_runs(before: list[dict], after: list[dict], k: int) -> dict:
     """Compare several runs of each version, for a search that does not always return the same.
 
-    A source is lost when every run before had it in the first k and no run after does, and found the other way round.
-    Questions that differ only between runs of the same version go in "unstable" and are not counted as worse.
+    A source is lost when the runs after have it in the first k clearly less often, and found the other way round.
+    Questions that differ without a clear change go in "unstable" and are not counted as worse. The ones found
+    less often are also in "weaker": more runs can tell whether they really fell.
     """
     runs = [*before, *after]
     if not before or not after or len(runs) == 2:
         return compare(*before, *after, k)
     pairs = [compare(before[0], run, k) for run in runs]  # Also checks that every run holds the same questions.
-    size, unstable = len(before), []
+    size, unstable, weaker = len(before), [], []
     changed = {"worse": [], "better": [], "mixed": [], "lower": []}
     moves, groups = [], {}
     for key, (_, _, abstain, group) in before[0].items():
@@ -273,10 +291,18 @@ def compare_runs(before: list[dict], after: list[dict], k: int) -> dict:
         elif expected is not None:
             tops = [top & set(expected) for top in tops]
         old, new = tops[:size], tops[size:]
-        gone = set.intersection(*old) - set.union(*new)
-        came = set.intersection(*new) - set.union(*old)
+        seen = {s: (sum(s in top for top in old), len(old), sum(s in top for top in new), len(new)) for s in set.union(*tops)}
+        if expected is None:
+            gone = set.intersection(*old) - set.union(*new)
+            came = set.intersection(*new) - set.union(*old)
+        else:
+            gone = {s for s, n in seen.items() if _fell(*n)}
+            came = {s for s, n in seen.items() if _fell(*n[2:], *n[:2])}
         if not gone and not came and any(top != tops[0] for top in tops):
             unstable.append(key)
+            less = [s for s in sorted(seen) if seen[s][0] * len(new) > seen[s][2] * len(old)]
+            if less and expected is not None:
+                weaker.append({"id": key, "runs": {s: [list(seen[s][:2]), list(seen[s][2:])] for s in less}})
         if expected is None:
             if gone or came:
                 moves.append({"id": key, "group": group, "gone": sorted(gone), "new": sorted(came)})
@@ -291,7 +317,10 @@ def compare_runs(before: list[dict], after: list[dict], k: int) -> dict:
                 counts[kind] += 1
         if kind:
             ranks = {s: [_rank(run[key][1], s) for run in (before[0], after[0])] for s in gone | came}
-            moved = {s: {"source": s, "before": old, "after": new} for s, (old, new) in ranks.items()}
+            moved = {
+                s: {"source": s, "before": old, "after": new, "runs": [list(seen[s][:2]), list(seen[s][2:])]}
+                for s, (old, new) in ranks.items()
+            }
             case = {"id": key, "group": group, "lost": [], "found": [], "lower": []}
             if abstain:
                 case["abstain"] = True
@@ -302,7 +331,7 @@ def compare_runs(before: list[dict], after: list[dict], k: int) -> dict:
     mean = [None if part[0] is None else round(sum(part) / len(part), 4) for part in (recalls[:size], recalls[size:])]
     return {
         **pairs[0], "recall_before": mean[0], "recall_after": mean[1], **changed, "changed": moves, "groups": groups,
-        "runs": [size, len(after)], "unstable": unstable,
+        "runs": [size, len(after)], "unstable": unstable, "weaker": weaker,
     }
 
 
@@ -321,6 +350,15 @@ def _where(rank: int | None) -> str:
     return f"rank {rank}" if rank else "not returned"
 
 
+def _times(runs: list) -> str:
+    (old, runs_old), (new, runs_new) = runs
+    return f"in {old} of {runs_old} runs before, {new} of {runs_new} after"
+
+
+def _moved(item: dict, arrow: str = "->") -> str:
+    return _times(item["runs"]) if "runs" in item else f"{_where(item['before'])} {arrow} {_where(item['after'])}"
+
+
 def _summary_lines(result: dict) -> list[str]:
     lines = []
     if result["scored"]:
@@ -336,7 +374,7 @@ def _summary_lines(result: dict) -> list[str]:
 def text(result: dict) -> str:
     lines = []
     if "runs" in result:
-        lines.append(f"{result['runs'][0]} runs before, {result['runs'][1]} after: lost means in every run before and none after")
+        lines.append(f"{result['runs'][0]} runs before, {result['runs'][1]} after: lost means found clearly less often after")
     lines.extend(_summary_lines(result))
     for kind in ("worse", "mixed", "lower"):
         for case in result[kind]:
@@ -344,12 +382,13 @@ def text(result: dict) -> str:
                 lines.append(f"  WORSE {case['id']}: should abstain, now returns a source")
             for item in case["lower" if kind == "lower" else "lost"]:
                 if item["source"] == HIT:
-                    lines.append(f"  WORSE {case['id']}: a hit before, a miss now")
+                    seen = f"a hit {_times(item['runs'])}" if "runs" in item else "a hit before, a miss now"
+                    lines.append(f"  WORSE {case['id']}: {seen}")
                     continue
                 verb = "still found" if kind == "lower" else "lost"
                 lines.append(
                     f"  {kind.upper()} {case['id']}: {verb} {item['source']}"
-                    f" ({_where(item['before'])} -> {_where(item['after'])})"
+                    f" ({_moved(item)})"
                 )
     if result["unlabeled"]:
         lines.append(
@@ -366,6 +405,10 @@ def text(result: dict) -> str:
         if result.get(key):
             names = ", ".join(result[key][:10]) + (", ..." if len(result[key]) > 10 else "")
             lines.append(f"{len(result[key])} {said}: {names}")
+    if result.get("weaker"):
+        lines.append(f"{len(result['weaker'])} of those found less often, not proven. Record more runs of these questions:")
+        for case in result["weaker"][:10]:
+            lines.extend(f"  WEAKER {case['id']}: {s} {_times(seen)}" for s, seen in case["runs"].items())
     for name, counts in sorted(result["groups"].items()):
         lines.append(f"  group {name}: {counts['worse'] + counts['mixed']} of {counts['questions']} got worse")
     return "\n".join(lines)
@@ -450,9 +493,9 @@ def _html_why(kind: str, case: dict) -> str:
     if case.get("abstain"):
         bits.append("should abstain, now returns a source")
     for item in case.get("lost", []):
-        bits.append("a hit before, a miss now" if item["source"] == "(hit)" else f"lost {item['source']} ({_where(item['before'])} → {_where(item['after'])})")
+        bits.append("a hit before, a miss now" if item["source"] == "(hit)" else f"lost {item['source']} ({_moved(item, '→')})")
     for item in case.get("found", []):
-        bits.append(f"found {item['source']} ({_where(item['before'])} → {_where(item['after'])})")
+        bits.append(f"found {item['source']} ({_moved(item, '→')})")
     for item in case.get("lower", []):
         bits.append(f"{item['source']} moved rank {item['before']} → {item['after']}")
     return escape("; ".join(bits)) or escape(kind)

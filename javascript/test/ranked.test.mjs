@@ -499,3 +499,43 @@ test("HTML candidate reports match Python and escape names", () => {
     assert.match(html, /base&lt;name&gt;/);
   }
 });
+
+test("several runs: Python and Node.js agree on drops that are partial, uneven, or not proven", () => {
+  const [a, b] = ["runs-a", "runs-b"].map((name) => join(dir, name));
+  const write = (folder, runs, hit) => {
+    mkdirSync(folder);
+    for (let run = 0; run < runs; run++)
+      writeFileSync(
+        join(folder, `${run}.jsonl`),
+        Array.from({ length: 60 }, (_, i) => {
+          const found = ["x", "é", "z"].filter((_, s) => run < hit(i, s));
+          if (i % 10 === 9) return { id: `q${i}`, abstain: true, retrieved: found.slice(0, 1) };
+          return { id: `q${i}`, group: `g${i % 3}`, ...(i % 10 !== 8 && { relevant: ["x", "é", "z"] }), retrieved: [...found, "other"] };
+        }).map((row) => JSON.stringify(row)).join("\n"),
+      );
+  };
+  write(a, 5, (i, s) => (i * 7 + s * 5) % 6);
+  write(b, 4, (i, s) => 5 - ((i * 7 + s * 5) % 6));
+  for (const extra of [[], ["--json"], ["--format", "csv"], ["--format", "html", "--output", join(dir, "runs.html")]]) {
+    const args = [a, b, "--k", "4", ...extra];
+    const seen = [[process.execPath, [cli, ...args]], [pythonCommand, [python, ...args]]].map(([command, list]) => {
+      const { status, stdout, stderr } = run(command, list);
+      return { status, stderr, out: extra.includes("html") ? readFileSync(join(dir, "runs.html"), "utf8") : extra[0] === "--json" ? JSON.parse(stdout) : stdout };
+    });
+    assert.deepEqual(seen[0], seen[1]);
+    if (extra[0] === "--json") for (const key of ["worse", "better", "mixed", "weaker", "unstable"]) assert.ok(seen[0].out[key].length, key);
+  }
+});
+
+test("several runs: Python and Node.js list number-like sources in the same order", () => {
+  const folders = ["ids-a", "ids-b"].map((name) => join(dir, name));
+  for (const [folder, hit] of [[folders[0], 3], [folders[1], 1]]) {
+    mkdirSync(folder);
+    for (let run = 0; run < 3; run++)
+      writeFileSync(join(folder, `${run}.jsonl`), JSON.stringify({ id: "q", relevant: [2, 10], retrieved: run < hit ? [2, 10] : [9] }));
+  }
+  const seen = [[process.execPath, [cli, ...folders, "--k", "2"]], [pythonCommand, [python, ...folders, "--k", "2"]]]
+    .map(([command, list]) => run(command, list).stdout);
+  assert.equal(seen[0], seen[1]);
+  assert.match(seen[0], /WEAKER q: 10 in 3 of 3 runs before, 1 of 3 after\n {2}WEAKER q: 2 in/);
+});

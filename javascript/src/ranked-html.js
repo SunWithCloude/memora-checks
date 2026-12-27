@@ -27,6 +27,8 @@ footer{color:var(--muted);font-size:12px;margin-top:40px}
 `;
 
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" };
+export const times = ([[old, runsOld], [now, runsNow]]) =>
+  `in ${old} of ${runsOld} runs before, ${now} of ${runsNow} after`;
 export const escape = (value) => value.replace(/[&<>"']/g, (character) => entities[character]);
 const recall = (value) => (Number.isInteger(value) ? value.toFixed(1) : String(value));
 
@@ -46,10 +48,10 @@ const where = (rank) => (rank ? `rank ${rank}` : "not returned");
 function why(kind, row) {
   const reasons = [];
   if (row.abstain) reasons.push("should abstain, now returns a source");
-  for (const { source, before, after } of row.lost)
-    reasons.push(source === "(hit)" ? "a hit before, a miss now" : `lost ${source} (${where(before)} → ${where(after)})`);
-  for (const { source, before, after } of row.found)
-    reasons.push(`found ${source} (${where(before)} → ${where(after)})`);
+  for (const { source, before, after, runs } of row.lost)
+    reasons.push(source === "(hit)" ? "a hit before, a miss now" : `lost ${source} (${runs ? times(runs) : `${where(before)} → ${where(after)}`})`);
+  for (const { source, before, after, runs } of row.found)
+    reasons.push(`found ${source} (${runs ? times(runs) : `${where(before)} → ${where(after)}`})`);
   for (const { source, before, after } of row.lower)
     reasons.push(`${source} moved rank ${before} → ${after}`);
   return escape(reasons.join("; ") || kind);
