@@ -1,6 +1,6 @@
 # Contributing to Memora Checks
 
-Thank you for helping. This repository holds the Apache-2.0 SDKs and CLIs (Python and Node.js), the examples and the Claude Code plugin. Memora Core and Cloud are proprietary and live elsewhere.
+Thank you for helping. This repository holds the Apache-2.0 SDKs and CLIs (Python and Node.js), the examples and the Claude Code plugin. The separate [Memora Core reference implementation](https://github.com/danielfullsite/memora-core) is also available under Apache-2.0. Hosted services and private modules are outside this distribution.
 
 ## Before you start
 

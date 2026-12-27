@@ -217,4 +217,4 @@ Los reportes de fallos, los adaptadores y los ejemplos son bienvenidos. Empieza 
 
 ## Licencia
 
-[Apache-2.0](LICENSE). Memora Core y Cloud son productos aparte, de código cerrado, y no hacen falta.
+[Apache-2.0](LICENSE). La [implementación de referencia de Memora Core](https://github.com/danielfullsite/memora-core) también está disponible bajo Apache-2.0 en su propio repositorio. Checks funciona en local sin una cuenta de Memora Cloud. Los servicios alojados y los módulos privados quedan fuera de esta distribución.

@@ -221,4 +221,4 @@ Bug reports, adapters and examples are welcome. Start with the [contributing gui
 
 ## License
 
-[Apache-2.0](LICENSE). Memora Core and Cloud are separate, proprietary products and are not required.
+[Apache-2.0](LICENSE). The separate [Memora Core reference implementation](https://github.com/danielfullsite/memora-core) is also available under Apache-2.0. Checks runs locally without a Memora Cloud account. Hosted services and private modules are outside this distribution.
