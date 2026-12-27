@@ -11,6 +11,7 @@ On `main`, not yet in a package.
 - **Python:** `retrieval_check(..., common=True)` in pytest compares only the questions both runs share. Thanks @Kartikey22196.
 - **Python and npm:** `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
 - **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
+- **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **In the repository:** a [GitLab CI example](examples/gitlab-ci/README.md), thanks @Vivekbhamboo7. A [page to try one question](https://danielfullsite.github.io/memora-checks/try/#en) in your browser. The comparison as [one Python file to copy](docs/guides/copy-one-file.md).
 
 ## 0.1.17 (2026-12-27)
