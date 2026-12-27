@@ -9,6 +9,7 @@ Changes that can stop a command you already use are marked **Check this**.
 On `main`, not yet in a package.
 
 - **Python:** `retrieval_check(..., common=True)` in pytest compares only the questions both runs share. Thanks @Kartikey22196.
+- **Python and `langchain-memora-checks`:** `RetrievalRecorder` and `compare_retrievers` take one expected source as plain text. Before, they split it into letters and reported it as never found. Thanks @ironutility1996-stack.
 - **Python and npm:** `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
 - **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
