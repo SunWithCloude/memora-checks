@@ -5,6 +5,10 @@ what your search returns before and after the change. If a required memory
 is missing from the results after the change, the job fails the pipeline so
 the regression is caught before merging.
 
+This example was checked step by step on a local machine and has not yet run on
+a hosted GitLab pipeline. If you run it, please say so in
+[#140](https://github.com/danielfullsite/memora-checks/issues/140).
+
 Your build tells you when a test breaks. This tells you when a change to the
 chunking, the embedding model, the reranker or a document makes a question
 lose its source.
@@ -39,7 +43,10 @@ not your code — add `python3-venv` to the image, or go back to a
 
 1. Copy [retrieval-check.gitlab-ci.yml](retrieval-check.gitlab-ci.yml) to
    `.gitlab-ci.yml` in your repository, or `include:` it from your existing
-   `.gitlab-ci.yml`.
+   `.gitlab-ci.yml`. If you use `include:`, the root `.gitlab-ci.yml` also
+   needs a rule that matches `merge_request_event`. Rules inside the included
+   file alone do not enable merge request pipelines
+   ([GitLab's documentation](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/#configure-merge-request-pipelines)).
 2. Copy [retrieval_check.py](../github-actions/retrieval_check.py) to the root
    of your repository and change the import to your own search function. It
    lives with the GitHub Actions example so there is one copy to maintain —
