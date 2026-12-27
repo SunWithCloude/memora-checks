@@ -20,7 +20,7 @@ from pathlib import Path
 def words(text): return set(re.findall(r"[a-z]+", text.lower()))
 def search(query, top_k=3):
     hits = [(len(words(query) & words(p.read_text())), p) for p in sorted(Path("docs").glob("*.md"))]
-    return [{"text": p.read_text(), "source": str(p)} for n, p in sorted(hits, key=lambda h: (-h[0], h[1]))[:top_k] if n]
+    return [{"text": p.read_text(), "source": p.as_posix()} for n, p in sorted(hits, key=lambda h: (-h[0], h[1]))[:top_k] if n]
 """
 DOCS = {
     "docs/returns.md": "# Returns\n\n## Refund window\nThirty days.\n\n## Damaged items\nSend a photo.\n",
@@ -107,6 +107,7 @@ class Start(unittest.TestCase):
     def test_a_class_that_needs_documents(self):
         code = SEARCH.replace("def search(query, top_k=3)", "class Index:\n  def __init__(self, folder): self.folder = folder\n  def search(self, query, top_k=3)")
         code = code.replace("\n    hits", "\n      hits").replace("\n    return [{", "\n      return [{").replace('Path("docs")', "self.folder")
+        code = code.replace("p.as_posix()", "str(p)")  # This test exercises native absolute paths.
         self.make({"find.py": code, "main.py": "from find import Index\nindex = Index('docs')\n", **DOCS})
         said = self.init(code=1)
         self.assertIn("needs folder", said)
@@ -172,7 +173,7 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.vectorstores import InMemoryVectorStore
 def get_retriever():
     store = InMemoryVectorStore(DeterministicFakeEmbedding(size=32))
-    store.add_documents([Document(page_content=p.read_text(), metadata={"source": str(p)}) for p in sorted(Path("docs").glob("*.md"))])
+    store.add_documents([Document(page_content=p.read_text(), metadata={"source": p.as_posix()}) for p in sorted(Path("docs").glob("*.md"))])
     return store.as_retriever()
 """, **DOCS})
         self.init("--ask", "refund window")
@@ -216,7 +217,7 @@ def get_retriever():
         evil = 'x"]+[__import__("pathlib").Path("ran.txt").write_text("x")]+["'
         self.assertEqual(read_sources({evil: [{"source": "a"}]}), ["a"])
         self.assertFalse(Path("ran.txt").exists())
-        self.make({"find.py": SEARCH.replace('"source": str(p)', '"source": str(p) + "\\n::error::hello"').replace("    return [", "    return [", 1), **DOCS})
+        self.make({"find.py": SEARCH.replace("p.as_posix()", 'p.as_posix() + "\\n::error::hello"'), **DOCS})
         self.init("--ask", "refund window")
         self.assertNotIn("\n::error::", self.go("run"))
 
@@ -241,7 +242,8 @@ def get_retriever():
     def test_signed_links_and_odd_names(self):
         self.assertEqual(_name("https://b.s3.com/a.pdf?X-Amz-Signature=abc&X-Amz-Expires=9"), "https://b.s3.com/a.pdf")
         self.assertEqual(_name("https://shop.com/help?page=2"), "https://shop.com/help?page=2")
-        self.make({"my folder/find-it.py": SEARCH, 'od"d/find.py': SEARCH, **DOCS})
+        quoted = "od'd/find.py" if os.name == "nt" else 'od"d/find.py'
+        self.make({"my folder/find-it.py": SEARCH, quoted: SEARCH, **DOCS})
         self.init()
         self.go("run")
 
