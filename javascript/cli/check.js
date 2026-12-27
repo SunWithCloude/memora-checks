@@ -5,8 +5,11 @@ import { measure } from "./measurement.js";
 import { parseArgs } from "node:util";
 import { parseCases } from "../src/evaluate.js";
 import { check, summarize, integrity } from "../src/checks.js";
+import { readFileSync} from "node:fs";
+
 import * as ranked from "../src/ranked.js";
 
+const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const help = `Memora Checks · compare paired retrieval results
 
 Usage: memora-check BASELINE CANDIDATE [options]
@@ -22,6 +25,7 @@ Usage: memora-check BASELINE CANDIDATE [options]
   --no-telemetry        Disable CLI metrics (off in 0.1.17). MEMORA_TELEMETRY=0 also works.
   --json                Print only an aggregate JSON summary
   --github-summary      Append aggregate Markdown to GITHUB_STEP_SUMMARY
+  --version             Show current version
   -h, --help            Show this help
 
 Exit codes: 0 passed, 1 failed a threshold, 2 invalid arguments, input or output.`;
@@ -139,6 +143,7 @@ async function main() {
         integrity: { type: "boolean" },
         "no-telemetry": { type: "boolean" },
         help: { type: "boolean", short: "h" },
+        version: {type: "boolean"},
         "max-regressions": { type: "string", multiple: true },
         "min-accuracy": { type: "string", multiple: true },
         json: { type: "boolean" },
@@ -151,6 +156,10 @@ async function main() {
   const { positionals, values } = args;
   if (values.help) {
     console.log(help);
+    return 0;
+  }
+  if(values.version){
+    console.log(VERSION);
     return 0;
   }
   if (!values["no-telemetry"] && process.env.MEMORA_TELEMETRY !== "0") console.error("Memora Checks 0.1.17 · CLI telemetry is off. No check data is sent. Opt out: --no-telemetry or MEMORA_TELEMETRY=0. https://memora.services/privacy#check-usage");
