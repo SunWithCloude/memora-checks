@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <strong>Pruebas de regresión para RAG y buscadores de documentos.</strong>
+  <strong>Pruebas de regresión de código abierto para RAG y buscadores de documentos, en tu computadora y en integración continua.</strong>
 </p>
 
 <p align="center">
@@ -66,6 +66,8 @@ npm install --save-dev memora-checks       # Node.js 20 o posterior
 ```
 
 Si `pip` responde `externally-managed-environment`, crea antes un entorno virtual: `python3 -m venv .venv && . .venv/bin/activate`.
+
+¿Trabajas con un agente de código? [AGENTS.md](AGENTS.md) tiene los pasos y lo que debe preguntarte antes (en inglés).
 
 Para probarlo con un ejemplo pequeño e inventado antes de agregarlo a un proyecto:
 

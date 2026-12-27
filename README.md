@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <strong>Regression testing for RAG and document search.</strong>
+  <strong>Open source retrieval regression testing for RAG and document search, on your machine and in CI.</strong>
 </p>
 
 <p align="center">
@@ -68,6 +68,8 @@ npm install --save-dev memora-checks       # Node.js 20 or later
 If `pip` answers `externally-managed-environment`, create a virtual environment first: `python3 -m venv .venv && . .venv/bin/activate`.
 
 Can't add a package to your CI? [Copy one Python file](docs/guides/copy-one-file.md) into your repository instead.
+
+Working with a coding agent? [AGENTS.md](AGENTS.md) has the steps and what it should ask you first.
 
 To try it on a small made-up example before you add it to a project:
 

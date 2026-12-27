@@ -27,7 +27,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "type": "module",
-  "description": "RAG regression testing in CI: compare two retrieval runs question by question and fail when one gets worse",
+  "description": "Open source retrieval regression testing for RAG, on your machine and in CI: compare two runs question by question and fail when one gets worse",
   "engines": {
     "node": ">=20"
   },
