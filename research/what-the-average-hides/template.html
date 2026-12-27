@@ -16,6 +16,8 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--a)}
+html:lang(es) .try-en,html:lang(en) .try-es{display:none}
+.try-link{display:inline-block;min-height:44px;padding:10px 14px;margin:0 0 20px;border-radius:9px;background:var(--weak);font-weight:600;text-underline-offset:3px}
 header,main,footer{max-width:1040px;margin:auto;padding:0 20px}
 header{display:flex;align-items:center;gap:16px;padding-top:14px;padding-bottom:14px}
 .brand span{white-space:nowrap}.brand{display:flex;align-items:center;gap:9px;font-weight:700;margin-right:auto}
@@ -82,6 +84,8 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 <main>
 <h1 data-t="title"></h1>
 <p class="lead" data-t="lead"></p>
+<a class="try-link try-en" lang="en" href="../try/#en">Try one question from your project →</a>
+<a class="try-link try-es" lang="es" href="../try/#es">Probar una pregunta de tu proyecto →</a>
 <div class="controls">
 <label class="field grow"><span class="label" data-t="change"></span><select id="change"></select></label>
 <div class="field"><span class="label" id="klabel" data-t="depth"></span><div class="seg" id="depth" role="group" aria-labelledby="klabel"></div></div>
