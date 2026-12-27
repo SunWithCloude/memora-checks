@@ -1,5 +1,10 @@
 # Check retrieval on every merge request (GitLab CI)
 
+The GitLab job runs the retrieval check on every merge request, comparing
+what your search returns before and after the change. If a required memory
+is missing from the results after the change, the job fails the pipeline so
+the regression is caught before merging.
+
 Your build tells you when a test breaks. This tells you when a change to the
 chunking, the embedding model, the reranker or a document makes a question
 lose its source.
