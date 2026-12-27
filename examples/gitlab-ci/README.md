@@ -10,6 +10,26 @@ an expected source. This is the GitLab CI version of the
 [GitHub Actions example](../github-actions/README.md); the two share the same
 question file and recording script.
 
+## Prerequisite: a Python with `venv`
+
+The job creates a separate virtualenv for each version with
+`python -m venv`, so the Python on your runner needs the `venv` module
+*with* `ensurepip` (that is what bootstraps `pip` inside the new
+virtualenv). The `python:3.12` image in the example already has both.
+
+If you run the job on a Debian/Ubuntu runner or image with the system
+Python instead, install the matching package first, for example:
+
+```sh
+apt-get install python3-venv   # or python3.12-venv, matching your Python
+```
+
+Without it, `python -m venv` fails with an error like
+`ensurepip is not available` / `No module named ensurepip`, and the job
+stops before recording anything. That failure is about the runner image,
+not your code — add `python3-venv` to the image, or go back to a
+`python:` image.
+
 ## Set it up
 
 1. Copy [retrieval-check.gitlab-ci.yml](retrieval-check.gitlab-ci.yml) to
@@ -24,9 +44,9 @@ question file and recording script.
    nonempty list of expected source names. Use synthetic examples in public
    repos.
 4. Set `--k` in the job to the number of results that reach your model. It is
-   in the `memora-checks before.jsonl after.jsonl --k 5` line of
-   `retrieval-check.gitlab-ci.yml`. Set the search limit in the Python file
-   at least that high.
+   in the `memora-checks ... --k 5` comparison at the end of the job script
+   in `retrieval-check.gitlab-ci.yml`. Set the search limit in the Python
+   file at least that high.
 5. Open a merge request. The first one also compares both sides, because the
    job copies your questions to the before copy.
 
@@ -36,6 +56,14 @@ The job only runs in merge request pipelines
 against — only there. `GIT_DEPTH: "0"` fetches full history so that commit
 can be checked out as the "before" version. Each version gets its own virtualenv,
 installed from inside its own copy of the code.
+
+The job is safe to retry: the "before" worktree and both virtualenvs are
+created inside a fresh `mktemp -d` directory on every attempt and removed
+by a cleanup trap when the job exits, so leftovers from a previous attempt
+on the same runner cannot collide with the new run. Only the artifacts
+(`before.jsonl`, `after.jsonl`, `report.txt`) are written to the project
+directory, outside that temporary directory, so cleanup never deletes
+them.
 
 ## Review the result
 
