@@ -61,6 +61,8 @@ pip install memora-checks                  # Python 3.10 o posterior
 npm install --save-dev memora-checks       # Node.js 20 o posterior
 ```
 
+Si `pip` responde `externally-managed-environment`, crea antes un entorno virtual: `python3 -m venv .venv && . .venv/bin/activate`.
+
 Para probarlo con un ejemplo pequeño e inventado antes de agregarlo a un proyecto:
 
 ```sh
