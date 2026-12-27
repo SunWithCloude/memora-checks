@@ -42,6 +42,15 @@ class RecorderTest(unittest.TestCase):
     def rows(self, name="run.jsonl"):
         return [json.loads(line) for line in (self.dir / name).read_text(encoding="utf-8").splitlines()]
 
+    def test_expected_source_as_text_or_collection(self):
+        source = "billing/invoices.md"
+        retriever = Fixed(answers={"invoice?": [source]})
+        for ids in (source, [source], (source,), {source}):
+            with self.subTest(ids=ids):
+                recorder = RetrievalRecorder(self.dir / "run.jsonl", relevant={"invoice?": ids})
+                retriever.invoke("invoice?", config={"callbacks": [recorder]})
+                self.assertEqual(self.rows()[0]["relevant"], [source])
+
     def test_chain_two_versions_and_the_command(self):
         questions = {"refund?": ["returns.md"], "invoice?": ["billing.md"]}
         for name, answers in {

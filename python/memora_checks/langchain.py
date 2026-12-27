@@ -44,7 +44,10 @@ class RetrievalRecorder(BaseCallbackHandler):
         source_id: Callable[..., str] = _source,
     ) -> None:
         self.path = Path(path)
-        self.relevant = {question: list(ids) for question, ids in (relevant or {}).items()}
+        self.relevant = {
+            question: [ids] if isinstance(ids, str) else list(ids)
+            for question, ids in (relevant or {}).items()
+        }
         self.source_id = source_id
         self._lock = Lock()
         self._seen: set[str] = set()

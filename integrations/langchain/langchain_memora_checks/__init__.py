@@ -22,7 +22,7 @@ Questions = Mapping[str, Iterable[str]] | Iterable[str]
 
 def _labels(questions: Questions) -> dict[str, list[str] | None]:
     if isinstance(questions, Mapping):
-        return {question: list(ids) for question, ids in questions.items()}
+        return {question: [ids] if isinstance(ids, str) else list(ids) for question, ids in questions.items()}
     return {question: None for question in questions}
 
 

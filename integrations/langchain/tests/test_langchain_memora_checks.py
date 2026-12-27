@@ -40,6 +40,16 @@ class PackageTest(unittest.TestCase):
             rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(rows[1], {"id": "invoice?", "retrieved": ["faq.md", "home.md"]})
 
+    def test_compare_treats_text_as_one_expected_source(self):
+        source = "billing/invoices.md"
+        before = Fixed(answers={"invoice?": [source]})
+        after = Fixed(answers={"invoice?": ["faq.md"]})
+        for ids in (source, [source], (source,), {source}):
+            with self.subTest(ids=ids):
+                result = compare_retrievers(before, after, {"invoice?": ids}, k=1)
+                self.assertEqual((result["recall_before"], result["recall_after"]), (1.0, 0.0))
+                self.assertEqual(result["worse"][0]["lost"], [{"source": source, "before": 1, "after": None}])
+
     def test_compare_names_the_question_that_lost_its_source(self):
         result = compare_retrievers(BEFORE, AFTER, QUESTIONS, k=2)
         self.assertEqual([case["id"] for case in result["worse"]], ["refund?"])
