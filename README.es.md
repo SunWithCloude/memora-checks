@@ -146,6 +146,11 @@ npx memora-checks before.jsonl after.jsonl --k 5
 
 ¿Ya tienes archivos de resultados? [Indica los nombres de tus campos JSON o JSONL](python/README.es.md#tu-propio-archivo-de-resultados) en lugar de guardar otra vez.
 
+```sh
+memora-checks before.json after.json --k 5 \
+  --fields rows=results,id=query_id,relevant=gold,retrieved=ids
+```
+
 ## Integración continua
 
 Guarda `before.jsonl` en el repositorio y compáralo en cada pull request. El trabajo falla cuando una pregunta pierde su fuente. Usa un índice de prueba que el trabajo pueda construir o alcanzar.

@@ -148,6 +148,11 @@ npx memora-checks before.jsonl after.jsonl --k 5
 
 Already have result files? [Map your own JSON or JSONL fields](python/README.md#your-own-result-file) instead of recording again.
 
+```sh
+memora-checks before.json after.json --k 5 \
+  --fields rows=results,id=query_id,relevant=gold,retrieved=ids
+```
+
 ## Continuous integration
 
 Commit `before.jsonl` and compare it with every pull request. The job fails when a question loses its source. Use a test index that the job can build or reach.
