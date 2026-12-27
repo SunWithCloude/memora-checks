@@ -38,6 +38,12 @@ COMMON_TESTS = textwrap.dedent('''
             with pytest.raises(ValueError, match="do not hold the same questions.* Use common=True to compare"):
                 retrieval_check(before, after, k=2)
 
+    def test_question_id_in_the_error_stays_intact(retrieval_check):
+        with pytest.raises(ValueError) as error:
+            retrieval_check("one.jsonl", "two-flag.jsonl", k=2)
+        assert 'such as "Use --common or not?"' in str(error.value)
+        assert str(error.value).endswith("Use common=True to compare the ones they share")
+
     def test_shared_question_got_worse(retrieval_check):
         retrieval_check("one.jsonl", "two-worse.jsonl", k=2, common=True)
 ''')
@@ -120,15 +126,17 @@ class PluginTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             one, two, worse = BEFORE[:1], [BEFORE[0], AFTER[1]], AFTER
+            flag = [BEFORE[0], {**AFTER[1], "id": "Use --common or not?"}]
             for name in ("one-runs", "two-runs"):
                 (folder / name).mkdir()
             for name, rows in (("one.jsonl", one), ("two.jsonl", two), ("two-worse.jsonl", worse),
+                               ("two-flag.jsonl", flag),
                                ("one-runs/1.jsonl", one), ("one-runs/2.jsonl", one),
                                ("two-runs/1.jsonl", two), ("two-runs/2.jsonl", two)):
                 (folder / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
             (folder / "test_common.py").write_text(COMMON_TESTS, encoding="utf-8")
             r = run(folder)
-            self.assertIn("1 failed, 4 passed", r.stdout, r.stdout + r.stderr)
+            self.assertIn("1 failed, 5 passed", r.stdout, r.stdout + r.stderr)
             self.assertIn("FAILED test_common.py::test_shared_question_got_worse", r.stdout)
             self.assertIn("WORSE refund?: lost returns.md (rank 1 -> not returned)", r.stdout)
 

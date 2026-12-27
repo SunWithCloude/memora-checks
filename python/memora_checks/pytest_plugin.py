@@ -65,8 +65,12 @@ def retrieval_check(request):
             old_runs, new_runs, extra = shared(old_runs, new_runs)
         try:
             result = compare_runs(old_runs, new_runs, k)
-        except ValueError as error:  # The message names the option of the command line.
-            raise ValueError(str(error).replace("--common", "common=True")) from None
+        except ValueError as error:
+            # Only the closing hint names the option of the command line. A question ID stays as it is.
+            message, hint = str(error), "Use --common to compare the ones they share"
+            if message.endswith(hint):
+                message = message.removesuffix(hint) + hint.replace("--common", "common=True")
+            raise ValueError(message) from None
         return _judge({**result, **extra}, max_lost)
 
     return run
