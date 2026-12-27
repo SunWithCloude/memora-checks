@@ -1,0 +1,46 @@
+# Copy to .gitlab-ci.yml, or include it from your .gitlab-ci.yml.
+# Also copy ../github-actions/retrieval_check.py and
+# ../github-actions/retrieval_questions.json to the root of your repository
+# (see README.md in this folder). They are shared, not duplicated here.
+
+retrieval-check:
+  image: python:3.12
+  variables:
+    # Full history, so the merge request's diff base commit is available
+    # to check out as the "before" version.
+    GIT_DEPTH: "0"
+  rules:
+    # Only run in merge request pipelines: GitLab sets
+    # CI_MERGE_REQUEST_DIFF_BASE_SHA only there.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    # The checkout is the merge request's source branch ("after").
+    # Add the diff base commit as a second worktree ("before").
+    - git worktree add --quiet --detach ../before "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+    # Ask the same questions on both versions: use this merge request's
+    # script and question file in the before copy too.
+    - cp retrieval_check.py retrieval_questions.json ../before/
+    # A separate virtualenv per version, installed from inside each copy,
+    # so each version gets its own dependencies (and its own index setup).
+    - |
+      run() {
+        python -m venv "../venv-$1"
+        (cd "$2" &&
+          "../venv-$1/bin/pip" install --quiet memora-checks==0.1.17 -r requirements.txt &&
+          "../venv-$1/bin/python" retrieval_check.py --aliases "$CI_PROJECT_DIR/$1.jsonl")
+      }
+      run before ../before
+      run after "$PWD"
+    # Compare. Set --k to the number of results that reach your model.
+    # The job fails when a question loses an expected source.
+    # pipefail so tee does not hide the comparison's exit code.
+    - set -o pipefail
+    - ../venv-after/bin/memora-checks before.jsonl after.jsonl --k 5 | tee report.txt
+  artifacts:
+    # Keep both numbered runs and the report even when the check fails.
+    when: always
+    paths:
+      - before.jsonl
+      - after.jsonl
+      - report.txt
+    expire_in: 30 days
