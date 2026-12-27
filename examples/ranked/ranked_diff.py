@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import atexit
 import csv
+import inspect
 import io
 import json
 import os
@@ -13,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 from html import escape
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from uuid import UUID
 
@@ -21,21 +23,46 @@ from uuid import UUID
 def record(
     path: str | Path,
     cases: Mapping[str, Iterable[str | int | UUID] | str | int | UUID | None] | Iterable[str],
-    retrieve: Callable[[str], Iterable[str | int | UUID | None]],
+    retrieve: Callable[[str], Iterable[str | int | UUID | None] | Awaitable[Iterable[str | int | UUID | None]]],
 ) -> None:
     """Ask your retriever every question and save the ranked source IDs, one JSON line each.
 
     Pass {question: [expected source, ...]}, a single expected source, or only the questions
-    if you have no expected sources yet. The retriever must return an iterable of source IDs.
+    if you have no expected sources yet. The retriever must return an iterable of source IDs,
+    or be an async function; async retrievers are awaited inside one event loop.
     UUIDs are stored as text; None in a result list preserves a gap in the ranking.
     """
     labels = cases if isinstance(cases, Mapping) else {question: None for question in cases}
     rows = []
-    for question, expected in labels.items():
-        row = {"id": question}
-        if expected is not None:
-            row["relevant"] = _record_ids(expected, f"question {question!r}: relevant")
-        rows.append({**row, "retrieved": _record_ids(retrieve(question), f"question {question!r}: retrieved", gaps=True)})
+    is_async = inspect.iscoroutinefunction(retrieve) or inspect.iscoroutinefunction(getattr(retrieve, "__call__", None))
+    if is_async:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        else:
+            raise ValueError(
+                "record() cannot call an async retriever while an event loop is already running; "
+                "pass a regular function instead"
+            )
+
+        async def collect() -> list[dict]:
+            collected = []
+            for question, expected in labels.items():
+                row = {"id": question}
+                if expected is not None:
+                    row["relevant"] = _record_ids(expected, f"question {question!r}: relevant")
+                retrieved = await retrieve(question)  # type: ignore[misc]
+                collected.append({**row, "retrieved": _record_ids(retrieved, f"question {question!r}: retrieved", gaps=True)})
+            return collected
+
+        rows = asyncio.run(collect())
+    else:
+        for question, expected in labels.items():
+            row = {"id": question}
+            if expected is not None:
+                row["relevant"] = _record_ids(expected, f"question {question!r}: relevant")
+            rows.append({**row, "retrieved": _record_ids(retrieve(question), f"question {question!r}: retrieved", gaps=True)})
     Path(path).write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf8")
 
 
