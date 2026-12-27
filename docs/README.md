@@ -4,7 +4,7 @@
 
 ## Get started
 
-**No setup.** [Compare two index changes](../examples/two-updates/README.md) in your browser. Spot a lost source behind a flat average, check the fix and save a private pair for your next change.
+**No setup.** [Compare two index changes](https://danielfullsite.github.io/memora-checks/try/#en) in your browser. Spot a lost source behind a flat average, check the fix and save a private pair for your next change.
 
 | Task | Page |
 | --- | --- |

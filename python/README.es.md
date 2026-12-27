@@ -6,6 +6,8 @@ Cambiaste el modelo de embeddings, el chunking, el reranker o un documento. El p
 
 Python 3.10 o superior, sin dependencias en tiempo de ejecución, sin cuenta ni clave de modelo. Tus datos permanecen en tu máquina.
 
+[**Prueba una pregunta en el navegador**](https://danielfullsite.github.io/memora-checks/try/#es) con alias anónimos. Guarda el par en tu dispositivo para revisar la próxima actualización.
+
 ## Pruébalo en funcionamiento
 
 ```sh

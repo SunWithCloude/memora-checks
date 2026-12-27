@@ -5,6 +5,7 @@
   Sync the two generated blocks with python3 check.py --sync. -->
 <html lang="en">
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
 <title>Memora Checks · Two updates</title>
@@ -104,7 +105,7 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 <div class="tools"><small id="privacy" class="offline"></small><button id="en" lang="en">EN</button><button id="es" lang="es">ES</button></div>
 </div></header>
 <main class="wrap">
-<div class="row"><select id="scenario"></select><div class="group"><button id="one"></button><button id="choose"></button></div></div>
+<div class="row"><select id="scenario"></select><div class="group"><button class="primary" id="one"></button><button id="choose"></button></div></div>
 <section class="panel" id="upload" hidden>
 <h2 id="upTitle"></h2><p id="upInfo"></p>
 <div class="grid" id="manual" hidden>
@@ -147,6 +148,11 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 </div>
 <div class="group" style="margin-top:15px"><button id="receipt" disabled></button><button id="keep" hidden></button></div>
 <small id="feedback" role="status"></small>
+<div class="group" style="margin-top:12px">
+  <button id="shareDemo"></button>
+  <a id="shareOutcome" style="color:var(--pop)" href="https://github.com/danielfullsite/memora-checks/issues/new?template=tried-it.yml" target="_blank" rel="noopener noreferrer"></a>
+</div>
+<small id="publicNote"></small>
 </section>
 <footer><span id="scope"></span><span>Memora Checks · Apache 2.0</span></footer>
 </div>
@@ -369,7 +375,8 @@ const el = (tag, text, cls) => {
 };
 const presets = [{title:["Booking · Synthetic example","Reservas · Ejemplo sintético"], files:sample}];
 // Extra public examples can be added in a local review copy.
-let language = navigator.language.startsWith("es") ? "es" : "en";
+let language = location.hash === "#es" ? "es" : location.hash === "#en" ? "en" :
+  navigator.language.startsWith("es") ? "es" : "en";
 const t = (en, es) => language === "es" ? es : en;
 let data, step, selected, view, generation = 0, manual = false;
 const fields = ["file0","file1","file2","k","confirm"];
@@ -492,6 +499,10 @@ function updateLabels() {
     "Verifiqué el orden, método y límite. Todas las versiones usan las mismas preguntas revisadas."));
   put("compare",t("Compare locally","Comparar en local"));
   put("detail",t("Evidence by question","Evidencia por pregunta"));
+  put("shareDemo",t("Copy public example link","Copiar enlace al ejemplo público"));
+  put("shareOutcome",t("Optional feedback on GitHub","Opinión opcional en GitHub"));
+  put("publicNote",t("The link contains only the example. GitHub comments are public. Leave out IDs and files.",
+    "El enlace solo lleva al ejemplo. Los comentarios en GitHub son públicos. Omite identificadores y archivos."));
   put("repeat",t("What would you do next?","¿Qué harías ahora?"));
   put("actionLabel",t("My decision","Mi decisión"));
   put("reasonLabel",t("Main reason","Motivo principal"));
@@ -521,15 +532,19 @@ function renderStory(rows) {
   const isDemo = selected === 0;
   const preset = presets[selected];
   const names = runNames();
-  put("kind",preset?.sim ? t("Injected test","Fallo simulado") : selected === -1 ? t("Local files","Archivos locales")
+  put("kind",preset?.sim ? t("Injected test","Fallo simulado") : selected === -1 ? t("Your results","Tus resultados")
     : isDemo ? t("Synthetic example","Ejemplo sintético") : t("Public fixture","Casos públicos"));
   $("kind").className = "tag "+(preset?.sim ? "warning" : "info");
-  put("badge","k = "+k+"  ·  "+runs[0].size+t(" questions"," preguntas"));
+  put("badge","k = "+k+"  ·  "+runs[0].size+(runs[0].size===1?t(" question"," pregunta"):t(" questions"," preguntas")));
   const gap = rows.filter(x=>x.oldGap).length;
   const back = rows.filter(x=>x.regained).length;
   let title = count ? t("New regressions","Regresiones nuevas")+" · "+count :
     back ? t("Questions with recoveries","Preguntas con recuperaciones")+" · "+back :
     t("No new regressions","Sin regresiones nuevas");
+  if (data.source==="manual-aliases" && runs[0].size===1) {
+    if (count) title=t("The approved source dropped out of the top "+k+".","La fuente salió de los "+k+" primeros resultados.");
+    if (back) title=t("The approved source is back.","La fuente aprobada volvió.");
+  }
   if (step===2 && !count && losses(fixed)) title=t("Losses remain against the reference","Persisten pérdidas frente a la referencia");
   let story = t("Questions with an existing gap","Preguntas con faltantes previos")+" · "+gap+". ";
   if (step === 2) story += t("Regressions against the original reference","Regresiones frente a la referencia original")+" · "+losses(fixed)+". ";
@@ -801,6 +816,18 @@ for (const id of fields) $(id)[id==="k"?"oninput":"onchange"]=()=>{
   if(id!=="confirm") $("confirm").checked=false;
 };
 for (const id of ["en","es"]) $(id).onclick=()=>{language=id;put("feedback","");put("err","");render()};
+$("shareDemo").onclick=async()=>{
+  // Never share the current URL, query string, saved pair or user data.
+  const url = location.origin === "https://danielfullsite.github.io" && location.pathname === "/memora-checks/try/"
+    ? "https://danielfullsite.github.io/memora-checks/try/#" + language
+    : "https://github.com/danielfullsite/memora-checks/tree/main/examples/two-updates";
+  try {
+    await navigator.clipboard.writeText(url);
+    put("feedback",t("Public example link copied.","Enlace al ejemplo público copiado."));
+  } catch {
+    put("feedback",url);
+  }
+};
 $("choose").onclick=()=>openPicker(false);
 $("one").onclick=()=>openPicker(true);
 $("scenario").onchange=choosePreset;

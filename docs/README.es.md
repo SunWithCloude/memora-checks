@@ -4,7 +4,7 @@
 
 ## Primeros pasos
 
-**Sin instalación.** [Compara dos cambios de índice](../examples/two-updates/README.md#dos-cambios-de-índice) en el navegador. Encuentra la fuente que se perdió aunque el promedio siga igual, comprueba la corrección y guarda un par privado para el próximo cambio.
+**Sin instalación.** [Compara dos cambios de índice](https://danielfullsite.github.io/memora-checks/try/#es) en el navegador. Encuentra la fuente que se perdió aunque el promedio siga igual, comprueba la corrección y guarda un par privado para el próximo cambio.
 
 **¿Usas Claude o Dify?** [Descarga First Check](https://github.com/danielfullsite/memora-checks/raw/refs/heads/main/docs/first-check.html) y abre el archivo localmente. La fuente aprobada es D2. Si antes aparecía D2 en primer lugar y ahora aparece D1, Claude debería mostrar HOLD y Dify, BLOCK. Pulsa **Try a corrected result** y vuelve a copiar los datos para comprobar que el resultado cambia a PASS.
 

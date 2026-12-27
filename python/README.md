@@ -6,6 +6,8 @@ You changed the embedding model, the chunking, the reranker or a document. The a
 
 Python 3.10 or newer, no runtime dependencies, no account, no model key. Your data stays on your machine.
 
+[**Try one question in your browser**](https://danielfullsite.github.io/memora-checks/try/#en) with anonymous IDs. Save the pair locally to check your next update.
+
 ## See it work
 
 ```sh

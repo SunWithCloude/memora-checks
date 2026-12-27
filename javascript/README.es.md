@@ -6,6 +6,8 @@ Compara dos versiones de tu buscador y encuentra las preguntas que perdieron su 
 
 El módulo ES de Node.js 20+ incluye declaraciones de TypeScript y los comandos `memora-checks` y `memora-check`. No tiene dependencias en tiempo de ejecución. Las verificaciones sobre archivos existentes se ejecutan localmente sin servidor, modelo ni cuenta.
 
+[**Prueba una pregunta en el navegador**](https://danielfullsite.github.io/memora-checks/try/#es) con alias anónimos. Guarda el par en tu dispositivo para revisar la próxima actualización.
+
 [Inicio rápido desde el código fuente y comentarios](https://github.com/danielfullsite/memora-checks#readme) · [GitHub Action independiente](https://github.com/danielfullsite/memora-action)
 
 ## ¿Por qué RAG sigue recuperando documentos desactualizados?

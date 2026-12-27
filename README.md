@@ -12,6 +12,10 @@
 </p>
 
 <p align="center">
+  <a href="https://danielfullsite.github.io/memora-checks/try/#en"><strong>Try one question</strong></a> · No install or account. Compare two rankings with anonymous IDs and save the pair for your next update.
+</p>
+
+<p align="center">
   <a href="https://github.com/danielfullsite/memora-checks/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/danielfullsite/memora-checks/ci.yml?branch=main&label=CI"></a>
   <a href="https://pypi.org/project/memora-checks/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/memora-checks?label=PyPI"></a>
   <a href="https://www.npmjs.com/package/memora-checks"><img alt="npm version" src="https://img.shields.io/npm/v/memora-checks?label=npm"></a>

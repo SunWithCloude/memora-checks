@@ -18,6 +18,25 @@ body:
       options: ["Yes", "No, zero regressions", "Could not run it"]
     validations:
       required: true
+  - type: dropdown
+    id: repeat
+    attributes:
+      label: When did you run it?
+      options:
+        - First change on my own project
+        - Another change I checked on my own
+        - Another change after a reminder or with help
+        - Automated run only
+        - Sample or practice run
+  - type: dropdown
+    id: decision
+    attributes:
+      label: Did the report change a release decision?
+      options:
+        - Investigated or fixed a problem
+        - Proceeded with the update
+        - Left the decision unchanged
+        - No decision yet
   - type: textarea
     id: friction
     attributes:

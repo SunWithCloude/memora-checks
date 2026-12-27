@@ -12,6 +12,10 @@
 </p>
 
 <p align="center">
+  <a href="https://danielfullsite.github.io/memora-checks/try/#es"><strong>Probar una pregunta</strong></a> · Sin instalación ni cuenta. Compara dos listas con alias anónimos y guarda el par para tu próxima actualización.
+</p>
+
+<p align="center">
   <a href="https://github.com/danielfullsite/memora-checks/actions/workflows/ci.yml"><img alt="Estado de las pruebas" src="https://img.shields.io/github/actions/workflow/status/danielfullsite/memora-checks/ci.yml?branch=main&label=CI"></a>
   <a href="https://pypi.org/project/memora-checks/"><img alt="Versión en PyPI" src="https://img.shields.io/pypi/v/memora-checks?label=PyPI"></a>
   <a href="https://www.npmjs.com/package/memora-checks"><img alt="Versión en npm" src="https://img.shields.io/npm/v/memora-checks?label=npm"></a>
