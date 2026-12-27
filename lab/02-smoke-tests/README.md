@@ -55,7 +55,7 @@ For MPNet, a sample of 33 finds 2.90 of the 323 losses on average. Sampling only
 ## How to use this before a release
 
 1. **Always run the questions you cannot afford to miss.** For example, test return deadlines and warranty exceptions every time. Keep those cases separate from the random sample.
-2. **Choose a failure scenario.** If the rest of your test pool has 300 questions, how many would need to break before you want a 95% chance of noticing? Enter that count as the assumed losses. If even one matters, a uniform sample needs 285 of the 300.
+2. **Choose a failure scenario.** If the rest of your test pool has 300 questions, how many would need to break before you want a 95% chance of noticing? Enter that count as the assumed losses. If even one matters, a uniform sample needs 285 of the 300. [The table below](#start-from-the-losses-you-can-tolerate) has more counts.
 3. **Compare each sampled question.** Keep the cutoff equal to the number of results your application uses. Flag any lost source for review, even when the average improves. [Run a comparison on a pull request](../../examples/github-actions/).
 4. **Keep a broader evaluation for improvements.** Sampling only previously successful questions makes some regressions easier to catch. It excludes every possible gain under our binary definition.
 
@@ -65,6 +65,20 @@ For MPNet, a sample of 33 finds 2.90 of the 323 losses on average. Sampling only
 | Previous hits only, same target | 86 of 278 | 48 of 1,682 | 15 of 1,682 |
 
 The loss count stays fixed when we narrow the pool to previous hits. This comparison uses only information available before the change to select eligible questions. The thresholds depend on the assumed loss count. They are not universal recommendations.
+
+### Start from the losses you can tolerate
+
+A fixed number like 20 hides the real decision. Kamal Mosadegh put it better in [the discussion of this study](https://dev.to/danielfullsite/will-20-test-questions-catch-a-rag-regression-i-counted-every-possible-sample-1h54): *how many losses am I willing to ship without noticing?* For a pool of 300 questions, this is the smallest random sample with a 95% chance of including at least one of them.
+
+| Questions that broke | Sample needed, of 300 |
+| ---: | ---: |
+| 1 | 285 |
+| 2 | 233 |
+| 3 | 189 |
+| 5 | 135 |
+| 8 | 93 |
+
+At two or three losses, sampling saves little. If your check only runs searches, run every question before a release and keep small samples for quick tries while you work. For another pool, use `python3 study.py --pool 100 --losses 3 --sample 20`.
 
 ## Reproduce
 
