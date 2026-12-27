@@ -29,6 +29,7 @@ You can also record questions without an expected source. The comparison then li
 ## Continuous integration
 
 - [GitHub Actions](../examples/github-actions/README.md): compare both versions of a pull request, with no saved baseline
+- [GitLab CI](../examples/gitlab-ci/README.md): compare both versions of a merge request, with no saved baseline
 - [README badge](../examples/github-actions/README.md#put-the-result-in-your-readme)
 - [pytest fixtures](../python/README.md#inside-pytest)
 - [pre-commit hook](guide.md#make-the-check-part-of-your-next-release)
