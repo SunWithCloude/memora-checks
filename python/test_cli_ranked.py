@@ -4,7 +4,9 @@ import csv
 import io
 import json
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +19,21 @@ HERE = Path(__file__).resolve().parent
 
 
 class RankedCommand(unittest.TestCase):
+    def test_single_file_version_matches_package(self):
+        import memora_checks
+        from memora_checks import ranked
+
+        self.assertEqual(ranked.__version__, memora_checks.__version__)
+        code, out, err = self.run_cli("--version")
+        self.assertEqual((code, out.strip(), err), (0, memora_checks.__version__, ""))
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "memora_ranked.py"
+            shutil.copyfile(HERE / "memora_checks" / "ranked.py", copy)
+            proc = subprocess.run([sys.executable, str(copy), "--version"], cwd=tmp,
+                                  capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual((proc.stdout.strip(), proc.stderr), (memora_checks.__version__, ""))
+
     def run_cli(self, *args):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):

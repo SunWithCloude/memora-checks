@@ -19,6 +19,9 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from uuid import UUID
 
+# Kept in sync with memora_checks.__version__; this file also runs on its own.
+__version__ = "0.1.17"
+
 
 def record(
     path: str | Path,
@@ -728,6 +731,7 @@ def _same(files: list[Path], fields: dict[str, str], names: list[str]) -> None:
 
 def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
+    parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("before", nargs="?", help="a file, or a folder with several runs of the same version")
     parser.add_argument("after", nargs="?")
     parser.add_argument("--baseline-from-git", metavar="REF", help="compare the one positional file against itself as it was at this git ref")
