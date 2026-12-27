@@ -228,4 +228,4 @@ Ran it on your own project? [Tell us what it found](https://github.com/danielful
 
 ## License
 
-[Apache-2.0](LICENSE). Memora Core and Cloud are separate, proprietary products and are not required.
+[Apache-2.0](LICENSE). Made by [Memora](https://memora.services). Memora Core and Cloud are separate, proprietary products and are not required.

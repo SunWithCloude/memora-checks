@@ -224,4 +224,4 @@ Los reportes de fallos, los adaptadores y los ejemplos son bienvenidos. Empieza 
 
 ## Licencia
 
-[Apache-2.0](LICENSE). Memora Core y Cloud son productos aparte, de código cerrado, y no hacen falta.
+[Apache-2.0](LICENSE). Hecho por [Memora](https://memora.services). Memora Core y Cloud son productos aparte, de código cerrado, y no hacen falta.
