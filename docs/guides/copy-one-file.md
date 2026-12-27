@@ -41,4 +41,4 @@ python tools/memora_ranked.py --baseline-from-git HEAD~1 results.jsonl --k 5
 
 ## Update it
 
-Copy the file again from a newer [release](https://github.com/danielfullsite/memora-checks/releases) and read the diff. Nothing updates by itself.
+Copy the file again from a newer [release](https://github.com/danielfullsite/memora-checks/releases) and read the diff. Nothing updates by itself. From the release after 0.1.17, `python tools/memora_ranked.py --version` prints the copied file's version (the download above is still 0.1.17).
