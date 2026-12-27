@@ -146,5 +146,12 @@ export function weaviateToCases(
   options: { questions: readonly string[]; idKey?: string },
 ): Prediction[];
 
+/** Export the first hit per Elasticsearch or OpenSearch query response, using null for empty hits. */
+export function elasticsearchToCases(
+  responses: readonly Readonly<Record<string, unknown>>[],
+  expected: readonly NoteId[],
+  options: { questions: readonly string[] },
+): Prediction[];
+
 export type IntegrityDecision = "PASS"|"HOLD"|"BLOCK";
 export declare function integrity(input:unknown): {version:1, decision:IntegrityDecision, reasons:string[], rows:Array<{number:number,decision:IntegrityDecision,reasons:string[],oldRank:number|null,newRank:number|null}>};
