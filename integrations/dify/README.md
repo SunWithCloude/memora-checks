@@ -29,7 +29,7 @@ Turn on **Require a known source in Top K** (`require_known_sources`) to stop it
 
 One question with a confirmed failure makes the whole result BLOCK. Every `null` is still listed, with its question `id` and its rank counted from 1: `null_positions: [2]`.
 
-Baseline `null`s and positions beyond **K** are ignored, short lists are never padded, and `[]` still passes on an `abstain` question. The paired comparison keeps its numbers. If a `null` could be a source it lists as lost, it also names the question in `unconfirmed_losses`, with a `note`. This option is in the source here and not in Marketplace v0.0.1.
+Baseline `null`s and positions beyond **K** are ignored, short lists are never padded, and `[]` still passes on an `abstain` question. The paired comparison keeps its numbers. If a `null` could be a source it lists as lost, it also names the question in `unconfirmed_losses`, with a `note`. If more sources were lost than there are `null`s, `partly_confirmed_losses` says how many are missing at least, because the capture can't say which. This option is in the source here and not in Marketplace v0.0.1.
 
 ## Evidence and source provenance
 

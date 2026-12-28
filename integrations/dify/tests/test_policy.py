@@ -104,6 +104,41 @@ class PolicyTest(unittest.TestCase):
         # One source gained and one lost.
         self.assertEqual(note([row("q", want, ["a@1"])], ["c@1", None]), ["q"])
 
+    def test_some_losses_are_real_but_not_which(self):
+        def check(want, got, k, verdict="BLOCK", before=None):
+            old, new = [row("q", want, before or want)], [row("q", want, got)]
+            result = run(old, new, k=k, require_known_sources=True)
+            self.assertEqual(result["verdict"], verdict)
+            comparison = result["comparison"]
+            partly = comparison.pop("partly_confirmed_losses", None)
+            if partly:
+                self.assertNotIn("unconfirmed_losses", comparison)
+                self.assertEqual(comparison, run(old, new, k=k)["comparison"])
+            return partly
+        self.assertEqual(check(["a@1", "c@1"], [None, "faq@1"], 2), [{
+            "id": "q", "lost": ["a@1", "c@1"], "at_least": 1,
+            "note": "At least 1 of these 2 sources is missing. The null could account for either one."}])
+        three = ["a@1", "c@1", "d@1"]
+        self.assertEqual(check(three, [None, "faq@1", "b@1"], 3)[0]["note"],
+                         "At least 2 of these 3 sources are missing. The null could account for any one of them.")
+        self.assertEqual(check(three, [None, None, "b@1"], 3)[0]["note"],
+                         "At least 1 of these 3 sources is missing. The 2 nulls could account for any 2 of them.")
+        # Two nulls could hide both losses, and without a null in the top k both are real.
+        both = ["a@1", "c@1"]
+        self.assertIsNone(check(both, [None, None], 2, "INVALID"))
+        self.assertIsNone(check(both, ["faq@1", "b@1", None], 2))
+        self.assertIsNone(check(both, both, 2, "PASS"))
+        self.assertIsNone(check(both, [*both, None], 3, "INVALID"))
+        # d@1 was found and two others were lost: one of those two is still missing.
+        found = check(three, ["d@1", None], 2, before=both)
+        self.assertEqual((found[0]["lost"], found[0]["at_least"]), (both, 1))
+        # With one row of each kind, each question gets its own explanation.
+        old = [row("one", ["a@1"], ["a@1"]), row("two", both, both)]
+        new = [row("one", ["a@1"], [None]), row("two", both, [None, "faq@1"])]
+        mixed = run(old, new, require_known_sources=True)["comparison"]
+        self.assertEqual(mixed["unconfirmed_losses"], ["one"])
+        self.assertEqual([case["id"] for case in mixed["partly_confirmed_losses"]], ["two"])
+
     def test_null_in_baseline_or_beyond_k_is_ignored(self):
         old = [row("hours", ["hours@1"], [None, "hours@1"])]
         candidate = [row("hours", ["hours@1"], ["hours@1", "faq@1", None])]

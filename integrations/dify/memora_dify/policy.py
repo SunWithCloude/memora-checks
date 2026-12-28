@@ -11,6 +11,14 @@ FIELDS = {"id", "relevant", "forbidden", "retrieved", "abstain"}
 UNKNOWN_SOURCE = "The candidate has results with no source ID. See null_positions in findings, and check the exporter."
 UNCONFIRMED = "A null in the candidate top-k could be the lost source, so these losses are not confirmed. recall_after counts them as lost."
 
+def _partly_confirmed(case_id, lost, nulls):
+    """More losses than nulls: some are real, but the capture can't say which."""
+    real = len(lost) - nulls
+    which = "either one" if len(lost) == 2 else "any one of them" if nulls == 1 else f"any {nulls} of them"
+    return {"id": case_id, "lost": lost, "at_least": real,
+            "note": f"At least {real} of these {len(lost)} sources {'is' if real == 1 else 'are'} missing. "
+                    f"The {'null' if nulls == 1 else f'{nulls} nulls'} could account for {which}."}
+
 class InvalidInput(ValueError):
     pass
 
@@ -114,10 +122,17 @@ def _compare(before_json, after_json, k, require_known_sources):
             findings.append(finding)
     if require_known_sources:
         # Same rule as above: more losses than nulls means at least one is real.
-        unconfirmed = [case["id"] for case in comparison["worse"] + comparison["mixed"]
-                       if 0 < len(case["lost"]) <= after[case["id"]][1][:k].count(None)]
+        unconfirmed, partly = [], []
+        for case in comparison["worse"] + comparison["mixed"]:
+            nulls = after[case["id"]][1][:k].count(None)
+            if 0 < len(case["lost"]) <= nulls:
+                unconfirmed.append(case["id"])
+            elif 0 < nulls < len(case["lost"]):
+                partly.append(_partly_confirmed(case["id"], [item["source"] for item in case["lost"]], nulls))
         if unconfirmed:
             comparison.update(unconfirmed_losses=unconfirmed, note=UNCONFIRMED)
+        if partly:
+            comparison["partly_confirmed_losses"] = partly
     verdict = "PASS" if not findings else "BLOCK" if confirmed else "INVALID"
     return {
         "verdict": verdict,
