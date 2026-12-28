@@ -8,12 +8,16 @@ Changes that can stop a command you already use are marked **Check this**.
 
 On `main`, not yet in a package.
 
-- **GitHub Action:** the [comment on each pull request](docs/guides/github-action.md) from two short files, with nothing to install. `uses: danielfullsite/memora-checks` drafts the questions with the target branch, asks both versions and writes one comment. It also takes the result files that your own tests write. The Python package does not change. The earlier Action, [Memora release gate](https://github.com/danielfullsite/memora-action), stays as it is.
-
 - **npm:** the two changes of Python 0.1.18 that npm shares: a question now counts as worse when its source is found clearly less often in several runs, and `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
 - **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
+
+## 0.1.19 (2026-12-28)
+
+The version of the GitHub Action. npm stays at 0.1.17.
+
+- **GitHub Action:** the [comment on each pull request](docs/guides/github-action.md) from two short files, with nothing to install. `uses: danielfullsite/memora-checks` drafts the questions with the target branch, asks both versions and writes one comment. It also takes the result files that your own tests write. The Python package does not change. The earlier Action, [Memora release gate](https://github.com/danielfullsite/memora-action), stays as it is.
 
 ## 0.1.18 (2026-12-28)
 
