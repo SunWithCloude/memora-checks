@@ -1,80 +1,121 @@
 ---
 name: add-retrieval-check
-description: Write a retrieval regression check for the user's own RAG or search application. Use when the user wants to know if a change to chunking, embeddings, reranking, prompts or documents makes questions lose their source, or wants that checked on every pull request in GitHub Actions. Not for judging the wording of generated answers.
+description: Set up a check that names the questions a change would break in a RAG, search or assistant project, before it is merged. Use when the user wants to test retrieval, catch regressions from new chunking, embeddings, reranking or documents, or run that check on every pull request. Not for judging the wording of generated answers.
 ---
 
-# Write a retrieval check
+# Add a check that names the questions a change breaks
 
-Goal: the user's own search function answers the same questions before and after a change, and the check names each question that lost its source. It compares retrieved sources only, never the final answer. Tell the user this once.
+The project's own search answers the same questions before and after a change. Each question that loses its source is named. It looks at which sources are found, never at the wording of the answer. Tell the user this once.
 
-You read the project and write files. The user runs everything: do not run the script, the application or memora-checks yourself. Do not change the application's code. Do not commit or push.
+Your part is what a tool cannot guess: where the search is, how to call it, and which source really answers each question. memora-checks, an open source Python package from the maker of this plugin, does the comparison and the pull request comment.
 
-## 1. Tell the user what the check uses
+You read the project and write two files. The user runs everything: do not run the project, its tests or memora-checks yourself, and do not install, commit or push anything.
 
-The comparison is done by memora-checks, an open source Python package from the maker of this plugin. The plugin does not contain it. Ask if the user wants to use it, and stop here if they do not. If they do, they add version 0.1.8 to the project's development dependencies themselves. Its page is linked in this plugin's README.
+## 1. Find the search
 
-## 2. Find the search function
+Find the function or method that takes a question and returns ranked passages, before a model writes the answer. It may be a method of a class, need a built index, or sit behind a command or an endpoint. Follow the code from what users touch down to it. If several exist, say which one real users reach and why, and ask when you are not sure.
 
-Look for the function that takes a question and returns ranked passages, before the model writes the answer. If several exist, ask which one real users reach. Note:
+Note three things:
 
-- which field names the source of a result. Choose one that survives rebuilding the index, such as a file path or a page address. A random chunk ID does not work. If a result also carries its section or heading, use the file and the section together: with file names alone, a lost passage goes unnoticed while the rest of its file still ranks.
-- how many results reach the model. This number is called k below.
-- what the function needs: an index, a database, a paid service. If a run costs money, say so first.
+- **The name of each source.** Use one that survives rebuilding the index: a file path, a page address, a document ID. Never a random chunk ID. If a result also has a section or heading, use file and section together, so a lost passage is noticed while the rest of its file still ranks.
+- **How many results reach the model.** This is K. Take it from the application's own setting.
+- **What it needs:** an index, a database, a key, a paid service.
 
-## 3. Write the questions with the user
+Look for what is already there: an earlier memora-checks setup and the version it pins, a test that already covers search, and any project rule about automatic checks or comments on pull requests. If something conflicts, tell the user before you go on.
 
-Create a file named `retrieval_questions.json` in the project. It maps each question to the list of sources that should be found:
+- **A library with no documents of its own:** use its labelled benchmark or example documents, and its defaults as the application's setting.
+- **Documents that are not in the repository:** ask for a sample they may use. If there is none, use the project's own documentation as a stand-in and say so.
+- **Too few documents:** if there are not several times more sources than K, almost nothing can drop out. Add the project's own documentation next to them as a stand-in, or say that the check is weak until there are more.
+
+If the project is not Python, say that this setup is for Python and offer the `compare-retrieval-runs` skill, which works with files from any language.
+
+## 2. Write `retrieval-check/search.py`
+
+Put the folder where the application runs from. The file needs a number `K` and a function `search(question)` that returns source names, best first, each once:
+
+```python
+"""How memora-checks asks this project's search a question."""
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from shop.retrieval import Retriever
+
+K = 5  # how many results reach the model
+
+retriever = Retriever.from_folder(ROOT / "docs")
+
+def search(question):
+    hits = retriever.top(question, limit=max(K, 10))
+    return list(dict.fromkeys(hit.path for hit in hits))
+```
+
+Call the search the way the application does, with its own settings. Read them from the application instead of copying the values, so a change to a default is noticed too. Ask for ten results if that leaves the first K as they are, so the report can say that a source fell to eighth place. Otherwise keep the application's limit.
+
+`search` receives only the question. If the project's search also needs a topic, a customer or a collection, look it up from the question inside this file.
+
+The older version of the project must be able to run this file too, so import nothing that only the new version has.
+
+## 3. Write `retrieval-check/questions.json`
+
+**The project already has questions with expected sources,** in its tests or a benchmark: use those labels as they are, with no `draft`. They are worth more than new ones. Leave out questions that expect no source, say how many, and say that this check will not notice if the search starts returning something for them. Tell the user that these questions will fail the check when they break, and ask if they would rather only be told.
+
+**It has none, or only a few:** write enough to reach eight to twelve:
 
 ```json
 {
-  "What is the refund window?": ["refunds.md"],
-  "Where do I find an invoice?": ["billing.md"]
+  "questions": [
+    {
+      "question": "How long do I have to return a jacket?",
+      "expected": ["docs/returns.md"],
+      "draft": true,
+      "from": "docs/returns.md: Items can be sent back for 30 days"
+    }
+  ]
 }
 ```
 
-- Propose five to ten questions that their documents answer. Use questions from their tests, support tickets or logs only if the user points you to them, and leave out names and other personal details.
-- Open the document and read the passage before you name it as the expected source. Never take the expected source from what the search returns today, because that would approve its mistakes.
-- Show the list and wait for the user to confirm or correct it.
+- Open the document and read the passage before you name it. Quote it in `from`. Never take the expected source from what the search returns today: that would approve its mistakes.
+- Write what a person would ask, not a heading copied from the document. Mix full sentences, some with other words than the document uses, and two or three bare searches such as a setting name, a code or one word.
+- `expected` uses exactly the names that `search` returns.
+- Use support tickets or logs only if the user points you to them, and leave out personal details.
+- Keep `"draft": true` on every question that you wrote. A draft is named when it breaks but does not block. The user removes that line from the ones they agree with.
 
-## 4. Write the script
+Show new questions to the user and wait for corrections.
 
-Write a small script in the language of the application, in the project's root folder. It reads the questions file, calls their search function the way the application does, and writes one JSON object per line to the output file it is given:
+You may check that both files have no syntax errors, without importing the project.
 
-```json
-{"id": "What is the refund window?", "expected": ["refunds.md"], "retrieved": ["refunds.md", "billing.md"]}
-```
+## 4. Turn it on
 
-`retrieved` holds the source names in rank order, each one once. Take k from the application's own setting where there is one, so that a change to it is noticed too. Otherwise write the number in the script and tell the user to change it when the application's number changes. The script needs nothing but the application and the standard library, so it also runs on a version of the project that does not have memora-checks yet.
+The user does the next step, from the folder that holds `retrieval-check`, in the project's own environment: get memora-checks 0.1.19 and run its `init` command. The page "Run it by hand", linked in this plugin's README, has the exact lines. It keeps your two files, asks every question, saves today's results and tries the check in a clean copy. Then it writes two GitHub Actions workflows: one runs the check with read access only, the other writes one comment on the pull request.
 
-Show the user the script and how to run it, and ask them to run it once and share the output. From that output, list every question where no expected source is in the first k results, so that nobody blames the next change for it. If the search returns nearly every document, say that the test is weak and suggest a lower k or more documents.
+Tell the user about the option that fits:
 
-## 5. Write the workflow
+- the index is built from files in the repository: `--no-baseline`. Each pull request then compares against its target branch and there are no saved results to maintain;
+- the index is built by a command: `--build`, followed by that command in quotes;
+- they only want to be told: `--report-only`, which can go with either one.
 
-If they use GitHub, write a workflow named `retrieval-check.yml` in the style of their other workflows. GitHub runs it after the user commits it. It should:
+Ask them to share what it prints. If it stops, fix your file from the message and ask them to run it again.
 
-- run on pull requests, with read access to the contents and nothing more;
-- check out the pull request with a history of two commits, so that the first parent of the merge commit is the branch they merge into, and make a second checkout of that parent in the runner's temporary folder;
-- copy the script and the questions from the pull request into that second checkout, so that both sides answer the same questions;
-- set up each side in its own environment, from inside its own copy, with the project's usual dependencies. If the application is itself a package, each side must use its own copy of it: otherwise both sides run the same code and the check passes for the wrong reason. The pull request side includes memora-checks at a fixed version;
-- run the script on each side, then memora-checks on the two output files, the earlier version first. Two of its options take a number and are written with two dashes: k and max-lost. Set k to the larger number if the two versions use different ones;
-- save the report to a file and pass on the result of memora-checks afterwards, because sending the output through another program can hide a failure. The result is 0 when no question got worse, 1 when at least one did, and 2 when the files cannot be compared;
-- show the report in the job summary, also when the check fails, and keep the two output files and the report with the run.
+## 5. Prove that it catches something
 
-If they do not use GitHub, write down the same steps for them to run with their own tools.
+A check that has never failed proves nothing.
 
-## 6. Prove that it catches something
+Suggest one small change that should hurt, such as a stricter filter, a different ranking or one document removed, made in a temporary copy. The user runs the check there. It must name the questions that lost their source.
 
-Ask the user to open a pull request with the new files. The check should pass, unless that pull request also changes the search.
+If it stays silent, find out why: both sides may read the same hosted index, or the source is a whole file that still ranks through its other text.
 
-Then suggest a temporary draft pull request that removes one source which a question needs. The check must fail and name that question. If it passes, look at why: often the source is a whole file that still ranks through its other text, which means that this check cannot see a lost passage. Tell the user about that limit. They close the draft afterwards. A check that has never failed is not proven.
+## 6. Report
 
-## 7. Report
+Start with what they can now see: which questions already miss their source today, and which ones the trial change broke. Then:
 
-Tell the user which files you wrote, which questions already fail today, and what is left for them. Include what applies:
+- the files that were written, and that nothing is committed. The comment starts to appear once they are on the main branch;
+- that a question which already fails today does not block anyone;
+- that anyone who can read the repository can read the questions and source names;
+- that a hosted index shared by both versions shows no difference, so they need a separate one;
+- that a key the search needs has to be added as a repository secret, and pull requests from forks do not receive it.
 
-- The log and the kept files hold their questions and source names. In a public repository, anyone can read them.
-- Each side must build or read its own index. If both read the same hosted index, nothing will look different: agree on a separate index or collection.
-- If the search needs a key, they add it as a repository secret themselves. Pull requests from forks do not receive secrets.
-- If they make the check required, the workflow must run on every pull request. GitHub keeps a required check pending when a path filter skips it.
-- If a pull request renames the search function, the older side cannot run the new script. That failure is not a lost source, and they check that change by hand.
-- If results vary between two runs with no change, measure how much, and set max-lost just above that.
+Do not call the project safe, certified or tested beyond these questions.

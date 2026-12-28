@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "memora-checks",
+  "version": "0.4.0",
+  "description": "Know which questions a change would break, before you merge. Runs the same questions on both versions of your search, RAG app or assistant and names each one that lost its source.",
+  "author": {
+    "name": "Memora",
+    "url": "https://memora.services"
+  },
+  "homepage": "https://memora.services",
+  "repository": "https://github.com/danielfullsite/memora-checks",
+  "license": "Apache-2.0",
+  "keywords": [
+    "rag",
+    "retrieval",
+    "regression-testing",
+    "evaluation",
+    "search",
+    "ai-agents",
+    "embeddings",
+    "pull-requests",
+    "github-actions"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Memora Checks",
+        "shortDescription": "See what a change would break",
+        "longDescription": "You change the chunking, the embedding model, the reranker, a dependency or a document. The average looks the same, but some questions that worked yesterday now miss their source.\n\nMemora Checks runs the same questions on both versions of your project and names the ones that broke, before you merge. The assistant finds your search, writes test questions from your documents and can leave the check running on every pull request, with one comment that shows what was found before and now.\n\nFor developers who build search, RAG or assistants over documents. The setup is for Python projects on GitHub. For other languages, it compares two result files. It checks which sources are found, not the wording of answers. Open source, no account, and nothing is sent to Memora.",
+        "developerName": "Memora",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://memora.services",
+        "privacyPolicyURL": "https://github.com/danielfullsite/memora-checks/blob/main/plugins/memora-checks-codex/PRIVACY.md",
+        "termsOfServiceURL": "https://memora.services/terms",
+        "defaultPrompt": [
+          "Check our search on every pull request.",
+          "What would this change break in our search?",
+          "Compare these two result files. Which questions got worse?"
+        ],
+        "brandColor": "#111111",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}
