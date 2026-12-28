@@ -79,6 +79,31 @@ class PolicyTest(unittest.TestCase):
             self.assertEqual(result["verdict"], "BLOCK")
             self.assertEqual({f["id"] for f in result["findings"]}, {"shipping", "hours"})
 
+    def test_comparison_says_when_a_loss_is_unconfirmed(self):
+        old = [row("shipping", ["policy@1"], ["policy@1", "faq@1"], ["policy@2"]),
+               row("hours", ["hours@1"], ["hours@1"])]
+        candidate = [row("shipping", ["policy@1"], [None, "faq@1"], ["policy@2"]),
+                     row("hours", ["hours@1"], ["faq@1"])]
+        off = run(old, candidate)["comparison"]
+        self.assertNotIn("unconfirmed_losses", off)
+        result = run(old, candidate, require_known_sources=True)["comparison"]
+        self.assertEqual(result.pop("unconfirmed_losses"), ["shipping"])
+        self.assertIn("not confirmed", result.pop("note"))
+        self.assertEqual(result, off)
+
+    def test_a_loss_is_confirmed_when_nulls_cannot_hide_it(self):
+        want = ["a@1", "c@1"]
+        both = [row("q", want, want)]
+        note = lambda old, got, k=2: run(old, [row("q", want, got)], k=k, require_known_sources=True)["comparison"].get("unconfirmed_losses")
+        self.assertIsNone(note(both, [None, "b@1"]))
+        self.assertEqual(note(both, [None, None]), ["q"])
+        self.assertEqual(note(both, ["a@1", None]), ["q"])
+        self.assertIsNone(note(both, ["a@1", "b@1", None]))
+        # c@1 was already absent before, so the one loss could still be the null.
+        self.assertEqual(note([row("q", want, ["a@1"])], [None, "b@1"]), ["q"])
+        # One source gained and one lost.
+        self.assertEqual(note([row("q", want, ["a@1"])], ["c@1", None]), ["q"])
+
     def test_null_in_baseline_or_beyond_k_is_ignored(self):
         old = [row("hours", ["hours@1"], [None, "hours@1"])]
         candidate = [row("hours", ["hours@1"], ["hours@1", "faq@1", None])]
