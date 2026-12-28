@@ -81,7 +81,7 @@ jobs:
   retrieval:
     runs-on: ubuntu-latest
     steps:
-      - uses: danielfullsite/memora-checks@v0.1.19
+      - uses: danielfullsite/memora-checks@v0.1.20
         with:
           search: my_app.search:search
 ```
@@ -101,7 +101,7 @@ jobs:
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: danielfullsite/memora-checks@v0.1.19
+      - uses: danielfullsite/memora-checks@v0.1.20
 ```
 
 It drafts the questions from the headings of your documents and compares each pull request with its target branch. Drafts never block a merge. [Options, permissions and limits](docs/guides/github-action.md)

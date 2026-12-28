@@ -5,10 +5,10 @@ The exact lines behind the Memora Checks plugin. Use them when your assistant wr
 Run everything from the folder that holds `retrieval-check`, in the environment where your project runs.
 
 ```sh
-python -m pip install memora-checks==0.1.19
+python -m pip install memora-checks==0.1.20
 ```
 
-In a uv project: `uv pip install memora-checks==0.1.19`.
+In a uv project: `uv pip install memora-checks==0.1.20`.
 
 ## Check every pull request
 
