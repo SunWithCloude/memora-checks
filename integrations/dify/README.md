@@ -33,4 +33,4 @@ The actual SDK schema and invoke method are tested, including real structured JS
 
 ## Source and support
 
-Upstream comparator: https://github.com/danielfullsite/memora-checks. Adapter source and examples: https://github.com/danielfullsite/memora-checks/tree/main/integrations/dify. Support: daniel@fullsite.mx.
+Upstream comparator: https://github.com/danielfullsite/memora-checks. Adapter source and examples: https://github.com/danielfullsite/memora-checks/tree/main/integrations/dify. Support: daniel@memora.services.

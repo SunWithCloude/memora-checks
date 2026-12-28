@@ -8,7 +8,7 @@ The latest minor release of `memora-checks` on PyPI and npm receives fixes. Olde
 
 Please do not open a public issue for a security problem.
 
-Use GitHub's private reporting: **Security → Report a vulnerability** on this repository, or email **Daniel@fullsite.mx** with "memora-checks security" in the subject.
+Use GitHub's private reporting: **Security → Report a vulnerability** on this repository, or email **daniel@memora.services** with "memora-checks security" in the subject.
 
 You will get an acknowledgement within 3 business days and a status update within 10. If the report is confirmed we fix it, publish a release and credit you in the release notes unless you prefer otherwise.
 
