@@ -100,6 +100,10 @@ def main(argv: list[str] | None = None) -> int:
         from . import start
 
         return start.main(argv)
+    if argv and argv[0] == "comment":
+        from . import comment
+
+        return comment.main(argv[1:])
     # --k, --demo and --fields belong to the comparison of ranked results, which names each question that broke.
     if any(arg.partition("=")[0] in ("--k", "--demo", "--fields", "--baseline-from-git") for arg in argv):
         return ranked.main([arg for arg in argv if arg != "--no-telemetry"], "memora-checks")

@@ -25,10 +25,11 @@ import traceback
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, ranked
+from . import __version__, comment, ranked
 
 FOLDER = "retrieval-check"
 WORKFLOW = ".github/workflows/retrieval-check.yml"
+POSTER = ".github/workflows/memora-comment.yml"
 SKIP = {"node_modules", "venv", ".venv", "env", "site-packages", "dist", "build", "__pycache__", ".git", FOLDER}
 ASIDE = {"test", "tests", "testing", "eval", "evals", "evaluation", "benchmark", "benchmarks", "examples", "migrations"}
 NOT_THE_APP = ASIDE | {"docs", "notebooks"}  # Folders whose code is not what answers people.
@@ -741,7 +742,46 @@ def _main_branch(top: Path) -> str:
         _git(top, "symbolic-ref", "--short", "HEAD") or "main").strip()
 
 
-def workflow(root: Path, top: Path, build: str | None, secrets: list[str]) -> str:
+def poster(lang: str = "en", tests: list[str] | tuple = ()) -> str:
+    """The workflow that writes the comment. It has the permission to write, so it never runs code of the pull request."""
+    more = ("" if lang == "en" else f" --lang {lang}") + "".join(f" --tests {shlex.quote(path)}" for path in tests)
+    return f"""# Written by memora-checks init. It writes the result of "Retrieval check" on the pull request, in one comment.
+# It never downloads or runs the code of the pull request. It works for forks too, once it is on the default branch.
+name: Memora comment
+
+on:
+  workflow_run:
+    workflows: [Retrieval check]
+    types: [completed]
+
+permissions: {{}}
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read  # to read the result of the check
+      pull-requests: write  # to write one comment and update it
+    concurrency:
+      group: memora-comment-${{{{ github.event.workflow_run.head_repository.id }}}}-${{{{ github.event.workflow_run.head_branch }}}}
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true  # no result means that the check did not finish, and the comment says so
+        with:
+          name: memora-comment
+          path: ${{{{ runner.temp }}}}/memora
+          run-id: ${{{{ github.event.workflow_run.id }}}}
+          github-token: ${{{{ github.token }}}}
+      - run: pipx run --spec memora-checks=={__version__} memora-checks comment "$RUNNER_TEMP/memora/memora-comment.json"{more}
+        env:
+          GITHUB_TOKEN: ${{{{ github.token }}}}
+"""
+
+
+def workflow(root: Path, top: Path, build: str | None, secrets: list[str], pr_comment: bool = False, numbers: bool = False, both: bool = False,
+             report_only: bool = False, tests: list[str] | tuple = ()) -> str:
     install, run, source = _install(root, top)
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
     folder = root.relative_to(top).as_posix()
@@ -751,14 +791,41 @@ def workflow(root: Path, top: Path, build: str | None, secrets: list[str]) -> st
     steps = "\n".join(f"          {line}" for line in install.splitlines())
     if build and run and re.search(r"[&|;<>$`]", build):
         build = f"sh -c {shlex.quote(build)}"
+    depth = "\n          fetch-depth: 2  # to have the target branch too" if pr_comment or both else ""
+    save = ' --pr-comment "$RUNNER_TEMP/memora-comment.json"' + " --numbers" * numbers if pr_comment else ""
+    keep = f"""
+      - name: Keep the result for {POSTER.rpartition("/")[2]}
+        if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
+        uses: actions/upload-artifact@v7
+        with:
+          name: memora-comment
+          path: ${{{{ runner.temp }}}}/memora-comment.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 5
+""" if pr_comment else ""
     index = f"\n      - name: Build the index\n        run: |\n          {run}{build}" if build else ""
+    first = ""
+    if both:
+        # The target branch in a folder of its own, with its own packages, asked the same questions in the same way.
+        inside = f'"$RUNNER_TEMP/before/{folder}"' if folder != "." else '"$RUNNER_TEMP/before"'
+        own = [] if run else ['python -m venv "$RUNNER_TEMP/venv"', '. "$RUNNER_TEMP/venv/bin/activate"']
+        lines = ['git worktree add --quiet --detach "$RUNNER_TEMP/before" HEAD^1', f"mkdir -p {inside}", f"rm -rf {inside}/{FOLDER}",
+                 f"cp -R {FOLDER} {inside}/",
+                 *(line for path in map(shlex.quote, tests) for line in (
+                     f"rm -rf {inside}/{path}", f'mkdir -p {inside}/"$(dirname {path})"', f'cp -R {path} {inside}/"$(dirname {path})"/')),
+                 f"cd {inside}", *own, *install.splitlines(), *([run + build] if build else []),
+                 f'{run}memora-checks run --record "$RUNNER_TEMP/before.jsonl"']
+        first = "\n      - name: Ask the target branch the same questions\n        if: github.event_name == 'pull_request'\n        run: |" + "".join(
+            f"\n          {line}" for line in lines)
+        save += ' --against "$RUNNER_TEMP/before.jsonl"'
+    save += " --report-only" * report_only + "".join(f" --tests {shlex.quote(path)}" for path in tests) * pr_comment
+    when = "" if both else f"\n  push:\n    branches: [{json.dumps(_main_branch(top))}]"
     return f"""# Written by memora-checks init. It asks your questions on every change and names the ones that lost their source.
 name: Retrieval check
 
 on:
-  pull_request:
-  push:
-    branches: [{json.dumps(_main_branch(top))}]
+  pull_request:{when}
 
 permissions:
   contents: read
@@ -770,15 +837,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          persist-credentials: false
+          persist-credentials: false{depth}
       - uses: actions/setup-python@v6
         with:
           python-version: "{version}"
-      - name: Install the app{f" from {source}" if source else ""}
+{first.lstrip(chr(10)) + chr(10) if first else ""}      - name: Install the app{f" from {source}" if source else ""}
         run: |
 {steps}{index}
       - name: Name the questions that lost their source
-        run: {run}memora-checks run --github-summary
+        run: {run}memora-checks run --github-summary{save}{keep.rstrip()}
 """
 
 
@@ -978,7 +1045,8 @@ def init(args: argparse.Namespace) -> int:
                        'its files.\nGive a few yourself: memora-checks init --ask "How do refunds work?" --ask "..."')
         _write(folder / "questions.json", json.dumps({"note": NOTE, "questions": items}, ensure_ascii=False, indent=2) + "\n", root)
     questions = _questions(folder)
-    if not (folder / "baseline.jsonl").exists():
+    new_baseline = not (folder / "baseline.jsonl").exists()
+    if new_baseline:
         first, again = _rows(module, questions, seen), _rows(module, questions)
         moved = [a["id"] for a, b in zip(first, again) if a["retrieved"][: module.K] != b["retrieved"][: module.K]]
         _write(folder / "baseline.jsonl", _lines(first), root)
@@ -1017,62 +1085,184 @@ def init(args: argparse.Namespace) -> int:
               "it. Point the check at a small hosted copy, or start the service in the workflow.\n"
               "On this machine the check already works: memora-checks run")
         return 1
+    if secrets and args.no_baseline:
+        print(f"\nYour search uses {', '.join(secrets)}. If that is an index outside this repository, both versions would read the same one "
+              "and nothing would ever look different.\nRun memora-checks init again without --no-baseline.")
+        return 1
+    told = False
     if _git(root, "rev-parse", "--show-toplevel") is None:
         print("This folder is not a git repository, so there is no workflow. In your own build, run: memora-checks run")
     else:
-        wrote = _write(top / WORKFLOW, workflow(root, top, args.build, secrets), top)
+        wrote = _write(top / WORKFLOW, workflow(root, top, args.build, secrets, not args.no_comment, args.numbers, args.no_baseline,
+                                                  args.report_only, args.tests), top)
+        if wrote and args.no_baseline and new_baseline:
+            (folder / "baseline.jsonl").unlink()
+            print(f"  removed {FOLDER}/baseline.jsonl (each pull request is compared with its target branch)")
         if not wrote and "memora-checks run" not in (top / WORKFLOW).read_text(encoding="utf8", errors="ignore"):
             print("  that workflow is yours and does not run this check. Add a step to it: memora-checks run")
+        elif not args.no_comment and "--pr-comment" in (top / WORKFLOW).read_text(encoding="utf8", errors="ignore"):
+            _write(top / POSTER, poster(args.lang, [(root / path).relative_to(top).as_posix() for path in args.tests]), top)
+            told = True
+        elif not args.no_comment:
+            print("  that workflow does not keep its result for a comment. Delete it and run memora-checks init again to get one")
     drafts = [item for item in questions if item.get("draft")]
     print(f"\n{len(questions)} questions, {len(drafts)} of them drafts that nobody has checked:")
     for item in questions[:5]:
         print(f"  {_safe(item['question'])}  ->  {_safe(item['expected'][0])}")
     print(f"\nNext:\n  1. Read {FOLDER}/questions.json. Fix or delete each draft and remove its \"draft\" line.\n"
           "  2. Commit these files. Every pull request then names the questions that lost their source.\n"
-          "  3. When a change is meant: memora-checks run --accept saves the new results.\n"
+          + ("" if args.no_baseline else "  3. When a change is meant: memora-checks run --accept saves the new results.\n") +
           f"  {FOLDER}/ holds your questions and the names of your sources. In a public repository anyone can read them.")
+    if told:
+        print("  Once this is on your default branch, a pull request that breaks a question gets one comment that says which. Whoever\n"
+              "  can read the repository can read it" + (", with numbers instead of names." if args.numbers else ". For numbers instead of names: init --numbers"))
     if secrets:
         print(f"  Before that, add these as repository secrets: {', '.join(secrets)}. Pull requests from forks do not get them.")
     return 0
 
 
-def run(args: argparse.Namespace) -> int:
-    folder = Path.cwd() / FOLDER
-    sys.path.insert(0, str(Path.cwd()))
-    module = _load(folder)
-    questions, k = _questions(folder), args.k or getattr(module, "K", 5)
-    rows = _rows(module, questions)
-    baseline = folder / "baseline.jsonl"
-    if args.accept:
-        baseline.write_text(_lines(rows), encoding="utf8")
-        print(f"Saved what your search finds today for {len(rows)} questions in {FOLDER}/baseline.jsonl")
-        return 0
-    if not baseline.exists():
-        raise Stop(f"There is no {FOLDER}/baseline.jsonl to compare with. Save one: memora-checks run --accept")
-    # The questions file decides what is expected and what is a draft, also for the saved run.
+def _target() -> str | None:
+    """In the test merge of a pull request, the results that the target branch has saved."""
+    here = Path.cwd()
+    if not os.environ.get("GITHUB_BASE_REF") or _git(here, "rev-parse", "--verify", "--quiet", "HEAD^2") is None:
+        return None
+    return _git(here, "show", f"HEAD^1:./{FOLDER}/baseline.jsonl")
+
+
+def _old_questions(at: str) -> list[dict]:
+    """In a pull request, the questions of the target branch: one that is taken out or relabeled is still asked."""
+    here = Path.cwd()
+    if not os.environ.get("GITHUB_BASE_REF") or at != "HEAD" and _git(here, "rev-parse", "--verify", "--quiet", "HEAD^2") is None:
+        return []
+    try:
+        items = json.loads(_git(here, "show", f"{at}:./{FOLDER}/questions.json") or "{}")["questions"]
+        return [item for item in items if isinstance(item["question"], str) and isinstance(item["expected"], list) and item["expected"]]
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def _what_changed(tests: list[str]) -> str:
+    """Whether the pull request changes how the check asks, or its documents: "no", "too" next to other files, or "only"."""
+    here = Path.cwd()
+    if not os.environ.get("GITHUB_BASE_REF") or _git(here, "rev-parse", "--verify", "--quiet", "HEAD^2") is None:
+        return "no"
+    names = lambda *paths: set((_git(here, "diff", "--name-only", "-z", "HEAD^1", "HEAD", *paths) or "").split("\0")) - {""}  # noqa: E731
+    # A new question or new saved results change nothing for the other questions.
+    aside = names("--", f"{FOLDER}/questions.json", f"{FOLDER}/baseline.jsonl")
+    ours = names("--", FOLDER, *tests) - aside
+    return "no" if not ours else "too" if names() - ours - aside else "only"
+
+
+def _saved(text: str, rows: list[dict]) -> list[dict]:
+    """Saved results, with the expected sources and the drafts that questions.json says today."""
     labels = {row["id"]: row for row in rows}
-    saved = [json.loads(line) for line in baseline.read_text(encoding="utf8").splitlines() if line.strip()]
-    saved = [{**row, **{name: labels[row["id"]].get(name) for name in ("relevant", "group")}} if row["id"] in labels else row for row in saved]
+    saved = [json.loads(line) for line in text.splitlines() if line.strip()]
+    return [{**row, **{name: labels[row["id"]].get(name) for name in ("relevant", "group")}} if row["id"] in labels else row for row in saved]
+
+
+def _against(saved: list[dict], rows: list[dict], k: int) -> tuple[dict, dict, dict]:
     with tempfile.TemporaryDirectory() as place:
         pair = Path(place) / "before.jsonl", Path(place) / "after.jsonl"
         for path, side in zip(pair, (saved, rows)):
             path.write_text(_lines(side), encoding="utf8")
         before, after, extra = ranked.shared(*([ranked.load(path)] for path in pair))
-    result = {**ranked.compare_runs(before, after, k), **extra}
+    return before[0], after[0], {**ranked.compare_runs(before, after, k), **extra}
+
+
+def _shaky(module, result: dict, k: int, most: int = 20) -> set[str]:
+    """Questions that lost a source and find it again when they are asked twice more: the search itself changes."""
+    found = set()
+    for case in [case for kind in ("worse", "mixed") for case in result[kind]][:most]:
+        lost = {item["source"] for item in case["lost"]}
+        again = [set(_ask(module, case["id"])[:k]) for _ in range(2)]
+        if all(any(source in top for top in again) for source in lost):
+            found.add(case["id"])
+    return found
+
+
+def run(args: argparse.Namespace) -> int:
+    if not args.pr_comment:
+        return _run(args)
+    # Whatever stops the check, the comment must not keep saying what an older push said.
+    comment.write(args.pr_comment, comment.failed("crashed"))
+    return _run(args)
+
+
+def _run(args: argparse.Namespace) -> int:
+    folder = Path.cwd() / FOLDER
+    sys.path.insert(0, str(Path.cwd()))
+    module = _load(folder)
+    questions, k = _questions(folder), args.k or getattr(module, "K", 5)
+    rows = _rows(module, questions)
+    baseline = Path(args.against) if args.against else folder / "baseline.jsonl"
+    today = {item["question"]: set(item["expected"]) for item in questions}
+    # What is recorded is the target branch in a folder of its own. What is compared is the test merge, and the target is its first parent.
+    old = _old_questions("HEAD" if args.record else "HEAD^1") if args.record or args.pr_comment else []
+    old = [item for item in old if set(item["expected"]) != today.get(item["question"])]
+    if args.record:
+        rows += _rows(module, [item for item in old if item["question"] not in today])
+        Path(args.record).write_text(_lines(rows), encoding="utf8")
+        print(f"Saved what the search finds for {len(rows)} questions")
+        return 0
+    if args.accept:
+        baseline.write_text(_lines(rows), encoding="utf8")
+        print(f"Saved what your search finds today for {len(rows)} questions in {FOLDER}/baseline.jsonl")
+        return 0
+    if not baseline.exists():
+        if args.pr_comment:
+            comment.write(args.pr_comment, comment.failed("no-baseline"))
+        raise Stop(f"There is no {FOLDER}/baseline.jsonl to compare with. Save one: memora-checks run --accept")
+    before, after, result = _against(_saved(baseline.read_text(encoding="utf8"), rows), rows, k)
+    shaky = _shaky(module, result, k) if args.pr_comment else set()
     lost = [case for kind in ("worse", "mixed") for case in result[kind]]
     drafts = [case for case in lost if case["group"] == "draft"]
     report = ranked.text(result)
+    if shaky:
+        report += f"\n{len(shaky)} found their source again when asked twice more, so they are not counted as a failure: {', '.join(sorted(shaky)[:10])}"
     if drafts:
         report += f"\n{len(drafts)} of the questions that got worse are drafts nobody has checked: named, not counted as a failure"
     print(report)
-    if args.github_summary and os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
-            summary.write(f"## Questions that lost their source\n\n````text\n{report}\n````\n")
-    if os.environ.get("GITHUB_ACTIONS") and lost:
-        names = "; ".join(case["id"] for case in lost[:5]).replace("%", "%25").replace("\n", " ")
-        print(f"::{'warning' if len(drafts) == len(lost) else 'error'}::Lost their source: {names}")
+    summary = f"## Questions that lost their source\n\n````text\n{report}\n````\n"
+    lost_now = [case for case in lost if case["id"] not in shaky]
     strict = os.environ.get("MEMORA_STRICT")
-    return int(len(lost) > (0 if strict else args.max_lost + len(drafts)))
+    counted = [case for case in lost if case not in drafts and case["id"] not in shaky]
+    code = int(len(lost) > 0) if strict else int(len(counted) > args.max_lost and not args.report_only)
+    if args.pr_comment:
+        # Against the target branch and with its questions, so that new saved results or questions do not hide what changes.
+        text = None if args.against else _target()
+        gone = [item for item in old if item["question"] not in today]
+        labels = {item["question"]: item["expected"] for item in old}
+        asked = [{**row, "relevant": labels.get(row["id"], row["relevant"])} for row in rows] + _rows(module, gone)
+        still = {case["id"] for case in lost}
+        if text is not None or old:
+            before, after, result = _against(_saved(baseline.read_text(encoding="utf8") if text is None else text, asked), asked, k)
+            shaky |= _shaky(module, {kind: [case for case in result[kind] if case["id"] not in shaky] for kind in ("worse", "mixed")}, k)
+        accepted = set(labels) | (set() if text is None else {case["id"] for kind in ("worse", "mixed") for case in result[kind]} - still)
+        tests, retested = {"no": "same", "too": "both" if args.against else "doubt", "only": "both" if args.against else "only"}[_what_changed(args.tests)], {}
+        if tests == "only":
+            cases = [case for kind in ("worse", "mixed") for case in result[kind] if case["id"] not in shaky | set(labels)]
+            retested = {case["id"]: (case, after[case["id"]]) for case in cases}
+            result = {**result, **{kind: [case for case in result[kind] if case["id"] not in retested] for kind in ("worse", "mixed")}}
+        report = comment.summarize(before, after, result, shaky=shaky, numbers=args.numbers, saved=not args.against, accepted=accepted,
+                                   retested=retested, tests=tests, resave=any(case["group"] != "draft" and case["id"] in still for case, _ in retested.values()),
+                                   removed=len(gone) + len(result["gone"]),
+                                   relabeled=len(old) - len(gone), max_lost=args.max_lost, strict=args.strict, report_only=args.report_only)
+        comment.write(args.pr_comment, report)
+        if report["state"] == "failed":
+            print(comment.WORDS["en"]["reasons"][report["reason"]], file=sys.stderr)
+        code = code or 2 if report["state"] == "failed" else int(not report["passes"])
+        # The green check is silent on the pull request. Its page says what was asked.
+        said = comment.render(report, link=False).removeprefix(comment.MARKER).strip()
+        summary = f"{said}\n\n<details><summary>Every number</summary>\n\n{summary}\n</details>\n"
+        if os.environ.get("GITHUB_ACTIONS") and not lost_now and not code:
+            print(f"::notice title={said.partition(chr(10))[0].removeprefix('### ')}::{report['counts']['total']} questions were asked before and after this change")
+    if args.github_summary and os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as file:
+            file.write(summary)
+    if os.environ.get("GITHUB_ACTIONS") and lost_now:
+        names = "; ".join(case["id"] for case in lost_now[:5]).replace("%", "%25").replace("\n", " ")
+        print(f"::{'error' if code else 'warning'}::Lost their source: {names}")
+    return code
 
 
 def seed(args: argparse.Namespace) -> int:
@@ -1102,12 +1292,26 @@ def main(argv: list[str]) -> int:
     one.add_argument("--questions", metavar="FILE", help="a text file with one question per line")
     one.add_argument("--build", metavar="COMMAND", help="the command that builds your index on a new machine")
     one.add_argument("--k", type=int, help="how many results reach your model (default 5)")
+    one.add_argument("--no-baseline", action="store_true",
+                     help="keep no saved results: each pull request runs its target branch too and compares both")
+    one.add_argument("--no-comment", action="store_true", help="do not write a comment on each pull request")
+    one.add_argument("--report-only", action="store_true", help="only tell: a question that breaks never fails the check")
+    one.add_argument("--tests", action="append", default=[], metavar="PATH", help="documents or files of yours that only the tests use; repeat it")
+    one.add_argument("--numbers", action="store_true", help="in the comment, Q1 and S1 instead of questions and sources")
+    one.add_argument("--lang", choices=sorted(comment.WORDS), default="en", help="language of the comment (default en)")
     one.add_argument("--count", type=int, default=12, help="how many questions to draft (default 12)")
     two = commands.add_parser("run", help="ask the questions again and name the ones that lost their source")
     two.add_argument("--accept", action="store_true", help="save the results of now as the ones to compare with")
     two.add_argument("--k", type=int, help="look at this many results instead of K in search.py")
     two.add_argument("--max-lost", type=int, default=0, help="checked questions allowed to lose their source (default 0)")
+    two.add_argument("--report-only", action="store_true", help="name what got worse and never fail")
     two.add_argument("--github-summary", action="store_true", help="also write the report to the job summary")
+    two.add_argument("--record", metavar="FILE", help="only save what the search finds, to compare with later")
+    two.add_argument("--against", metavar="FILE", help="compare with this file instead of baseline.jsonl")
+    two.add_argument("--pr-comment", metavar="FILE", help="also save the result for memora-checks comment")
+    two.add_argument("--strict", action="store_true", help="with --pr-comment: fail also when many more questions get better than worse")
+    two.add_argument("--tests", action="append", default=[], metavar="PATH", help="documents or files of yours that only the tests use; repeat it")
+    two.add_argument("--numbers", action="store_true", help="with --pr-comment: Q1 and S1 instead of questions and sources")
     three = commands.add_parser("seed", help="pick the questions to check from a log of what people asked")
     three.add_argument("log", help="JSON Lines, a JSON list, CSV with a header, or one question per line")
     three.add_argument("--count", type=int, default=10, help="how many questions to pick (default 10)")

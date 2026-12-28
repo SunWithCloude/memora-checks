@@ -155,6 +155,14 @@ memora-checks before.json after.json --k 5 \
   --fields rows=results,id=query_id,relevant=gold,retrieved=ids
 ```
 
+## A comment on each pull request
+
+```sh
+memora-checks init
+```
+
+It finds your search, drafts the questions and writes the workflows. After you merge them, a pull request that breaks a question gets one comment that says which, with what the search found before and what it finds now. It also works for pull requests from forks. [How it works](docs/guides/pr-comment.md)
+
 ## Continuous integration
 
 Commit `before.jsonl` and compare it with every pull request. The job fails when a question loses its source. Use a test index that the job can build or reach.

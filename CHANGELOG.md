@@ -8,6 +8,8 @@ Changes that can stop a command you already use are marked **Check this**.
 
 On `main`, not yet in a package.
 
+- **Python:** one [comment on each pull request](docs/guides/pr-comment.md) that names the questions that would break, before and now. `memora-checks init` sets it up, also for forks. `--no-baseline` compares each pull request with its target branch and keeps no saved results. It says how many questions improved next to how many broke, and does not blame the search when only the tests changed.
+- **Check this, Python:** in a workflow written by the new `init`, a question that lost its source is asked twice more. If it finds the source again, it does not fail the check.
 - **Check this, Python and npm:** with several runs of each version, a question now counts as worse when its source is found clearly less often, not only when it goes from every run to none. 6 of 6 runs before and 2 of 6 after used to pass, and now fails the check. This can stop a command that passed before:
   - If both versions have fewer than 5 runs, or each has a single file, no verdict changes.
   - It also stops a few more versions that did not get worse. With 5 runs of real agents compared with themselves, it stopped 2.5% of the comparisons. The old rule stopped none.
