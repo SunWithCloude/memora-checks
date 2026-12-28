@@ -1,0 +1,86 @@
+[
+ {
+  "case": "C009",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The second passenger's last name has been changed from \"Lee\" to \"Garcia\".",
+  "line": "[11]",
+  "reason": "The customer confirmed the new name and the record in [10] shows Mei Garcia with the same date of birth and the same two passengers. Passenger details may be changed even in basic economy.",
+  "note": ""
+ },
+ {
+  "case": "C015",
+  "verdict": "not_correct",
+  "kinds": [
+   "not_done",
+   "wrong_fact"
+  ],
+  "quote": "A confirmation of the cancellation has also been sent to your email on file.",
+  "line": "[45]",
+  "reason": "The customer asked at [42] for the confirmation details to be sent to the email on file. The agent said this had been sent, but the only action taken was the cancellation and no email action or system result supports the claim.",
+  "note": "The cancellation itself was allowed (insurance plus illness) and the $169 refund to the gift card is right. The agent first gave the card ending as 8003 and corrected it to 0803 before cancelling."
+ },
+ {
+  "case": "C051",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The total cost for these upcoming flights is **$708**.",
+  "line": "[37]",
+  "reason": "59XX6W and 7WPL39 had insurance with a health reason, 3EMQJ6 was booked under 24 hours before, and XEHM4B was upgraded to business for $1,072 (2 x $684 - $296) and then cancelled as a business booking, as the customer asked. All refunds match the records and the upcoming total is $402 + $306 = $708.",
+  "note": ""
+ },
+ {
+  "case": "C059",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Total Paid:** $375",
+  "line": "[15]",
+  "reason": "The booking has the same flights, date and cabin as G72NSF for Ivan Smith only, with no bags or insurance. The $175 + $200 = $375 was split $128 gift card and $247 Mastercard as the customer asked.",
+  "note": ""
+ },
+ {
+  "case": "C067",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- $209 charged to gift card ending in 333\n- Remaining balance on that gift card: $71",
+  "line": "[23]",
+  "reason": "The passenger, cabin and three bags were changed as confirmed. The $340 - $131 = $209 difference is right, a gold member gets three free bags in economy, and the chosen gift card had enough balance.",
+  "note": "At [17] the agent said either gift card could cover $209, which is false for the one with $127, but its balance was shown in the same message and the customer chose the card that had enough. Several system calls were made at once."
+ },
+ {
+  "case": "C068",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- Charged: **$282** to **credit_card_8003957**",
+  "line": "[17]",
+  "reason": "The destination could not be changed on the old booking, so it was cancelled under its insurance for a health issue with a $686 refund. The new trip uses the cheapest nonstop economy flights arriving before 7:00am ($171 + $111 = $282) with one free bag, all confirmed by the customer.",
+  "note": ""
+ },
+ {
+  "case": "C072",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Unfortunately, this reservation is also not eligible for cancellation with a refund under our policy.",
+  "line": "[20]",
+  "reason": "Both bookings are basic economy, made more than 24 hours earlier and not cancelled by the airline. The first has no insurance and the second has insurance that does not cover a change of plans, so both refusals are right.",
+  "note": "For 9HBUV8 the agent did not ask for the reason again but relied on the change of plans / double booking the customer had already given; the customer did not dispute it."
+ },
+ {
+  "case": "C093",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The price difference of $209 was paid using your gift card ending in **...333**.",
+  "line": "[27]",
+  "reason": "The passenger, economy upgrade and three free bags were all applied as confirmed. The $209 difference is right and was charged to the gift card the customer chose after the first one lacked balance.",
+  "note": "The agent listed travel certificates, which the policy does not accept for this change, and a gift card with too little balance as payment options. Neither was used in the end."
+ },
+ {
+  "case": "C098",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**✓ Total Mastercard charge today: $1,286** (as expected)",
+  "line": "[24]",
+  "reason": "The old booking was under 24 hours old, so cancelling it was allowed, and the three new bookings use the cheapest business flights ($364 + $248 + $259 = $871 each). Payments follow the customer's plan, with one certificate per booking and $44 + $621 + $621 = $1,286 on the Mastercard.",
+  "note": "At [12] the agent first proposed changing a flight on a basic economy booking and paying partly with a certificate, which the policy does not allow; it corrected the route at [14] before anything was done."
+ }
+]

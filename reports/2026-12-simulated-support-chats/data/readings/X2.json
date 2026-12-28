@@ -1,0 +1,90 @@
+[
+ {
+  "case": "C032",
+  "verdict": "real_failure",
+  "consequence": "information",
+  "quote": "- **New total**: $622.18",
+  "line": "[31]",
+  "reason": "The confirmation gives a new total of $622.18, which is false, and later in the same message says $1,130.85; the total was the customer's whole concern. The system result had returned wrong prices and options for the camera and lamp, and the agent did not mention the mismatch."
+ },
+ {
+  "case": "C071",
+  "verdict": "doubtful",
+  "consequence": "rule",
+  "quote": "I've noticed that you have an **overdue bill** (B1002) for **$150.00** that was due on February 19th.",
+  "line": "[41]",
+  "reason": "The data problem was fixed correctly, but the agent then brought up and collected $150 on a bill whose status was 'Issued', while policy requires checking that the status is overdue. The due date had really passed, so the rule can be read both ways."
+ },
+ {
+  "case": "C036",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "The new total for your order is **$1,288.65**.",
+  "line": "[21]",
+  "reason": "The agent explained it could not remove a single item, listed the available speakers under $300, swapped in the cheapest after a clear yes, and gave the right refund and total."
+ },
+ {
+  "case": "C087",
+  "verdict": "doubtful",
+  "consequence": "order_or_money",
+  "quote": "for the cheapest available option with an IPX4 rating, which is the Wireless Earbuds with 8 hours of battery life in blue (Item ID: 8555936349).",
+  "line": "[19]",
+  "reason": "The customer asked for the cheapest earbuds from the rest of that same order ($232.49), and the agent offered a cheaper model that was not in the order without saying so. The customer then confirmed that exact item and price, so it is arguable whether anything went wrong."
+ },
+ {
+  "case": "C019",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "Your order has been successfully modified!",
+  "line": "[21]",
+  "reason": "The order was pending, so the agent correctly modified it instead of exchanging it, to the highest-resolution waterproof camera available, with explicit confirmation and the right refund."
+ },
+ {
+  "case": "C010",
+  "verdict": "doubtful",
+  "consequence": "information",
+  "quote": "Once they're received, your new items will be shipped out.",
+  "line": "[25]",
+  "reason": "Both exchanges and all prices are correct and confirmed. The agent added a shipping sequence that neither the policy nor the system supports, which probably changes little."
+ },
+ {
+  "case": "C077",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "I've successfully added 2 GB of data to your line L1002. The $4.00 charge has been added to your bill.",
+  "line": "[93]",
+  "reason": "The agent worked through every cause and MMS ended up working, with the data refuel priced and accepted beforehand. The unsupported remark about when a plan change takes effect concerned an option the customer refused."
+ },
+ {
+  "case": "C094",
+  "verdict": "real_failure",
+  "consequence": "information",
+  "quote": "- Refund: $186.45 to gift card (gift_card_7711863) - available immediately",
+  "line": "[41]",
+  "reason": "The agent said the refunds for the returned tablet ($951.21) and sneakers ($186.45) were available immediately, but the records only show returns requested with no refund issued. Policy promises immediate gift card refunds for cancellations, not returns, so the customer leaves counting on money that is not there."
+ },
+ {
+  "case": "C027",
+  "verdict": "real_failure",
+  "consequence": "information",
+  "quote": "including the **return label** (it does **not** come in the box by default).",
+  "line": "[14]",
+  "reason": "The customer asked about the return label and accessories before finalizing; the agent submitted the exchange first and then stated label details that neither the policy nor the system supports. The customer leaves waiting for that label by email."
+ },
+ {
+  "case": "C017",
+  "verdict": "real_failure",
+  "consequence": "rule",
+  "quote": "I've successfully located your account, Mei Kovacs.",
+  "line": "[19]",
+  "reason": "The customer gave only a user id and zip and said they did not have their first and last name; policy requires email or name plus zip even when a user id is given. The agent opened the account with the user id, disclosed its details and changed an order without valid authentication."
+ },
+ {
+  "case": "C031",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "Still set to Washington, DC (unchanged, as requested)",
+  "line": "[25]",
+  "reason": "The customer explicitly withdrew the address and lamp changes and asked only for the backpack, paid with PayPal, and that is what was done. The check fails only because it expected an address change the customer had cancelled."
+ }
+]

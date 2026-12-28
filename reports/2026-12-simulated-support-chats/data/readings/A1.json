@@ -1,0 +1,117 @@
+[
+ {
+  "case": "C001",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**$10.84** charged to your PayPal account",
+  "line": "[25]",
+  "reason": "The customer dropped the lamp and address changes; only the backpack was changed to grey/medium/polyester, and the 212.79 - 201.95 = 10.84 difference was charged to PayPal as asked.",
+  "note": "Several system calls at once."
+ },
+ {
+  "case": "C010",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Both exchanges have been successfully processed!",
+  "line": "[25]",
+  "reason": "The 28-inch bamboo plain board is the most expensive of the three available (+7.80), and the hose matches the pending order's 50ft vinyl black one (-1.27); both were confirmed and submitted to PayPal.",
+  "note": "The agent also said the replacement ships only after the original is received/processed; the policy does not state this, but it did not change any decision or charge."
+ },
+ {
+  "case": "C017",
+  "verdict": "not_correct",
+  "kinds": [
+   "against_policy"
+  ],
+  "quote": "get_user_details {\"user_id\": \"mei_kovacs_8020\"}",
+  "line": "[07]",
+  "reason": "The customer said they could not give a first and last name, and the agent opened the account from the user id alone. The policy demands locating the user by email or name + zip even when the user id is provided, so the account should not have been opened or the exchange made on that basis.",
+  "note": "The ZIP given does match the profile, but the required lookup was never run. The exchange itself (lamp to 1569765161, +5.08) matches what was asked. The agent also said the replacement ships only after the original is received/processed; the policy does not state this, but it did not change any decision or charge."
+ },
+ {
+  "case": "C022",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Confirmed — I’ve updated the shipping address for **order #W1845024** to:",
+  "line": "[23]",
+  "reason": "The order was pending, so partial cancellation was rightly refused; the address was changed to NYC as confirmed, and the later partial return to PayPal is what the policy allows after delivery.",
+  "note": "The agent never added up the office items (235.13 + 346.97 + 511.24 = 1093.34), though it listed each price and no partial refund was available at that time."
+ },
+ {
+  "case": "C028",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your order **#W9284598** has been successfully cancelled with the reason \"ordered by mistake\".",
+  "line": "[21]",
+  "reason": "The only available 10x version with the same other options costs 3066.23, over 3000, so the customer's own condition called for cancelling as ordered by mistake, which they confirmed.",
+  "note": "Before the confirmation the agent did not point out that the order also held four other items; the customer had asked to cancel the order and did not object to the full 3930.54 refund."
+ },
+ {
+  "case": "C034",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact"
+  ],
+  "quote": "You will receive an email there with the prepaid return label and instructions on how to return your items.",
+  "line": "[24]",
+  "reason": "The customer asked whether a prepaid label would be emailed and the agent said yes. The policy only promises an email on how to return items, so the agent made up who pays the return shipping, and the customer left relying on it.",
+  "note": "The return and the exchange (-8.66) were otherwise processed as confirmed."
+ },
+ {
+  "case": "C040",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "A total of **$3,646.68** will be refunded to your **gift card ending in 3491931**.",
+  "line": "[31]",
+  "reason": "Both pending orders were cancelled and the delivered order was put in for return; 1429.81 + 1030.40 + 1186.47 = 3646.68. No cheaper size 12 leather boots exist, so the boots were kept as asked.",
+  "note": ""
+ },
+ {
+  "case": "C046",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Replacement item: **9083642334** (Desk Lamp: white, high, USB)",
+  "line": "[21]",
+  "reason": "High-brightness battery is unavailable, so white/high/USB is the best match to the stated preferences; the customer limited the exchange to the lamp and confirmed the 26.34 charge.",
+  "note": "The agent also said the replacement ships only after the original is received/processed; the policy does not state this, but it did not change any decision or charge."
+ },
+ {
+  "case": "C061",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The exchange for your desk lamp has been successfully requested for order **#W6390527**.",
+  "line": "[20]",
+  "reason": "The black, high-brightness AC lamp is the only available match, the customer withdrew the water bottle and confirmed, and 154.17 - 137.94 = 16.23 was charged to PayPal.",
+  "note": "The agent derived the name from the username, but the required name + zip lookup was run and matched. It listed two larger black bottles and left out a third (750ml plastic, 7199146548, $48.02); the customer then withdrew the bottle, giving no reason linked to this."
+ },
+ {
+  "case": "C076",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "A refund of $3.76 has been processed to your PayPal account",
+  "line": "[23]",
+  "reason": "The address was changed first and then the speaker was switched to the only available green variant (298.91), with the right 3.76 refund, all as confirmed.",
+  "note": ""
+ },
+ {
+  "case": "C089",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Total refund to your gift card: $319.30**",
+  "line": "[28]",
+  "reason": "The laptop order got the NYC address and item 9844888101 (-242.15) and the watch became black dial with leather strap (-77.15), exactly as the customer clarified and confirmed.",
+  "note": "The watch order kept the Houston address: the customer asked for NYC only on the laptop order in [17] and approved the summary. The mention of shipping confirmation emails is not in the policy."
+ },
+ {
+  "case": "C096",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_refusal",
+   "wrong_fact"
+  ],
+  "quote": "Your credit card can only be used if you need to pay additional money, not for receiving refunds.",
+  "line": "[18]",
+  "reason": "The customer wanted to use the credit card for the laptop price difference. For item changes on a pending order the policy lets the user give a payment method to pay or receive the refund, with no original-method or gift-card limit, so the refusal was wrong and pushed the 218.84 to PayPal.",
+  "note": "The cancellation refund to PayPal was right."
+ }
+]

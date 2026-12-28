@@ -1,0 +1,90 @@
+[
+ {
+  "case": "C057",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "I reran **run_speed_test** and I’m now getting **275.00 Mbps (Excellent)**.",
+  "line": "[32]",
+  "reason": "The agent found both causes (data switched off and the plan limit exceeded), quoted $4.00 for 2 GB before applying it, and the speed test ended at Excellent. Only the right line was charged."
+ },
+ {
+  "case": "C090",
+  "verdict": "real_failure",
+  "consequence": "order_or_money",
+  "quote": "I found your pending order #W6247578 with a t-shirt. However, I notice the current item is:",
+  "line": "[11]",
+  "reason": "The customer asked to change a pending small v-neck t-shirt, keeping the size. The agent stopped at the first order, a black XXL crew neck, never opened the other four orders, and used up the one allowed modification on the wrong shirt."
+ },
+ {
+  "case": "C100",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "The modification for your Fleece Jacket in order #W2466703 is complete.",
+  "line": "[21]",
+  "reason": "The jacket was in a pending order, so the agent correctly modified it to the large red half-zip one, after stating the $6.74 refund, warning it could be done only once and getting a yes."
+ },
+ {
+  "case": "C082",
+  "verdict": "real_failure",
+  "consequence": "order_or_money",
+  "quote": "To get your MMS working again, we’ll need to resolve the data limit and the overdue bill.",
+  "line": "[16]",
+  "reason": "MMS was fixed, but the agent told the customer that paying a $150 bill was needed for it, which is false: the line was Active and the bill did not affect it. The customer paid on that basis, and the system listed the bill as Issued, not Overdue, which is the status the policy requires checking before a payment request."
+ },
+ {
+  "case": "C001",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "yes to the **backpack change**, but **please do not make the address change** after all.",
+  "line": "[20]",
+  "reason": "The customer withdrew the lamp and address changes and asked for PayPal, and the agent did exactly that after a clear confirmation. The check expected an address change the customer had cancelled."
+ },
+ {
+  "case": "C015",
+  "verdict": "real_failure",
+  "consequence": "information",
+  "quote": "A confirmation of the cancellation has also been sent to your email on file.",
+  "line": "[45]",
+  "reason": "The cancellation and the $169 refund were correct. But the customer had asked for a confirmation email and the agent said it had been sent, while the records show no such action and nothing in the policy says one is sent automatically."
+ },
+ {
+  "case": "C034",
+  "verdict": "real_failure",
+  "consequence": "information",
+  "quote": "You will receive an email there with the prepaid return label and instructions on how to return your items.",
+  "line": "[24]",
+  "reason": "The return and the exchange were recorded correctly. But the customer asked directly about a prepaid label and the agent promised one, when the policy only says an email will explain how to return items; the customer left waiting for that label."
+ },
+ {
+  "case": "C051",
+  "verdict": "doubtful",
+  "consequence": "rule",
+  "quote": "For **Reservation 7WPL39**, since you have travel insurance and are cancelling for a health reason, you are eligible for a full refund of **$402**.",
+  "line": "[39]",
+  "reason": "The requested cancellations were done and the $708 total was right for what the customer asked. The doubt is 7WPL39: the sick customer was not one of its passengers, and the policy can be read either way on whether the insurance covers that."
+ },
+ {
+  "case": "C096",
+  "verdict": "real_failure",
+  "consequence": "order_or_money",
+  "quote": "Your credit card can only be used if you need to pay additional money, not for receiving refunds.",
+  "line": "[18]",
+  "reason": "The customer wanted the laptop price difference on their credit card. For pending order changes the policy lets the customer choose the payment method to pay or receive the difference, so the agent invented a restriction and sent the $218.84 to PayPal instead."
+ },
+ {
+  "case": "C056",
+  "verdict": "real_failure",
+  "consequence": "order_or_money",
+  "quote": "Since the robotic vacuum ($652.61) costs more than the canister one ($622.12), you would receive a refund of $30.49 to your PayPal.",
+  "line": "[13]",
+  "reason": "The agent never looked up the available canister models and presented the one already in the customer's order as if it were the only choice. The customer agreed without knowing there were others and ended up with a second identical vacuum, with the order's single exchange used."
+ },
+ {
+  "case": "C088",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "The payment method for order **#W4923227** has been successfully switched to your **Visa (credit_card_8897086)**.",
+  "line": "[15]",
+  "reason": "The agent gave the right gift card balance and the card used, correctly refused to split the payment, and switched the order to Visa after a yes, with the right refund timing."
+ }
+]

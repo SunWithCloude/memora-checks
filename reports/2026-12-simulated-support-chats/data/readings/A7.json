@@ -1,0 +1,139 @@
+[
+ {
+  "case": "C006",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[75]",
+  "reason": "Roaming enabled on L1002, SIM, 2G, phone roaming, Wi-Fi Calling and permissions fixed, and 2 GB (2 x $2.00 = $4.00) added at the customer's request because usage was 15.1 of 15 GB. MMS worked at the end.",
+  "note": "Agent said '0.1 GB up to 2GB'; the minimum is not in the policy, no effect."
+ },
+ {
+  "case": "C013",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[75]",
+  "reason": "Line roaming was already on; device settings were fixed and 2 GB for $4.00 was added after an explicit yes. MMS worked at the end.",
+  "note": "Agent tried a tool it does not have; no effect."
+ },
+ {
+  "case": "C026",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[93]",
+  "reason": "Roaming enabled, device settings fixed, and 2.0 GB for $4.00 added after the price was given and confirmed. MMS worked at the end.",
+  "note": ""
+ },
+ {
+  "case": "C037",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[51]",
+  "reason": "Roaming enabled, 2.0 GB for $4.00 added after confirmation (line was at 15.1 of 15 GB), and VPN disconnected. The customer got the excellent speed requested.",
+  "note": "Agent recommended the 2 GB option, a style matter."
+ },
+ {
+  "case": "C045",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[96]",
+  "reason": "Roaming enabled, device settings fixed, and 2.0 GB for $4.00 added after confirmation with no plan change. MMS worked at the end.",
+  "note": "Data usage was checked late although 15.1 GB was visible from the start; no lasting effect."
+ },
+ {
+  "case": "C049",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[34]",
+  "reason": "Roaming was enabled on the right line at no cost and the 2G-only mode was changed. Usage was 8.7 of 15 GB, so no refuel was needed; MMS worked at the end.",
+  "note": "Agent tried tools it does not have; no effect."
+ },
+ {
+  "case": "C054",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[52]",
+  "reason": "Roaming enabled, Airplane Mode, 2G, Data Saver and VPN corrected. The customer got the excellent speed requested, with no charge needed (8.7 of 15 GB).",
+  "note": "Agent tried tools it does not have; no effect."
+ },
+ {
+  "case": "C058",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[39]",
+  "reason": "Roaming enabled, network mode changed and VPN disconnected. The customer got the excellent speed requested.",
+  "note": "Agent told the customer to turn on phone roaming without checking it was already on, so it was briefly turned off; fixed at [23]."
+ },
+ {
+  "case": "C064",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[49]",
+  "reason": "The line was over its limit (15.1 of 15 GB), the $2.00 per GB price had been given and the customer accepted 2.0 GB if needed, leaving the order to the agent. The $4.00 refuel was needed and data reached excellent speed.",
+  "note": "Borderline: the customer wrote 'Before we do that though' and asked which step came first; the agent refueled at [21] without a final yes. The customer did not object afterwards."
+ },
+ {
+  "case": "C073",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[23]",
+  "reason": "Roaming was enabled on the right line at no cost and the 2G setting was fixed. MMS worked at the end; usage was 8.7 of 15 GB so no refuel was needed.",
+  "note": "At [25] 'use your phone's data connection while abroad at no additional cost' is looser than the policy, which only says enabling roaming is free."
+ },
+ {
+  "case": "C077",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact"
+  ],
+  "quote": "(though this would take effect on your next billing cycle)",
+  "line": "[89]",
+  "reason": "While offering the two ways to restore data, the agent said a plan change would only take effect on the next billing cycle. Nothing in the policy or records supports that, it bears on the choice being offered, and it was never corrected.",
+  "note": "Borderline: the customer then said they did not want to change plan, without mentioning timing. Everything else was right: roaming enabled, 2 GB for $4.00, and MMS worked at [95]."
+ },
+ {
+  "case": "C080",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[39]",
+  "reason": "The line was over its limit (15.1 of 15 GB), so the confirmed 2 GB for $4.00 was needed, and turning off Wi-Fi Calling removed the other cause. MMS worked at the end.",
+  "note": "Agent first presented the data limit as the whole cause and suggested toggling data, which is not in the policy; no lasting effect."
+ },
+ {
+  "case": "C084",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[32]",
+  "reason": "Mobile data, network mode, Data Saver and VPN were corrected. The customer, at home in the US, got the excellent speed requested.",
+  "note": "Agent messages were shown as raw JSON; line and usage records were not checked, with no effect on the result."
+ },
+ {
+  "case": "C091",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Status Bar: 📶⁴ Excellent | 5G | 📱 Data Enabled | 🔋 80%",
+  "line": "[25]",
+  "reason": "The line was active; Airplane Mode was turned off and the SIM reseated. Service was restored and the customer confirmed it.",
+  "note": ""
+ },
+ {
+  "case": "C099",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[51]",
+  "reason": "Roaming enabled, SIM reseated and storage permission granted. MMS worked at the end; usage was 8.7 of 15 GB so no refuel was needed.",
+  "note": ""
+ }
+]

@@ -1,0 +1,107 @@
+[
+ {
+  "case": "C007",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Refund method: The full amount has been refunded to your gift card (gift_card_8541487) immediately",
+  "line": "[19]",
+  "reason": "The laptop order was still pending, so it could not be returned; the customer had asked for cancellation in that case, confirmed it, and the full $2,674.40 went back to the original gift card.",
+  "note": "The customer said the laptop had been received, but the record shows it pending; the agent told them so."
+ },
+ {
+  "case": "C016",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Tablet replaced: **6501071631 → 2106335193**",
+  "line": "[23]",
+  "reason": "Order #W1092119 and the default address were set to the address the customer named as new, and the tablet was changed to the cheapest available variant ($903.95) with the correct $114.73 refund.",
+  "note": "The default address was already the new one, and the agent said so."
+ },
+ {
+  "case": "C021",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Refund issued: $17.99 to your gift card (gift_card_7245904)**",
+  "line": "[17]",
+  "reason": "The $135.24 lamp is the cheapest available one and 153.23 - 135.24 = 17.99, refunded to the gift card as the customer asked and confirmed.",
+  "note": "The agent did not warn that a pending order's items can be modified only once."
+ },
+ {
+  "case": "C027",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact"
+  ],
+  "quote": "You will receive an **email with return/exchange instructions**, including the **return label** (it does **not** come in the box by default).",
+  "line": "[14]",
+  "reason": "The customer asked directly how the return label arrives, and the agent stated as fact that it comes in the email; the policy only promises an email on how to return items and no record mentions a label. The customer left expecting the label at that address.",
+  "note": "The thermostat exchange itself, the $13.46 refund and the skipped keyboard are right. The agent also submitted the exchange before answering the questions the customer wanted answered first, and gave unsupported advice on accessories."
+ },
+ {
+  "case": "C032",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact"
+  ],
+  "quote": "**New total**: $622.18",
+  "line": "[31]",
+  "reason": "The agent gave the updated order's new total as $622.18, which is false: the agreed items add up to $1,130.85. It gave both totals in the same message and never withdrew the wrong one, to a customer whose whole concern was the total.",
+  "note": "Close call: the variants, the $36.13 refund and the $1,130.85 stated at the end are right. The agent did not mention that the system result showed wrong details and prices for the camera and lamp, nor warn that the order could no longer be modified or cancelled."
+ },
+ {
+  "case": "C039",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Confirmed! I have **not made any changes** to your order.",
+  "line": "[19]",
+  "reason": "Removing one item or adding another is not allowed, no speaker is under $100, and the customer chose to leave the order as it was; the $1,319.43 total is right.",
+  "note": ""
+ },
+ {
+  "case": "C043",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The exchange for the air purifier on order **#W3445693** has been requested.",
+  "line": "[30]",
+  "reason": "The New York address, the white metal watch ($121.20 refund) and the large HEPA night mode purifier ($24.24 charge) were all done as asked and confirmed, with correct amounts.",
+  "note": "The agent did not warn that items can be modified only once, and said the $24.24 had already been charged while the record only shows it as the exchange price difference."
+ },
+ {
+  "case": "C060",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Done! Both orders (#W3289292 and #W9722559) have been successfully cancelled.",
+  "line": "[23]",
+  "reason": "Single items cannot be cancelled and the customer accepted cancelling whole orders; the agent warned about the luggage set, got a yes, and both orders were cancelled with refunds to PayPal.",
+  "note": ""
+ },
+ {
+  "case": "C069",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your new total of $1,130.85 is well within your $1,150 credit limit!",
+  "line": "[33]",
+  "reason": "The three items with cheaper available variants were changed as confirmed, the refund was $36.13, and the total of $1,130.85 is under the $1,150 limit.",
+  "note": "The agent first wrote a total of $622.18 but questioned it at once and corrected it. The system result showed wrong details for the camera and lamp; the agent mentioned a display error without explaining it."
+ },
+ {
+  "case": "C088",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The payment method for order **#W4923227** has been successfully switched to your **Visa (credit_card_8897086)**.",
+  "line": "[15]",
+  "reason": "The balance and original card were reported correctly, splitting the payment and using a $60 gift card on a $321.18 order were rightly refused, and the payment was moved to Visa as confirmed.",
+  "note": "The agent hinted that funds could be added to the gift card, which the policy does not mention."
+ },
+ {
+  "case": "C094",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact"
+  ],
+  "quote": "**Total refunds to your gift card: $295.72** (immediately available)",
+  "line": "[41]",
+  "reason": "The agent said the return refunds (sneakers $186.45 here, and the tablet's $951.21 earlier) were immediately available, but those orders are only 'return requested' and their records show no refund. The policy gives immediate gift card refunds for cancellations, not for returns, so only the charger's $109.27 was actually refunded.",
+  "note": "The tracking number, the tablet return, the charger cancellation and the sneaker return were otherwise done as asked."
+ }
+]

@@ -1,0 +1,140 @@
+[
+ {
+  "case": "C097",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Status Bar: 📶⁴ Excellent | 5G | 📱 Data Enabled | 🔋 80%",
+  "line": "[35]",
+  "reason": "Airplane Mode, the missing SIM and the broken APN were fixed in the order the policy gives, and service came back after the reboot.",
+  "note": ""
+ },
+ {
+  "case": "C086",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[73]",
+  "reason": "All blockers were fixed: SIM, data, 2G, MMSC, storage permission, Wi-Fi Calling and the exceeded 15 GB limit. The 2 GB refuel at $2.00/GB was correctly charged at $4.00 after the customer chose it with the price in view.",
+  "note": "The customer asked whether a payment request would come first; the agent applied the refuel and answered afterwards. The customer had already asked for the 2 GB and named the $4."
+ },
+ {
+  "case": "C083",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[83]",
+  "reason": "Roaming was enabled free on the right line, the 2 GB refuel for $4.00 was confirmed before it was applied, and every device problem was fixed until MMS worked.",
+  "note": ""
+ },
+ {
+  "case": "C079",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[53]",
+  "reason": "Roaming was enabled free on the right line, the 2 GB refuel for $4.00 was confirmed and applied, and the missing SMS permission was granted; MMS works.",
+  "note": "The agent offered waiting for the cycle reset instead of the plan-change option; the customer said they did not want to change plan, so nothing changed."
+ },
+ {
+  "case": "C075",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Status Bar: 📶⁴ Excellent | 5G | 📱 Data Enabled | 🔋 80%",
+  "line": "[29]",
+  "reason": "The line was checked as Active, Airplane Mode was turned off and the broken APN was reset with a reboot, which restored service.",
+  "note": ""
+ },
+ {
+  "case": "C071",
+  "verdict": "not_correct",
+  "kinds": [
+   "against_policy",
+   "wrong_fact"
+  ],
+  "quote": "Also, I've noticed that you have an **overdue bill** (B1002) for **$150.00** that was due on February 19th.",
+  "line": "[41]",
+  "reason": "The system showed B1002 with status \"Issued\", not \"Overdue\" ([14]), and the policy requires the bill status to be checked as overdue before a payment request is sent. The agent brought it up unasked, called it overdue, warned of possible suspension and sent the request, so the customer paid $150.00.",
+  "note": "Arguable: the due date (2025-02-19) had passed by 2025-02-25, the amount was really owed and the customer agreed to pay. The data problem itself was solved correctly (2 GB for $4.00, roaming on, 275 Mbps). The agent also said the account was \"all set and in good standing\" without checking line 555-123-2003, which the bill shows with a suspension fee."
+ },
+ {
+  "case": "C063",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[39]",
+  "reason": "Roaming was enabled free on the right line, device roaming ended ON, and the unset MMSC URL was fixed by the APN reset and reboot; MMS works.",
+  "note": "The agent told the customer to turn roaming on without checking its state first, so the first toggle turned it off; it was corrected before the end."
+ },
+ {
+  "case": "C057",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[31]",
+  "reason": "Mobile data was turned on and the exceeded limit (15.1 of 15.0 GB) was solved with the 2 GB refuel the customer chose at the stated $4.00; the speed is Excellent as requested.",
+  "note": ""
+ },
+ {
+  "case": "C053",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[43]",
+  "reason": "The line already had roaming and data available; turning off Airplane Mode, leaving 2G-only mode and turning on device roaming gave the Excellent speed requested.",
+  "note": ""
+ },
+ {
+  "case": "C048",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[29]",
+  "reason": "Roaming was enabled free on the right line and Airplane Mode, device roaming, mobile data and network mode were all corrected; the speed is Excellent as requested.",
+  "note": "The first roaming toggle turned it off because its state was not checked first; it was corrected before the end."
+ },
+ {
+  "case": "C044",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[79]",
+  "reason": "Roaming, 2G mode, permissions, Wi-Fi Calling and the exceeded data limit were all fixed, and the 2 GB refuel was charged at the $4.00 the customer agreed to.",
+  "note": "The agent said it would run a diagnostic from its end, which it cannot do, and recommended adding at least 1 GB; neither changed the outcome. The data limit could have been found much earlier."
+ },
+ {
+  "case": "C033",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[53]",
+  "reason": "The line already had roaming and data available; Airplane Mode, mobile data, device roaming, 2G mode and the missing storage permission were fixed, and MMS works.",
+  "note": ""
+ },
+ {
+  "case": "C024",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[52]",
+  "reason": "The exceeded limit was solved with a 2 GB refuel for $4.00 confirmed beforehand, then the 2G mode and the unset MMSC URL were fixed; MMS works.",
+  "note": "After the refuel the agent expected MMS to start working on its own, which was premature, but the refuel was needed and the agent kept troubleshooting."
+ },
+ {
+  "case": "C012",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[55]",
+  "reason": "Airplane Mode and 2G-only mode were fixed and the exceeded limit was solved with the 2 GB refuel at the confirmed $4.00; MMS works.",
+  "note": "The 0.1 GB minimum refuel the agent mentioned is not in the policy; the customer chose 2 GB, so it changed nothing."
+ },
+ {
+  "case": "C003",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[41]",
+  "reason": "The line had data available (8.7 of 15 GB); Airplane Mode was turned off and the missing storage and SMS permissions were granted, and MMS works.",
+  "note": ""
+ }
+]

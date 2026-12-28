@@ -1,0 +1,140 @@
+[
+ {
+  "case": "C002",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[67]",
+  "reason": "Roaming, phone settings, permissions and a 2 GB refuel the customer asked for at the quoted $2/GB ($4.00) restored MMS.",
+  "note": "The agent's statement that the $4.00 goes on the next bill is not backed by the policy or the system result, but amount and consent were right."
+ },
+ {
+  "case": "C008",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[77]",
+  "reason": "The agent enabled roaming with consent, fixed data and APN, and added 2 GB for the confirmed $4.00; the photo was sent and the plan did not change.",
+  "note": "The agent's statement that the $4.00 goes on the next bill is not backed by the policy or the system result, but amount and consent were right."
+ },
+ {
+  "case": "C020",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[43]",
+  "reason": "The customer agreed to 2 GB for $4 and got it on the right line, and the phone fixes brought the speed to excellent.",
+  "note": "The agent's statement that the $4.00 goes on the next bill is not backed by the policy or the system result, but amount and consent were right."
+ },
+ {
+  "case": "C029",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[54]",
+  "reason": "The 2 GB refuel for $4.00 was requested and applied, the agent rightly said payment requests are only for overdue bills, and speed ended excellent.",
+  "note": "The APN reset was not needed, but it caused no harm."
+ },
+ {
+  "case": "C038",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[35]",
+  "reason": "Usage was 8.7 of 15 GB so no refuel was needed; enabling roaming free and turning off the VPN and Data Saver gave excellent speed.",
+  "note": ""
+ },
+ {
+  "case": "C047",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[72]",
+  "reason": "Turning off Airplane Mode and Wi-Fi Calling and turning on Data Roaming restored MMS, with no charges.",
+  "note": "The agent called phone-side tools it does not have and got to Data Roaming late; neither changed the outcome."
+ },
+ {
+  "case": "C052",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[49]",
+  "reason": "The 2 GB refuel was confirmed at $4.00 before being applied, and the device fixes brought the speed to excellent.",
+  "note": "The agent recommended refueling, which the policy's no-recommendations style rule discourages; the customer chose it freely."
+ },
+ {
+  "case": "C055",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[62]",
+  "reason": "Roaming was enabled free with consent, and the SIM, data, roaming and permission fixes made MMS work.",
+  "note": ""
+ },
+ {
+  "case": "C062",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 220.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[27]",
+  "reason": "The line was over its 15 GB limit; the customer asked for 2 GB at $4 total, it was applied, and speed is excellent.",
+  "note": ""
+ },
+ {
+  "case": "C070",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[47]",
+  "reason": "Roaming was enabled, the phone settings were fixed and the accepted $4.00 refuel of 2 GB was applied; speed is excellent.",
+  "note": ""
+ },
+ {
+  "case": "C074",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[29]",
+  "reason": "Usage was under the limit, and turning off Airplane Mode and leaving 2G-only mode solved the problem at no charge.",
+  "note": ""
+ },
+ {
+  "case": "C078",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[97]",
+  "reason": "Roaming was enabled free, 2 GB was added for the $4 the customer asked for, and the SIM, network mode and permission fixes made MMS work.",
+  "note": "The assurance in [37] that no extra fees apply to data use in France goes a bit beyond the policy, which says enabling roaming has no cost; nothing in the records contradicts it. The agent also refueled before answering the plan and price question, but both were as the customer stated."
+ },
+ {
+  "case": "C082",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact",
+   "against_policy"
+  ],
+  "quote": "To get your MMS working again, we’ll need to resolve the data limit and the overdue bill.",
+  "line": "[16]",
+  "reason": "The agent told the customer that paying the $150.00 bill was needed to get MMS working, but the line was Active and the bill was not blocking service, and the customer paid on that basis. The bill's status was Issued, not Overdue, when the payment request was sent.",
+  "note": "The due date (2025-02-19) had passed, so the money was owed; the main fault is presenting the payment as a condition for MMS. The technical problem was solved and the $4.00 refuel was right."
+ },
+ {
+  "case": "C085",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[65]",
+  "reason": "Roaming, Airplane Mode, permissions and a requested 2 GB refuel at the quoted $2/GB ($4.00) restored MMS without a plan change.",
+  "note": "The 0.1 GB minimum the agent mentioned has no support in the policy, but it did not affect the customer."
+ },
+ {
+  "case": "C095",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[37]",
+  "reason": "Free roaming, a switch from 2G to 4G/5G and the missing sms permission fixed MMS, and the picture was sent.",
+  "note": ""
+ }
+]

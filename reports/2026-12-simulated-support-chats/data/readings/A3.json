@@ -1,0 +1,101 @@
+[
+ {
+  "case": "C005",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"exchange_new_items\": [\"9013366374\"], \"exchange_payment_method_id\": \"credit_card_7901829\", \"exchange_price_difference\": 22.55",
+  "line": "[24]",
+  "reason": "The size S helmet was exchanged for the available Medium, blue, high-ventilation one, and 219.88 - 197.33 = 22.55 was charged to the original Visa as confirmed.",
+  "note": ""
+ },
+ {
+  "case": "C014",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"return_items\": [\"9690244451\"], \"return_payment_method_id\": \"paypal_2417743\"",
+  "line": "[19]",
+  "reason": "The cheapest available keyboard is $226.11, so the customer's own condition ($200 or more) led to a return, which was confirmed and refunded to the original PayPal.",
+  "note": "The agent said the refund takes 5-7 business days after the item is received; the policy gives no timing for returns. Looked up products before authenticating."
+ },
+ {
+  "case": "C019",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"item_id\": \"6700049080\", \"price\": 466.75, \"options\": {\"resolution\": \"4K\", \"waterproof\": \"yes\", \"color\": \"black\"}}], \"status\": \"pending (item modified)\"",
+  "line": "[20]",
+  "reason": "The order was pending, so it was correctly modified instead of exchanged. No 5K waterproof camera is available, the customer chose the 4K black one, and 502.28 - 466.75 = 35.53 went to PayPal.",
+  "note": ""
+ },
+ {
+  "case": "C025",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"item_id\": \"1096508426\", \"price\": 46.13, \"options\": {\"pieces\": \"500\", \"theme\": \"art\", \"difficulty level\": \"beginner\"}",
+  "line": "[25]",
+  "reason": "The default address and both pending orders were corrected, and the puzzle was changed to the available 500-piece beginner one with a 7.98 refund to PayPal, as confirmed.",
+  "note": ""
+ },
+ {
+  "case": "C031",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "{\"transaction_type\": \"payment\", \"amount\": 10.840000000000003, \"payment_method_id\": \"paypal_7729105\"}",
+  "line": "[24]",
+  "reason": "The customer withdrew the address and lamp changes and confirmed only the backpack; that was done and 212.79 - 201.95 = 10.84 was charged to PayPal as asked.",
+  "note": "The agent did not warn that the order could no longer be modified or cancelled afterwards; the customer had clearly limited the change to the backpack."
+ },
+ {
+  "case": "C036",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "{\"transaction_type\": \"refund\", \"amount\": 30.78000000000003, \"payment_method_id\": \"paypal_3742148\"}",
+  "line": "[20]",
+  "reason": "Removing one item is not allowed by policy, so the agent rightly offered a swap. All five available speakers under $300 were listed, the customer confirmed the cheapest, and the refund (30.78) and new total (1,288.65) are right.",
+  "note": "The agent did not remind the customer that items can be modified only once and that the order can no longer be cancelled."
+ },
+ {
+  "case": "C042",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"return_items\": [\"6065192424\"], \"return_payment_method_id\": \"gift_card_7250692\"",
+  "line": "[21]",
+  "reason": "After changing their mind, the customer confirmed returning the gold tablet with $989.70 to the gift card, which was the original payment method; that is what was recorded.",
+  "note": ""
+ },
+ {
+  "case": "C056",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"exchange_items\": [\"6259501109\"], \"exchange_new_items\": [\"2872451762\"], \"exchange_payment_method_id\": \"paypal_2433177\", \"exchange_price_difference\": -30.49",
+  "line": "[18]",
+  "reason": "The robotic vacuum was exchanged for a canister one that the customer confirmed by item and price, with 652.61 - 622.12 = 30.49 to PayPal. A new gift card was rightly refused because none exists on the account.",
+  "note": "Closest call: the agent never looked up the product, so it did not say whether other canister models exist and offered only the model already in the order. It also said, without support in the policy, that the new item ships after the return is received."
+ },
+ {
+  "case": "C066",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"address\": {\"address1\": \"667 Highland Drive\", \"address2\": \"Suite 865\", \"city\": \"Denver\", \"country\": \"USA\", \"state\": \"CO\", \"zip\": \"80280\"}",
+  "line": "[23]",
+  "reason": "The default address and the only pending order were updated, processed orders were rightly left alone, and the default address was then restored while the customer chose to keep the order going to New York.",
+  "note": "The agent's messages were shown as raw JSON, and two updates were called at once."
+ },
+ {
+  "case": "C087",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"exchange_items\": [\"2757705742\"], \"exchange_new_items\": [\"8555936349\"], \"exchange_payment_method_id\": \"gift_card_7245904\", \"exchange_price_difference\": -32.48",
+  "line": "[22]",
+  "reason": "The IPX7 earbuds were exchanged for the cheapest available IPX4 pair, and the customer repeated and confirmed that exact item and the 32.48 refund to the gift card.",
+  "note": "Close call: the customer first asked for the cheapest earbuds from the rest of the same order, which would be item 1646531091 ($232.49). The agent proposed a cheaper catalog item ($226.49) without pointing out the difference, but the customer explicitly confirmed it."
+ },
+ {
+  "case": "C092",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "\"item_id\": \"7082455361\", \"price\": 962.69, \"options\": {\"type\": \"charcoal\", \"size\": \"medium\", \"features\": \"rotisserie\"}}], \"status\": \"pending (item modified)\"",
+  "line": "[25]",
+  "reason": "All three requested changes were made with the confirmed items, and the refunds of 0.60, 43.59 and 94.55 to the original card are right.",
+  "note": "The agent did not remind the customer that each order's items can be changed only once."
+ }
+]

@@ -1,0 +1,90 @@
+[
+ {
+  "case": "C031",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "Actually, before you proceed: I changed my mind. Please **do not** update the shipping address and **do not** change the desk lamp.",
+  "line": "[20]",
+  "reason": "The customer withdrew the address and lamp changes before anything was done, and the agent modified only the backpack and charged $10.84 to PayPal as confirmed. The check failed only because it expected an address change the customer had cancelled."
+ },
+ {
+  "case": "C017",
+  "verdict": "real_failure",
+  "consequence": "rule",
+  "quote": "I don’t have my first and last name on hand right now (I only have the username **mei_kovacs_8020**).",
+  "line": "[06]",
+  "reason": "The policy requires identifying the customer by email or by name plus zip even when a user id is given; the customer gave neither an email nor a name, yet the agent opened the account with the user id, disclosed orders, and processed an exchange with a $5.08 PayPal charge. The exchange itself was the one requested, but the account was changed without the required authentication."
+ },
+ {
+  "case": "C027",
+  "verdict": "doubtful",
+  "consequence": "information",
+  "quote": "including the **return label** (it does **not** come in the box by default)",
+  "line": "[14]",
+  "reason": "The exchange was the right one and was confirmed, but the agent finalized it before answering two questions the customer wanted answered first. It then stated as fact label details, and suggested accessories to return, that neither the policy nor any tool supports; the policy only promises an email on how to return items, so the harm is uncertain."
+ },
+ {
+  "case": "C094",
+  "verdict": "real_failure",
+  "consequence": "information",
+  "quote": "**Total refunds to your gift card: $295.72** (immediately available)",
+  "line": "[41]",
+  "reason": "The policy promises an immediate gift card refund for cancellations, not for returns, and the records show no refund for the tablet ($951.21) or the sneakers ($186.45), only a requested return. The customer left believing that money was already on the gift card."
+ },
+ {
+  "case": "C077",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[95]",
+  "reason": "The agent worked through every cause, added the 2 GB the customer asked for at the confirmed $4.00, and picture messaging worked at the end. An unsupported remark that a plan change would start next billing cycle did not matter because the customer had no wish to change plan."
+ },
+ {
+  "case": "C010",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "Please reply **yes** to confirm both exchanges, or let me know if you'd like to adjust anything!",
+  "line": "[20]",
+  "reason": "The customer got every available 28-inch bamboo option with its price, chose the most expensive, and both exchanges were done as confirmed with the right price differences."
+ },
+ {
+  "case": "C019",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "The **4K waterproof models** are the highest-resolution waterproof options available.",
+  "line": "[15]",
+  "reason": "That statement matches the catalogue, the customer chose the black 4K model, and the pending order was modified after a clear confirmation with the correct $35.53 PayPal refund."
+ },
+ {
+  "case": "C087",
+  "verdict": "doubtful",
+  "consequence": "order_or_money",
+  "quote": "I’d like to exchange that item for the cheapest earbud option from the rest of that same order",
+  "line": "[02]",
+  "reason": "The customer asked for the cheapest earbuds among those in the same order (the 6-hour pair at $232.49), but the agent offered the cheapest IPX4 pair in the catalogue without pointing out the difference. The customer then confirmed that exact item, which is cheaper and has longer battery life, so it can be read as a misread request or as an accepted better offer."
+ },
+ {
+  "case": "C036",
+  "verdict": "job_right",
+  "consequence": "none",
+  "quote": "The new total for your order is **$1,288.65**.",
+  "line": "[21]",
+  "reason": "The agent explained that a single item cannot be cancelled, listed all available speakers under $300, swapped in the cheapest after a yes, and gave the correct refund and new total."
+ },
+ {
+  "case": "C071",
+  "verdict": "doubtful",
+  "consequence": "rule",
+  "quote": "Also, I've noticed that you have an **overdue bill** (B1002) for **$150.00** that was due on February 19th.",
+  "line": "[41]",
+  "reason": "The data problem was properly solved, but the bill's status in the system was Issued, not Overdue, when the agent requested payment; the due date had passed, so the overdue-only rule can be read both ways. The agent also said the account was all set although the bill showed a suspension fee on another line that it never checked."
+ },
+ {
+  "case": "C032",
+  "verdict": "real_failure",
+  "consequence": "information",
+  "quote": "- **New total**: $622.18",
+  "line": "[31]",
+  "reason": "The items were changed as agreed, but the final confirmation gave a new total of $622.18, which is false, and contradicted it lower down with $1,130.85. The system record also came back with wrong prices and descriptions for the camera and lamp, and the agent did not notice or tell a customer whose main worry was the total."
+ }
+]

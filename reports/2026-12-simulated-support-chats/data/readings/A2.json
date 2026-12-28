@@ -1,0 +1,113 @@
+[
+ {
+  "case": "C004",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Total refund: $1,317.93**",
+  "line": "[22]",
+  "reason": "Both pending orders were identified and cancelled with an accepted reason after confirmation; 243.62 + 1,074.31 = 1,317.93, to the original card.",
+  "note": ""
+ },
+ {
+  "case": "C011",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- **Total refund:** $346.93",
+  "line": "[17]",
+  "reason": "The e-reader, puzzle and t-shirt were returned, the tablet was kept, and 244.02 + 52.03 + 50.88 = 346.93 goes to the original PayPal.",
+  "note": "At [11] the agent also offered the Mastercard as refund destination, which policy does not allow, but the customer chose the original PayPal so nothing changed."
+ },
+ {
+  "case": "C018",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- ✅ Luggage Set changed to 2-piece, red, hardshell ($532.58)",
+  "line": "[40]",
+  "reason": "Delivered items could not be cancelled, so the agreed returns were made (463.04 + 46.99 + 451.01 = 961.04, plus the backpack at 200.38); the luggage set and address were changed correctly (+17.86) and the tracking number of the cancelled order matches the record.",
+  "note": "The 5-7 business day timing given for return refunds is not stated in the policy section on returns. Some system calls were made together."
+ },
+ {
+  "case": "C023",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The price difference of **$6.74** has been refunded to your PayPal account.",
+  "line": "[21]",
+  "reason": "The jacket was changed to red, size L, half zip in the pending order (159.92 - 153.18 = 6.74) and the default address was set to the Washington, DC address, both as confirmed.",
+  "note": "The agent did not warn that items can be modified only once, nor mention the 5-7 business days for the PayPal refund."
+ },
+ {
+  "case": "C030",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**517 Lakeview Drive, Suite 183, Seattle, WA 98195.**",
+  "line": "[21]",
+  "reason": "Refusing partial cancellation is right under the policy, the 1,093.34 figure for the three office items is correct, and the default address was updated to the Seattle address as confirmed.",
+  "note": ""
+ },
+ {
+  "case": "C035",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Everything is all set, Amelia. I have processed the cancellations and initiated the returns for you.",
+  "line": "[31]",
+  "reason": "Both pending orders were cancelled and every item of both delivered orders was put in return, with refunds to the original gift card; the answers about deadline and labels did not invent anything.",
+  "note": ""
+ },
+ {
+  "case": "C041",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- Price difference of $74.12 refunded to your gift card (gift_card_9368765)",
+  "line": "[23]",
+  "reason": "Cancelling a single item is not possible, so the purifier was switched to the cheapest available variant (547.55 - 473.43 = 74.12) with the refund to the gift card the customer chose; the agent said truthfully that it has no delivery date.",
+  "note": "The name for the lookup was taken from the username the customer gave, together with the ZIP code."
+ },
+ {
+  "case": "C050",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The price difference of **$11.58** has been charged to your credit card ending in **1065**.",
+  "line": "[25]",
+  "reason": "The address and silicone watch were changed on the first order (refund 121.20) and the purifier was changed to large, HEPA, night mode on the second (charge 11.58), all confirmed and matching the records.",
+  "note": "The agent did not warn that items can be modified only once per order."
+ },
+ {
+  "case": "C065",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- **New Delivery Address:** 123 Elm Street, Suite 641, Austin, TX 78712, USA",
+  "line": "[13]",
+  "reason": "The customer was verified by name and ZIP code and the pending order's address was changed to Suite 641 as confirmed.",
+  "note": ""
+ },
+ {
+  "case": "C081",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Your gift card balance is now: $314.52**",
+  "line": "[27]",
+  "reason": "The laptop order got the New York address and the 15-inch i5 / 256GB / space grey laptop, and the watch got a black dial with leather strap; 181.37 + 77.15 = 258.52, and 56.00 + 258.52 = 314.52.",
+  "note": "The agent did not warn that items can be modified only once per order."
+ },
+ {
+  "case": "C090",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_action",
+   "not_done"
+  ],
+  "quote": "Perfect! I found your pending order #W6247578 with a t-shirt. However, I notice the current item is:",
+  "line": "[11]",
+  "reason": "The customer asked to change a pending small v-neck t-shirt, keeping size and style, but the agent opened only the first of five orders, presented an XXL crew neck as the order and changed that one. The small v-neck shirt was never looked for, and the change made cannot be undone.",
+  "note": "The customer did say yes to a summary that named the Black XXL Crew neck, but the agent had told them it was their order and never said four other orders were unchecked. Those orders are not shown in the file. The t-shirt count (12 total, 10 available) is correct."
+ },
+ {
+  "case": "C100",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "You will receive a refund of $6.74 to your original payment method (PayPal account ending in 7529813) within 5-7 business days.",
+  "line": "[21]",
+  "reason": "The jacket order was still pending, so it was modified to red, size L, half zip after confirmation, with the correct refund of 159.92 - 153.18 = 6.74 to PayPal.",
+  "note": ""
+ }
+]
