@@ -51,6 +51,18 @@ class Action(unittest.TestCase):
         told = comment.read(self.at / "memora-comment.json")
         self.assertEqual((told["passes"], told["why"], told["counts"]["broken"]), (True, "told", 1))
 
+    def test_questions_nobody_added_never_block_and_their_documents_are_a_test(self):
+        code = ("import sys, json; sys.argv = ['x']; import importlib.util as u; from pathlib import Path\n"
+                f"spec = u.spec_from_file_location('action', {str(SCRIPT)!r}); action = u.module_from_spec(spec); spec.loader.exec_module(action)\n"
+                "here = Path.cwd(); action.not_yet(here / 'q.json')\n"
+                "print(json.dumps([json.loads((here / 'q.json').read_text()), action.documents(here, here, []), action.documents(here, here, ['set.json'])]))")
+        (self.at / "q.json").write_text('{"questions": [{"question": "a", "expected": ["b"]}]}')
+        (self.at / "set.json").write_text("{}")
+        (self.at / "search.py").write_text('DOCUMENTS = json.loads((ROOT / "set.json").read_text(encoding="utf8"))["notes"]\n')
+        done = subprocess.run([sys.executable, "-I", "-c", code], cwd=self.at, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), [{"questions": [{"question": "a", "expected": ["b"], "draft": True}]}, ["set.json"], []])
+
     def test_what_stops_it_is_never_a_pass(self):
         for env in ({"MEMORA_BEFORE": "b.jsonl"}, {"MEMORA_BEFORE": "no", "MEMORA_AFTER": "no", "MEMORA_K": "2"}, {}):
             self.assertEqual(self.run_it("check", **env).returncode, 2, env)

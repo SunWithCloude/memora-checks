@@ -126,6 +126,27 @@ def draft(side: Side) -> None:
                    + f"\n{BY_HAND}")
 
 
+def not_yet(path: Path) -> None:
+    """Nobody has added these questions to the repository, so none of them blocks a merge, also the ones that its tests label."""
+    data = json.loads(path.read_text(encoding="utf8"))
+    data["questions"] = [{**item, "draft": True} for item in data["questions"]]
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+
+
+def bring(names: list[str], new_app: Path, old_app: Path) -> None:
+    """Give the target branch the tests of the pull request, so that only the code differs."""
+    for name in names:
+        old, new = old_app / name, new_app / name
+        shutil.rmtree(old) if old.is_dir() and not old.is_symlink() else old.unlink(missing_ok=True)
+        old.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(new, old, symlinks=True) if new.is_dir() else shutil.copy2(new, old, follow_symlinks=False)
+
+
+def documents(folder: Path, app: Path, tests: list[str]) -> list[str]:
+    """The files of the project's own test set that the check reads its documents from. They are part of the test."""
+    return [name for name in start._documents(folder / "search.py") if name not in tests and (app / name).is_file()]
+
+
 def show_drafts(folder: Path) -> None:
     files = {name: (folder / name).read_text(encoding="utf8").rstrip() for name in ("questions.json", "search.py")}
     count = len(json.loads(files["questions.json"])["questions"])
@@ -177,17 +198,19 @@ def check() -> int:
         if git(top, "worktree", "add", "--quiet", "--detach", str(before), "HEAD^1") is None:
             raise Stop("The target branch could not be checked out next to this change.")
         (before / folder).mkdir(parents=True, exist_ok=True)
-        for name in [FOLDER, *tests] if ours.exists() else tests:
-            old, new = before / folder / name, top / folder / name
-            shutil.rmtree(old) if old.is_dir() and not old.is_symlink() else old.unlink(missing_ok=True)
-            old.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(new, old, symlinks=True) if new.is_dir() else shutil.copy2(new, old, follow_symlinks=False)
+        if (ours / "search.py").exists():
+            tests += documents(ours, top / folder, tests)
+        bring([FOLDER, *tests] if ours.exists() else tests, top / folder, before / folder)
         print("\nThe target branch")
         side = Side(before, folder, place / "venv-before", tools)
         if not ours.exists():
             draft(side)
+            not_yet(before / folder / FOLDER / "questions.json")
             shutil.copytree(before / folder / FOLDER, ours)
             show_drafts(ours)
+            used = documents(ours, top / folder, tests)
+            bring(used, top / folder, before / folder)
+            tests += used
         if side.memora("run", "--record", str(place / "before.jsonl"), *more).returncode:
             raise Stop("The target branch could not answer the questions, so there is nothing to compare with. The log above says why.")
         against = ["--against", str(place / "before.jsonl")]

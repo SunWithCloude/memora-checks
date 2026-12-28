@@ -35,7 +35,7 @@ Con uv: `uv run --with memora-checks==0.1.19 memora-checks init`
 Lee tu código sin ejecutarlo, lista las funciones que parecen ser tu búsqueda y pregunta cuál responde a tus usuarios. Sin terminal se detiene ahí: nómbrala con `--search module:function`. Luego llama a esa función, hasta 70 veces para las 12 preguntas por defecto, y escribe cuatro archivos. Nunca reemplaza uno que ya exista:
 
 - `retrieval-check/search.py`: cómo la verificación llama a tu búsqueda. Puedes editarlo.
-- `retrieval-check/questions.json`: preguntas **borrador** (`draft`), tomadas de un archivo de evaluación que ya tengas, de los encabezados de tus documentos o de las que indiques con `--ask`. Nadie las ha revisado. Lee cada una y elimina su línea `"draft"` cuando sea correcta.
+- `retrieval-check/questions.json`: las preguntas que tus propias pruebas ya tienen etiquetadas, con sus fuentes y las que no deben encontrar nada (`"expected": [], "abstain": true`). Si no hay, preguntas **borrador** (`draft`) de los encabezados de tus documentos o de las que indiques con `--ask`. Ésas nadie las ha revisado. Lee cada una y elimina su línea `"draft"` cuando sea correcta.
 - `retrieval-check/baseline.jsonl`: lo que tu búsqueda encuentra hoy.
 - `.github/workflows/retrieval-check.yml`: ejecuta `memora-checks run` en cada cambio. Se escribe solo después de que la verificación funciona en una copia limpia con únicamente los archivos que git conserva.
 

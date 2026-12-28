@@ -32,10 +32,10 @@ memora-checks init
 
 With uv: `uv run --with memora-checks==0.1.19 memora-checks init`
 
-It reads your code without running it, lists the functions that look like your search and asks which one answers your users. Without a terminal it stops there: name it with `--search module:function`. Then it calls that function, up to 70 times for the default 12 questions, and writes five files. It never replaces one that exists:
+It reads your code without running it, lists the functions that look like your search and asks which one answers your users. Without a terminal it stops there: name it with `--search module:function`. Then it calls that function, up to 70 times for the default 12 questions, or more if your tests already label many (it says how many first), and writes five files. It never replaces one that exists:
 
 - `retrieval-check/search.py`: how the check calls your search. Yours to edit.
-- `retrieval-check/questions.json`: **draft** questions, from an evaluation file you already have, from the headings of your documents, or the ones you give with `--ask`. Nobody has checked them. Read each one and remove its `"draft"` line when it is right.
+- `retrieval-check/questions.json`: the questions your own tests already label, with their sources and the ones that should find nothing (`"expected": [], "abstain": true`). Without a test set, **draft** questions from the headings of your documents, or the ones you give with `--ask`. Nobody has checked those. Read each one and remove its `"draft"` line when it is right.
 - `retrieval-check/baseline.jsonl`: what your search finds today.
 - `.github/workflows/memora-comment.yml`: writes the result as [one comment on the pull request](../docs/guides/pr-comment.md). Leave it out with `--no-comment`.
 - `.github/workflows/retrieval-check.yml`: runs `memora-checks run` on every change. It is written only after the check works in a clean copy with nothing but the files that git keeps.

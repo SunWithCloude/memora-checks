@@ -48,7 +48,7 @@ There are two files so that the code of a pull request never runs with permissio
 ## What it does
 
 1. Installs your app twice, once from the target branch and once with the change. It reads `uv.lock`, `poetry.lock`, `requirements.txt` or `pyproject.toml`.
-2. Drafts up to 12 questions from the headings of your Markdown documents, using the target branch.
+2. Takes the questions that a JSON test set of yours already labels, or drafts up to 12 from the headings of your Markdown documents, using the target branch.
 3. Asks both versions the same questions and compares the sources they find.
 
 While the questions are drafts, a question that breaks is told and never blocks the merge. The page of the run has the drafts, ready to copy into a `retrieval-check` folder. Once they are there, corrected and without their `draft` lines, a question that loses its source fails the check.
@@ -83,7 +83,7 @@ Each line is one question: `{"id": "refund window", "relevant": ["returns.md"], 
 | Option | What it is for |
 | --- | --- |
 | `search` | Your search function, as `module:function` |
-| `ask` | Questions that people ask your app, one per line, instead of drafts from your headings |
+| `ask` | Questions that people ask your app, one per line, instead of the ones from your tests or your headings |
 | `install` | The commands that install your app, if the ones above are not right |
 | `build` | The command that builds your index, such as `python ingest.py` |
 | `k` | How many results reach your model. The default is 5 |
@@ -99,7 +99,7 @@ Put `tests` in both files, if you use it. To choose a Python version, add `actio
 ## Before you rely on it
 
 - **An index outside your repository.** If both versions read the same hosted index, a change to the index will not look different. Without a `retrieval-check` folder, the check stops when it sees a key that your search uses, instead of saying that all is well.
-- **Paid models.** The drafts can call your search more than 70 times on each run. With a committed folder it is about once per question and version.
+- **Paid models.** The drafts can call your search more than 70 times on each run, or up to 500 when your tests already label 100 questions. With a committed folder it is about once per question and version.
 - **What it looks at.** Which source the search finds, not whether the answer is right.
 - **Privacy.** Everyone who can read the repository can read the comment and the page of the run. `numbers: true` keeps the names out of the comment and of the mail that GitHub sends about it, not out of that page.
 - **Pin it.** `@v0.1.19` is a fixed version. For more certainty, use the full commit of the [release](https://github.com/danielfullsite/memora-checks/releases) instead.

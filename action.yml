@@ -3,7 +3,7 @@ name: Memora Checks
 description: One comment on the pull request that breaks your RAG or document search, before and now. No account.
 author: Memora
 branding:
-  icon: search
+  icon: aperture
   color: purple
 inputs:
   search:

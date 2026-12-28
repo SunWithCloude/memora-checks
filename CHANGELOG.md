@@ -8,6 +8,10 @@ Changes that can stop a command you already use are marked **Check this**.
 
 On `main`, not yet in a package.
 
+- **Python:** `init` uses the questions your own tests already label: it takes them from your JSON or JSON Lines test set with the sources they name, and the ones that should find nothing. They are not drafts, so one that loses its source fails the check. To be told and never stopped: `init --report-only`.
+- **Python:** `init` finds a search that is a method of a class by reading which function your test set is run against, whatever its name. When the documents of that test set are in the repository too, it builds the class with them. An argument such as `rules_dir` gets the folder `rules/`.
+- **Python:** `init` uses the number of results your search returns by default, instead of 5, and reads large repositories in less than half the time.
+- **GitHub Action:** the same, with nothing to add to your workflow. Until you commit the questions, none of them blocks a merge.
 - **npm:** the two changes of Python 0.1.18 that npm shares: a question now counts as worse when its source is found clearly less often in several runs, and `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
 - **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
