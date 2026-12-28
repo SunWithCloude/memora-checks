@@ -36,6 +36,16 @@ parameters:
       en_US: Number of retrieved positions visible to the agent.
     llm_description: Integer top-k from 1 to 100.
     form: form
+  - name: require_known_sources
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Require a known source in Top K
+    human_description:
+      en_US: Stop the release if any candidate result in the first K positions is null. The verdict is INVALID, or BLOCK if something wrong was also seen.
+    llm_description: When enabled, a null in the candidate top-k is reported and gives INVALID, or BLOCK if a confirmed failure is also present.
+    form: form
 extra:
   python:
     source: tools/compare_retrieval.py

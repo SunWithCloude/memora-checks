@@ -6,7 +6,12 @@ from dify_plugin.entities.tool import ToolInvokeMessage
 from memora_dify.policy import evaluate
 class CompareRetrievalTool(Tool):
     def _invoke(self, tool_parameters: dict[str, Any]) -> Generator[ToolInvokeMessage, None, None]:
-        result = evaluate(tool_parameters.get("before_json"), tool_parameters.get("after_json"), tool_parameters.get("k"))
+        result = evaluate(
+            tool_parameters.get("before_json"),
+            tool_parameters.get("after_json"),
+            tool_parameters.get("k"),
+            require_known_sources=tool_parameters.get("require_known_sources", False),
+        )
         yield self.create_json_message(result)
         yield self.create_variable_message("verdict", result["verdict"])
         yield self.create_variable_message("allow_release", result["allow_release"])

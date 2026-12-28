@@ -14,6 +14,23 @@ No Memora account, API key or LLM call is needed by this tool. Dify hosting and 
 
 **Scope:** This adapter compares labeled retrieval results; it does not run the retriever, verify document provenance, score final-answer quality, or prove index refresh. Each case must contain precisely `id`, `relevant`, `forbidden`, `retrieved`, `abstain`. Up to 1000 rows/512 KiB per capture, 100 source positions per row and integer k 1–100. A PASS requires every required ID in candidate top-k, no forbidden ID, and no non-null source for an explicit abstention case. Absolute candidate policy is distinct from the paired relative comparison.
 
+## Require a known source in Top K
+
+A JSON `null` means the exporter could not say which source came back. By default it keeps its rank and does not stop the release.
+
+Turn on **Require a known source in Top K** (`require_known_sources`) to stop it. `allow_release` is then `false` whenever the first **K** candidate positions hold a `null`, and the verdict says what to look at:
+
+| In the candidate top K | Verdict |
+|---|---|
+| `null`, and nothing else wrong | INVALID: the evidence is missing, so check the exporter |
+| `null`, and a required source is absent | INVALID: the `null` could be that source |
+| `null`, and a forbidden source, or any source on an `abstain` question | BLOCK: something wrong was seen |
+| More required sources absent than there are `null`s | BLOCK: a `null` can hide only one source |
+
+One question with a confirmed failure makes the whole result BLOCK. Every `null` is still listed, with its question `id` and its rank counted from 1: `null_positions: [2]`.
+
+Baseline `null`s and positions beyond **K** are ignored, short lists are never padded, and `[]` still passes on an `abstain` question. The paired comparison does not change. This option is in the source here and not in Marketplace v0.0.1.
+
 ## Evidence and source provenance
 
 The Marketplace published v0.0.1 after [PR #4458](https://github.com/langgenius/dify-plugins/pull/4458) merged on December 24, 2026. [Pre Check Plugin](https://github.com/langgenius/dify-plugins/actions/runs/51491329162) passed both jobs, including package install and validation checks. Marketplace publication is not a certification of your app or production workflow.

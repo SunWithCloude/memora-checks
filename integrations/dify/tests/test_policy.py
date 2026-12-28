@@ -5,8 +5,8 @@ from memora_dify.policy import evaluate
 
 def row(id, wanted, got, forbidden=None, abstain=False):
     return {"id":id,"relevant":wanted,"retrieved":got,"forbidden":forbidden or [],"abstain":abstain}
-def run(old, new, k=2):
-    return evaluate(json.dumps(old), json.dumps(new), k)
+def run(old, new, k=2, **options):
+    return evaluate(json.dumps(old), json.dumps(new), k, **options)
 
 class PolicyTest(unittest.TestCase):
     def setUp(self):
@@ -36,6 +36,83 @@ class PolicyTest(unittest.TestCase):
         val=run(old,new)
         self.assertEqual(val["verdict"],"PASS")
         self.assertEqual(val["comparison"]["worse"],[])
+
+    def test_null_check_defaults_to_off(self):
+        candidate = [row("hours", ["hours@1"], ["hours@1", None])]
+        result = run(self.old[2:], candidate)
+        self.assertEqual(result, run(self.old[2:], candidate, require_known_sources=False))
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertTrue(result["allow_release"])
+        self.assertEqual(result["findings"], [])
+
+    def test_null_alone_is_invalid_and_keeps_its_rank(self):
+        candidate = [self.good[0], self.good[1], row("hours", ["hours@1"], [None, "hours@1", None])]
+        result = run(self.old, candidate, k=3, require_known_sources=True)
+        self.assertEqual(result["verdict"], "INVALID")
+        self.assertFalse(result["allow_release"])
+        self.assertIn("exporter", result["error"])
+        self.assertEqual(result["comparison"], run(self.old, candidate, k=3)["comparison"])
+        self.assertEqual(result["findings"], [{
+            "id": "hours", "missing": [], "forbidden_retrieved": [],
+            "unexpected_retrieval": False, "null_positions": [1, 3],
+        }])
+
+    def test_confirmed_failure_wins_over_a_null(self):
+        one = lambda got, want=("a@1",), k=3, **row_options: run(
+            [row("q", list(want), list(want), **row_options)], [row("q", list(want), got, **row_options)],
+            k=k, require_known_sources=True)
+        forbidden = one(["a@1", None, "a@0"], forbidden=["a@0"])
+        self.assertEqual((forbidden["verdict"], forbidden["error"]), ("BLOCK", None))
+        self.assertEqual(forbidden["findings"][0]["null_positions"], [2])
+        # A null could be the one absent source, but it cannot be two of them.
+        self.assertEqual(one([None, "b@1"])["verdict"], "INVALID")
+        self.assertEqual(one([None, "b@1"], want=("a@1", "c@1"))["verdict"], "BLOCK")
+        self.assertEqual(one([None, None], want=("a@1", "c@1"))["verdict"], "INVALID")
+        # The forbidden source below k was never served.
+        self.assertEqual(one(["a@1", None, "a@0"], k=2, forbidden=["a@0"])["verdict"], "INVALID")
+
+    def test_a_confirmed_failure_on_another_question_wins(self):
+        candidate = [row("shipping", ["policy@2"], ["policy@2", None], ["policy@1"]), self.good[1],
+                     row("hours", ["hours@1"], ["faq@1"])]
+        for ordered in (candidate, candidate[::-1]):
+            result = run(self.old, ordered, require_known_sources=True)
+            self.assertEqual(result["verdict"], "BLOCK")
+            self.assertEqual({f["id"] for f in result["findings"]}, {"shipping", "hours"})
+
+    def test_null_in_baseline_or_beyond_k_is_ignored(self):
+        old = [row("hours", ["hours@1"], [None, "hours@1"])]
+        candidate = [row("hours", ["hours@1"], ["hours@1", "faq@1", None])]
+        result = run(old, candidate, k=2, require_known_sources=True)
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertTrue(result["allow_release"])
+        self.assertEqual(result["findings"], [])
+
+    def test_abstention_distinguishes_empty_from_null(self):
+        empty = [row("unknown", [], [], abstain=True)]
+        self.assertEqual(run(empty, empty, require_known_sources=True)["verdict"], "PASS")
+        candidate = [row("unknown", [], [None], abstain=True)]
+        result = run(empty, candidate, require_known_sources=True)
+        self.assertEqual(result["verdict"], "INVALID")
+        self.assertFalse(result["allow_release"])
+        self.assertEqual(result["findings"][0]["null_positions"], [1])
+        self.assertFalse(result["findings"][0]["unexpected_retrieval"])
+
+    def test_null_preserves_other_findings_and_ranks(self):
+        candidate = [row("shipping", ["policy@2"], [None, "policy@1", "policy@2"], ["policy@1"])]
+        original = run(self.old[:1], candidate)
+        self.assertNotIn("null_positions", original["findings"][0])
+        result = run(self.old[:1], candidate, require_known_sources=True)
+        self.assertEqual(result["findings"], [dict(original["findings"][0], null_positions=[1])])
+        self.assertEqual(result["findings"][0]["missing"], ["policy@2"])
+        self.assertEqual(result["findings"][0]["forbidden_retrieved"], ["policy@1"])
+
+    def test_option_requires_a_boolean(self):
+        for invalid in ("false", 0, 1, None):
+            with self.subTest(value=invalid):
+                result = run(self.old, self.good, require_known_sources=invalid)
+                self.assertEqual(result["verdict"], "INVALID")
+                self.assertFalse(result["allow_release"])
+
     def test_nonnull_abstain(self):
         old=[row("unknown",[],[None],abstain=True)]
         new=[row("unknown",[],[None,"bad@1"],abstain=True)]
