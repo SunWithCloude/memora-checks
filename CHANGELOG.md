@@ -8,20 +8,28 @@ Changes that can stop a command you already use are marked **Check this**.
 
 On `main`, not yet in a package.
 
-- **Python:** one [comment on each pull request](docs/guides/pr-comment.md) that names the questions that would break, before and now. `memora-checks init` sets it up, also for forks. `--no-baseline` compares each pull request with its target branch and keeps no saved results. It says how many questions improved next to how many broke, and does not blame the search when only the tests changed.
+- **npm:** the two changes of Python 0.1.18 that npm shares: a question now counts as worse when its source is found clearly less often in several runs, and `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
+- **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
+- **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
+- **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
+
+## 0.1.18 (2026-12-28)
+
+Python only. npm stays at 0.1.17.
+
+- **Python:** one [comment on each pull request](docs/guides/pr-comment.md) that names the questions that would break, before and now. `memora-checks init` sets it up, also for forks. `--no-baseline` compares each pull request with its target branch and keeps no saved results. It says how many questions improved next to how many broke, and does not blame the search when only the tests changed. With your own result files, `--way FIELD` counts once a question that was asked in several ways.
+- **Python:** `init --search module:function` finds the function you name in any folder, also under `tests`, `benchmarks` or `examples`, and whatever it is called.
 - **Check this, Python:** in a workflow written by the new `init`, a question that lost its source is asked twice more. If it finds the source again, it does not fail the check.
-- **Check this, Python and npm:** with several runs of each version, a question now counts as worse when its source is found clearly less often, not only when it goes from every run to none. 6 of 6 runs before and 2 of 6 after used to pass, and now fails the check. This can stop a command that passed before:
+- **Check this, Python:** with several runs of each version, a question now counts as worse when its source is found clearly less often, not only when it goes from every run to none. 6 of 6 runs before and 2 of 6 after used to pass, and now fails the check. This can stop a command that passed before:
   - If both versions have fewer than 5 runs, or each has a single file, no verdict changes.
   - It also stops a few more versions that did not get worse. With 5 runs of real agents compared with themselves, it stopped 2.5% of the comparisons. The old rule stopped none.
   - Drops that so few runs cannot prove are listed as `WEAKER`, with their counts, and do not fail the check. Record more runs of those questions to find out.
   - The first line of the report says the new rule. `--json` adds `weaker`, and each source that moved has `runs`: how many runs found it before and after.
 - **Python:** `record` takes an `async def` search function and asks every question in one event loop. In a notebook, where a loop is already running, pass a regular function. Thanks @Djekia.
 - **Python:** `retrieval_check(..., common=True)` in pytest compares only the questions both runs share. Thanks @Kartikey22196.
-- **Python and `langchain-memora-checks`:** `RetrievalRecorder` and `compare_retrievers` take one expected source as plain text. Before, they split it into letters and reported it as never found. Thanks @ironutility1996-stack.
-- **Python and npm:** `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
-- **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
+- **Python:** `RetrievalRecorder` and `compare_retrievers` take one expected source as plain text. Before, they split it into letters and reported it as never found. Thanks @ironutility1996-stack.
+- **Python:** `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
 - **Python, the [single file to copy](docs/guides/copy-one-file.md):** `--version` prints which version your copy is. Thanks @Djekia.
-- **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **In the repository:** a [GitLab CI example](examples/gitlab-ci/README.md), thanks @Vivekbhamboo7. A [page to try one question](https://danielfullsite.github.io/memora-checks/try/#en) in your browser. The comparison as [one Python file to copy](docs/guides/copy-one-file.md).
 
 ## 0.1.17 (2026-12-27)

@@ -205,8 +205,11 @@ def _made(tree: ast.Module, llama: bool, theirs: set[str]) -> list[tuple]:
     return found
 
 
-def find_searches(root: Path, files: list[Path]) -> list[dict]:
-    """Functions that look like a search, the best one first. Nothing is imported or run."""
+def find_searches(root: Path, files: list[Path], named: str = "") -> list[dict]:
+    """Functions that look like a search, the best one first. Nothing is imported or run.
+
+    named: a function that the person asked for. It is found wherever it is and whatever it is called.
+    """
     trees = {path: tree for path in files if path.suffix == ".py" and path.stem.isidentifier() and (tree := _parsed(path))}
     imported: Counter = Counter()
     for tree in trees.values():
@@ -246,7 +249,7 @@ def find_searches(root: Path, files: list[Path]) -> list[dict]:
     found = []
     for path, tree in trees.items():
         place = path.relative_to(root)
-        if NOT_THE_APP & {part.lower() for part in place.parts[:-1]} or re.match(r"test_|conftest|setup$|.*_test$", path.stem):
+        if not named and (NOT_THE_APP & {part.lower() for part in place.parts[:-1]} or re.match(r"test_|conftest|setup$|.*_test$", path.stem)):
             continue
         for name, call, (method, limit), line in _made(tree, any(key.startswith("llama_index") for key in imported), theirs):
             module, base = _module(path, root, imported)
@@ -269,12 +272,14 @@ def find_searches(root: Path, files: list[Path]) -> list[dict]:
                 name = node.name.lower()
                 asked, needs, limit = _signature(node, owner is not None)
                 points = max((value for verb, value in VERBS if verb in name), default=0)
-                if not points or not asked or OTHER_JOBS.search(name) or name.startswith("__"):
+                if not asked or name.startswith("__") or (node.name != named if named else not points or OTHER_JOBS.search(name)):
                     continue
-                if CHANGES.search(name) or _is_sql(node, asked):
+                if not named and (CHANGES.search(name) or _is_sql(node, asked)):
                     continue
                 gives = ast.unparse(node.returns).strip("'\"") if node.returns else ""
-                if gives in PLAIN or re.match(r"(list|set|dict|tuple|List|Set)\[str\b", gives) and "query" in name:
+                if named:
+                    pass
+                elif gives in PLAIN or re.match(r"(list|set|dict|tuple|List|Set)\[str\b", gives) and "query" in name:
                     continue
                 ready, build, maker, lives = None, [], None, path
                 if owner is not None and owner.name not in built_at:
@@ -910,9 +915,13 @@ def _can_prompt() -> bool:
     return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(ctypes.c_ulong())))
 
 
+def _is_called(item: dict, wanted: str) -> bool:
+    return wanted in (_label(item), item["name"], _label(item).partition(":")[2], item["where"])
+
+
 def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int) -> dict:
     if wanted:
-        exact = [item for item in found if wanted in (_label(item), item["name"], _label(item).partition(":")[2], item["where"])]
+        exact = [item for item in found if _is_called(item, wanted)]
         if exact:
             return exact[0]
         known = "\n".join(f"  {_label(item)}   {item['where']}" for item in found[:8])
@@ -970,7 +979,10 @@ def init(args: argparse.Namespace) -> int:
         asks += [line.strip() for line in Path(args.questions).read_text(encoding="utf8").splitlines() if line.strip()]
     data = questions_in_data(files, root)
     if not (folder / "search.py").exists():
-        item = _choose(find_searches(root, files), args.search, _calls(root, files), 10 + 5 * args.count)
+        found = find_searches(root, files)
+        if args.search and not any(_is_called(item, args.search) for item in found):
+            found = find_searches(root, files, re.split(r"[:.]", args.search)[-1]) or found
+        item = _choose(found, args.search, _calls(root, files), 10 + 5 * args.count)
         k = args.k or 5
         if item["needs"] or item["build"]:
             missing = [*item["build"], *item["needs"]]
@@ -1252,7 +1264,7 @@ def _run(args: argparse.Namespace) -> int:
             print(comment.WORDS["en"]["reasons"][report["reason"]], file=sys.stderr)
         code = code or 2 if report["state"] == "failed" else int(not report["passes"])
         # The green check is silent on the pull request. Its page says what was asked.
-        said = comment.render(report, link=False).removeprefix(comment.MARKER).strip()
+        said = comment.render(report, link=False, most=comment.NAMED).removeprefix(comment.MARKER).strip()
         summary = f"{said}\n\n<details><summary>Every number</summary>\n\n{summary}\n</details>\n"
         if os.environ.get("GITHUB_ACTIONS") and not lost_now and not code:
             print(f"::notice title={said.partition(chr(10))[0].removeprefix('### ')}::{report['counts']['total']} questions were asked before and after this change")

@@ -39,7 +39,7 @@ Already have a workflow from an older version? Delete `.github/workflows/retriev
 - 🟡 The search is not to blame, or nobody can tell: the tests changed, or a question gives a different result when it is asked twice more.
 - ⚪ Not checked. The app did not install, the check stopped or the index was empty. This is not a pass.
 
-A question that already failed before the change is counted apart. Every loss is named in the comment, whatever its color.
+A question that already failed before the change is counted apart. The comment shows the first 3 losses with their before and now, and the next 10 in one line each. The page of the run names the rest.
 
 ## What blocks the merge
 
@@ -88,6 +88,8 @@ memora-checks comment --save "$RUNNER_TEMP/memora-comment.json" before.jsonl aft
 ```
 
 If the tests changed between the two versions, also run the new code with the old tests and add that file with `--control`. Without it, the comment says that it can't tell what caused the loss.
+
+If your files ask each question in several ways, such as keyword, vector and hybrid, name that field with `--way mode`. Then the same `id` may come once for each way, and a question that breaks in three of them counts as one. The comment says in how many.
 
 Upload that file as the artifact `memora-comment` from a workflow named `Retrieval check`, and copy [memora-comment.yml](../../examples/github-actions/memora-comment.yml). For tests that say only pass or fail, such as an agent's answers, use `--fields id=name,hit=passed`.
 

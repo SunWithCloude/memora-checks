@@ -58,8 +58,18 @@ class Reports(unittest.TestCase):
         made = comment.check(report(old, new, 1))
         said = comment.render(made)
         self.assertIn("And 497 more", said)
-        self.assertIn("and 460 more.", said)
-        self.assertLess(len(said), 65536)
+        self.assertIn("- and 487 more.", said)
+        self.assertLess(len(said), 20_000)  # Even with the longest questions and sources that a comment shows.
+        self.assertIn("and 487 more, named in the full run.", comment.render(made, run_url="https://x.test/1"))
+        self.assertIn("- and 460 more.", comment.render(made, most=comment.NAMED))
+        self.assertLess(len(comment.render(made, most=comment.NAMED)), 65536)
+
+    def test_after_the_first_few_each_loss_takes_one_line(self):
+        old, new = ({f"q{n}?": (["s.md"], ["s.md"] if hit else ["x", "y", "s.md"][:3 - n % 2], False, None) for n in range(6)} for hit in (1, 0))
+        said = comment.render(comment.check(report(old, new, 2)))
+        self.assertEqual(said.count("Before: "), 3)
+        self.assertIn("<summary>And 3 more</summary>\n\n- **q3?**: <code>s&#46;md</code> 1st → not found\n- **q4?**: <code>s&#46;md</code> 1st → 3rd\n", said)
+        self.assertIn("1 → no aparece", comment.render(report(old, new, 2), lang="es"))
 
     def test_pass_or_fail_from_your_own_tests(self):
         old, new = ({"a?": ([ranked.HIT], [ranked.HIT] * hit, False, None), "b?": ([ranked.HIT], [ranked.HIT], False, None)} for hit in (1, 0))
@@ -97,6 +107,46 @@ class What(unittest.TestCase):
     def test_one_and_many_in_spanish(self):
         self.assertIn("🔴 Memora: empeoró 1 de 4 pruebas de búsqueda\n", comment.render(report(), lang="es"))
         self.assertIn("🔴 Memora: empeoraron 2 de 5 pruebas de búsqueda y mejoró 1\n", comment.render(report(side([1, 1, 0, 0, 0]), side([0, 0, 1, 0, 0]), 1), lang="es"))
+
+
+class SeveralWays(unittest.TestCase):
+    """The same question asked with keywords, with vectors and with both is one question."""
+
+    def save(self, old, new, *more):
+        with tempfile.TemporaryDirectory() as folder:
+            files = []
+            for name, rows in (("old", old), ("new", new)):
+                files.append(str(Path(folder, f"{name}.jsonl")))
+                Path(files[-1]).write_text("\n".join(json.dumps({"id": q, "mode": way, "relevant": ["s"], "retrieved": found}) for q, way, found in rows))
+            with redirect_stdout(StringIO()) as out, redirect_stderr(out):
+                code = comment.main(["--save", f"{folder}/r.json", *files, "--k", "1", *more])
+            return code, comment.read(f"{folder}/r.json"), out.getvalue()
+
+    def test_a_question_counts_once(self):
+        ways = ("words", "vectors", "both")
+        old = [(q, way, ["s"]) for way in ways for q in ("a?", "b?", "c?")]
+        new = [(q, way, ["x"] if q == "a?" and way != "both" else ["s"]) for q, way, _ in old]
+        code, made, out = self.save(old, new, "--way", "mode")
+        self.assertEqual((code, made["counts"]["total"], made["counts"]["broken"], made["counts"]["right"]), (1, 3, 1, 2))
+        said = comment.render(made)
+        self.assertIn("1 of 3 search tests got worse", said)
+        self.assertIn("**a?** · in 2 of the 3 ways it was asked<br>Before", said)
+        self.assertIn("a? (words)", out)  # The log still says which ones.
+
+    def test_the_worst_way_counts(self):
+        code, made, _ = self.save([("a?", "x", ["s"]), ("a?", "y", ["n"])], [("a?", "x", ["n"]), ("a?", "y", ["s"])], "--way", "mode")
+        self.assertEqual((code, made["counts"]["broken"], made["counts"]["improved"]), (1, 1, 0))
+
+    def test_new_ones_are_counted_as_questions(self):
+        old = [("a?", "x", ["s"]), ("a?", "y", ["s"])]
+        _, made, _ = self.save(old, [*old, ("a?", "z", ["s"]), ("b?", "x", ["s"]), ("b?", "y", ["s"])], "--way", "mode")
+        self.assertEqual(made["added"], 1)
+
+    def test_without_it_a_repeated_question_is_still_refused(self):
+        code, made, out = self.save([("a?", "x", ["s"]), ("a?", "y", ["s"])], [("a?", "x", ["s"])])
+        self.assertEqual((code, made["state"]), (2, "failed"))
+        self.assertIn("repeats an id", out)
+        self.assertEqual(self.save([("a?", None, ["s"])], [("a?", "x", ["s"])], "--way", "mode")[0], 2)
 
 
 class WhatBlocks(unittest.TestCase):
@@ -147,7 +197,7 @@ class WhatBlocks(unittest.TestCase):
         case = next(item for item in ranked.compare(old, new, 1)["worse"] if item["id"] == "q1?")
         said = comment.render(report(old, code, 1, retested={"q1?": (case, new["q1?"])}))
         self.assertIn("🔴 Memora: 1 of 3 search tests got worse", said)
-        self.assertIn("<summary>1 got worse only because the tests changed</summary>\n\n**q1?**", said)
+        self.assertIn("<summary>1 got worse only because the tests changed</summary>\n\n- **q1?**: <code>s</code> 1st → not found", said)
 
 
 class FromAStranger(unittest.TestCase):

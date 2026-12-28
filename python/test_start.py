@@ -247,6 +247,13 @@ def get_retriever():
         self.init()
         self.go("run")
 
+    def test_a_function_they_name_is_found_in_any_folder(self):
+        self.make({"benchmarks/ask.py": SEARCH.replace("def search(", "def run_case("), **DOCS})
+        self.assertIn("did not find a function", self.go("init", code=2))
+        self.assertIn("No function that takes a question matches", self.go("init", "--search", "benchmarks.ask:other", code=2))
+        self.go("init", "--search", "ask:run_case")
+        self.assertTrue(self.questions())
+
     def test_a_workflow_that_is_theirs(self):
         self.make({"find.py": SEARCH, ".github/workflows/retrieval-check.yml": "name: mine\n", **DOCS})
         self.assertIn("does not run this check", self.init())

@@ -18,6 +18,7 @@ import os
 import re
 import stat
 import sys
+import tempfile
 import time
 import unicodedata
 import urllib.error
@@ -32,11 +33,13 @@ FORMAT = "memora-comment"
 MARKER = "<!-- memora-checks:comment -->"
 BOT = "github-actions[bot]"
 HOME = "https://github.com/danielfullsite/memora-checks"
-MAX_BYTES, MAX_QUESTIONS, SHOWN, NAMED = 1_000_000, 100_000, 3, 40
+MAX_BYTES, MAX_QUESTIONS = 1_000_000, 100_000
+SHOWN, BRIEF, NAMED = 3, 10, 40  # Questions with their before and now, in one line each after those, and kept in the report.
 TEXT = 300  # Characters kept of a question or a source.
 REASONS = ("crashed", "empty", "no-baseline", "no-labels", "missing")
 LOST = ("broken", "accepted", "retested")  # Lost by the search, lost and accepted by the pull request, lost only because the tests changed.
 COUNTS = ("total", "right", *LOST, "shaky", "improved", "already")
+WORST = (*LOST, "shaky", "improved", "already", "right")  # Which one counts, for a question asked in several ways.
 # The tests on both sides are the same; the same because the old code got the new ones; the only thing that changed; or it can't tell.
 TESTS = ("same", "both", "only", "doubt")
 WHY = ("", "drafts", "better", "told")  # Why a loss does not block.
@@ -55,10 +58,10 @@ def _short(value: object) -> str:
     return str(value)[:TEXT]
 
 
-def _lost_row(name: str, case: dict, row: tuple, k: int, labels: dict, numbers: bool) -> dict:
+def _lost_row(name: str, case: dict, row: tuple, k: int, labels: dict, numbers: bool, ways: list | None) -> dict:
     first = next((s for s in row[1] if s is not None), None)
     return {
-        "question": name, "draft": case["group"] == "draft", "abstain": bool(case.get("abstain")),
+        "question": name, "draft": case["group"] == "draft", "abstain": bool(case.get("abstain")), "ways": ways,
         "lost": [{"source": labels.get(item["source"], ""), "before": item["before"], "after": item["after"],
                   "runs": item.get("runs")} for item in case["lost"]],
         "now": labels.get(first, "other" if numbers else _short(first)) if first is not None else None,
@@ -67,47 +70,58 @@ def _lost_row(name: str, case: dict, row: tuple, k: int, labels: dict, numbers: 
 
 def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None = None, numbers: bool = False, saved: bool = False,
               accepted: set[str] | None = None, retested: dict | None = None, tests: str = "same", removed: int | None = None,
-              relabeled: int = 0, resave: bool = False, max_lost: int = 0, strict: bool = False, report_only: bool = False) -> dict:
+              relabeled: int = 0, resave: bool = False, max_lost: int = 0, strict: bool = False, report_only: bool = False,
+              ways: dict[str, str] | None = None) -> dict:
     """Sort every compared question into one group, so that the groups always add up to the total.
 
     before and after are runs as ranked.load returns them, asked with the same tests, so that only the code differs.
     saved: "before" is a file kept in the repository. accepted: questions that the pull request itself saves, relabels or
     takes out. retested: {question: (case, row)} for the ones that only the new tests lose. tests: see TESTS.
     resave: the saved results still come from the old tests, so without new ones the next pull request would be blamed.
+    ways: {id: question} when each question was asked in several ways. It counts once, in the worst of its groups.
     """
-    k = result["k"]
+    k, ways = result["k"], ways or {}
     shaky, accepted, retested = (shaky or set()) | set(result.get("unstable", [])), accepted or set(), retested or {}
     kinds = {case["id"]: (kind, case) for kind in ("worse", "mixed", "better") for case in result[kind]}
-    names = {key: (f"Q{number}" if numbers else _short(key)) for number, key in enumerate(before, 1)}
-    counts = dict.fromkeys(COUNTS, 0)
-    listed: dict[str, list] = {kind: [] for kind in COUNTS[2:]}  # Finding a source does not prove a right answer: of those, only how many.
-    sure = gained = 0  # Without the drafts: nobody has said yet that those matter.
+    asked: dict[str, list[tuple]] = {}
     for key, (expected, _, abstain, group) in before.items():
         expected = after[key][0] if expected is None else expected
         if not expected and not abstain:
             continue
         kind, case = kinds.get(key, (None, None))
         row, top = after[key], [source for source in after[key][1][:k] if source is not None]
-        labels = {source: ("" if source == ranked.HIT else f"S{number}" if numbers else _short(source))
-                  for number, source in enumerate(expected or [], 1)}
-        counts["total"] += 1
         if key in shaky:
             where = "shaky"
         elif kind in ("worse", "mixed"):
             where = "accepted" if key in accepted else "broken"
-            sure += where == "broken" and group != "draft"
         elif key in retested:
             where, (case, row) = "retested", retested[key]
         elif kind == "better":
             where = "improved"
-            gained += group != "draft"
         elif not top if abstain else set(expected) <= set(top):
             where = "right"
         else:
             where = "already"
+        asked.setdefault(ways.get(key, key), []).append((where, case, row, expected, group))
+    counts = dict.fromkeys(COUNTS, 0)
+    listed: dict[str, list] = {kind: [] for kind in COUNTS[2:]}  # Finding a source does not prove a right answer: of those, only how many.
+    sure = gained = 0  # Without the drafts: nobody has said yet that those matter.
+    for number, (question, tries) in enumerate(asked.items(), 1):
+        name = f"Q{number}" if numbers else _short(question)
+        where = min((one[0] for one in tries), key=WORST.index)
+        same = [one for one in tries if one[0] == where]
+        confirmed = any(one[4] != "draft" for one in same)
+        counts["total"] += 1
         counts[where] += 1
-        if where != "right" and len(listed[where]) < NAMED:
-            listed[where].append(_lost_row(names[key], case, row, k, labels, numbers) if where in LOST else names[key])
+        sure += where == "broken" and confirmed
+        gained += where == "improved" and confirmed
+        if where == "right" or len(listed[where]) >= NAMED:
+            continue
+        _, case, row, expected, _ = same[0]
+        labels = {source: ("" if source == ranked.HIT else f"S{order}" if numbers else _short(source))
+                  for order, source in enumerate(expected or [], 1)}
+        listed[where].append(_lost_row(name, case, row, k, labels, numbers, [len(same), len(tries)] if len(tries) > 1 else None)
+                             if where in LOST else name)
     if not counts["total"]:
         return failed("no-labels")
     if not any(source is not None for row in after.values() for source in row[1]) and not all(row[2] for row in after.values()):
@@ -116,10 +130,11 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
     better = broken > 0 and counts["improved"] >= MUCH_BETTER * broken and gained >= MUCH_BETTER * sure
     # With saved results, a loss that passes would be blamed on the next pull request. There, saving the new ones is the way.
     why = "" if not broken else "told" if report_only else "drafts" if not sure else "better" if better and not (saved or strict) else ""
+    once = lambda keys: len({ways.get(key, key) for key in keys} - asked.keys()) if ways else len(set(keys))  # noqa: E731
     return {
         "format": FORMAT, "version": 1, "state": "compared", "k": k, "counts": counts, **listed,
-        "drafts": sum(row[3] == "draft" for row in after.values()), "added": len(result.get("new", [])),
-        "removed": len(result.get("gone", [])) if removed is None else removed, "relabeled": relabeled, "numbers": numbers,
+        "drafts": len({ways.get(key, key) for key, row in after.items() if row[3] == "draft"}), "added": once(result.get("new", [])),
+        "removed": once(result.get("gone", [])) if removed is None else removed, "relabeled": relabeled, "numbers": numbers,
         "passfail": all(row[0] == [ranked.HIT] for row in before.values() if row[0]) and any(row[0] for row in before.values()), "saved": saved, "tests": tests, "better": better, "why": why, "resave": resave,
         "passes": not resave and (bool(why) or sure <= max_lost),
     }
@@ -193,7 +208,10 @@ def _lost(row: object) -> dict:
             runs = [[_count(value, "runs") for value in side] for side in runs]
         lost.append({"source": _text(item.get("source"), "source"), **ranks, "runs": runs})
     now = None if row.get("now") is None else _text(row["now"], "source")
-    return {"question": _text(row.get("question"), "question"), "draft": row["draft"], "abstain": row["abstain"], "lost": lost, "now": now}
+    ways = row.get("ways")
+    if ways is not None:
+        _need(isinstance(ways, list) and len(ways) == 2 and 0 < _count(ways[0], "ways") <= _count(ways[1], "ways"), "ways")
+    return {"question": _text(row.get("question"), "question"), "ways": ways, "draft": row["draft"], "abstain": row["abstain"], "lost": lost, "now": now}
 
 
 def read(path: str | Path) -> dict:
@@ -261,7 +279,7 @@ WORDS = {
         "found": "{source} came {rank}", "gone": "{source} is not found", "fell": "{source} fell to {rank}, and only the first {k} are used",
         "times": "{source} in {hits} of {runs} runs", "instead": "First comes {source}", "nothing-now": "nothing is found",
         "passed": "passed", "fails": "fails", "quiet": "found nothing, as it should", "talks": "returns {source}", "a-source": "a source",
-        "more": "and {n} more.", "rest": "And {n} more",
+        "more": "and {n} more.", "more-run": "and {n} more, named in the full run.", "rest": "And {n} more", "to": "not found", "ways": "in {n} of the {m} ways it was asked",
         "removed": ("This pull request takes {n} question out of the check.", "This pull request takes {n} questions out of the check."),
         "added": ("{n} new question has nothing to compare with yet.", "{n} new questions have nothing to compare with yet."),
         "edits": "This pull request also edits the check itself. Read that part too.",
@@ -320,7 +338,7 @@ WORDS = {
         "found": "{source} salía en el lugar {rank}", "gone": "{source} ya no aparece", "fell": "{source} bajó al lugar {rank}, y sólo se usan los primeros {k}",
         "times": "{source} en {hits} de {runs} corridas", "instead": "Primero sale {source}", "nothing-now": "no encuentra nada",
         "passed": "pasaba", "fails": "falla", "quiet": "no encontraba nada, como debe ser", "talks": "devuelve {source}", "a-source": "una fuente",
-        "more": "y {n} más.", "rest": "Y {n} más",
+        "more": "y {n} más.", "more-run": "y {n} más, con su nombre en la corrida completa.", "rest": "Y {n} más", "to": "no aparece", "ways": "en {n} de las {m} formas en que se preguntó",
         "removed": ("Este pull request quita {n} pregunta de la revisión.", "Este pull request quita {n} preguntas de la revisión."),
         "added": ("{n} pregunta nueva todavía no tiene con qué compararse.", "{n} preguntas nuevas todavía no tienen con qué compararse."),
         "edits": "Este pull request también cambia la propia revisión. Lee esa parte.",
@@ -355,9 +373,29 @@ WORDS = {
 }
 
 
+def _named(row: dict, words: dict) -> str:
+    return " · ".join([f"**{show(row['question'])}**", *([words["draft"]] if row["draft"] else []),
+                       *([words["ways"].format(n=row["ways"][0], m=row["ways"][1])] if row["ways"] else [])])
+
+
+def _brief(row: dict, words: dict, lang: str) -> str:
+    """The same loss in one line, for the ones after the first few."""
+    place = _ordinal if lang == "en" else str
+    if row["abstain"]:
+        return f"- {_named(row, words)}: {words['talks'].format(source=show(row['now'], code=True) if row['now'] else words['a-source'])}"
+    item = row["lost"][0]
+    if not item["source"]:
+        return f"- {_named(row, words)}"
+    if item["runs"]:
+        before, now = (f"{hits}/{runs}" for hits, runs in item["runs"])
+    else:
+        before, now = (place(item[side]) if item[side] else words["to"] for side in ("before", "after"))
+    return f"- {_named(row, words)}: {show(item['source'], code=True)} {before} → {now}"
+
+
 def _case(row: dict, k: int, words: dict, lang: str) -> list[str]:
     place = _ordinal if lang == "en" else str
-    lines = [f"**{show(row['question'])}**" + (f" · {words['draft']}" if row["draft"] else "")]
+    lines = [_named(row, words)]
     source = show(row["now"], code=True) if row["now"] else words["a-source"]
     if row["abstain"]:
         return [*lines, f"{words['before']}: {words['quiet']}", f"{words['now']}: {words['talks'].format(source=source)}"]
@@ -383,8 +421,11 @@ def _case(row: dict, k: int, words: dict, lang: str) -> list[str]:
     return [*lines, *([f"{words['before']}: {'. '.join(before)}"] if before else []), f"{words['now']}: {'. '.join(now)}"]
 
 
-def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", run_url: str = "", edits: bool = False, link: bool = True, hello: bool = False) -> str:
-    """The Markdown of the comment. The first line is the verdict, and says only what was really checked."""
+def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", run_url: str = "", edits: bool = False, link: bool = True, hello: bool = False, most: int = BRIEF) -> str:
+    """The Markdown of the comment. The first line is the verdict, and says only what was really checked.
+
+    most: questions named in one line each, in every list. The page of the run has room for more than a comment.
+    """
     words = {**WORDS[lang], **(WORDS[lang]["pass-fail"] if report.get("passfail") else {})}
     say = lambda name, n: words[name][n != 1].format(n=n)  # noqa: E731
     parts: list[str] = []
@@ -412,10 +453,10 @@ def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", 
             parts.append(words["cant-tell" if report["saved"] else "cant-tell-files"])
         groups = (("right", "right"), ("improved", "improved"), ("already", "already"), ("unsure", "shaky"))
         parts.append(" ".join(say(word, counts[name]) for word, name in groups if counts[name]))
+        left = lambda name, shown: [f"- {words['more-run' if run_url and not report['numbers'] else 'more'].format(n=counts[name] - shown)}"] * (counts[name] > shown)  # noqa: E731
         cases = lambda rows: ["<br>".join(_case(row, report["k"], words, lang)) for row in rows]  # noqa: E731
         fold = lambda title, name, rows: "\n\n".join([  # noqa: E731
-            f"<details><summary>{title}</summary>", *cases(rows),
-            *([words["more"].format(n=counts[name] - NAMED)] if counts[name] > NAMED else []), "</details>"])
+            f"<details><summary>{title}</summary>", "\n".join([*(_brief(row, words, lang) for row in rows[:most]), *left(name, len(report[name]) - len(rows[most:]))]), "</details>"])
         if first:
             parts += cases(report[first][:SHOWN])
             if lost > SHOWN:
@@ -446,8 +487,7 @@ def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", 
         rest = []
         for name, title in words["groups"].items():
             if report[name]:
-                more = report["counts"][name] - len(report[name])
-                rest += [f"**{title}**", "\n".join(f"- {show(text)}" for text in report[name]) + (f"\n- {words['more'].format(n=more)}" if more else "")]
+                rest += [f"**{title}**", "\n".join([*(f"- {show(text)}" for text in report[name][:most]), *left(name, len(report[name][:most]))])]
         if rest:
             parts.append("\n\n".join([f"<details><summary>{words['others']}</summary>", *rest, "</details>"]))
         if report["counts"]["broken"] and report["saved"] and not report["passes"]:
@@ -557,7 +597,8 @@ def _save(args: argparse.Namespace) -> int:
     k = 1 if args.k is None and "hit" in fields else args.k
     if len(args.files) != 2 or not k or k < 1:
         raise ValueError("--save needs two result files and --k")
-    read_runs = lambda name: [ranked.load(file, fields) for file in ranked._files(name)]  # noqa: E731
+    ways: dict[str, str] = {}
+    read_runs = lambda name: [_load(file, fields, args.way, ways) for file in ranked._files(name)]  # noqa: E731
     before, after = map(read_runs, args.files)
     control = read_runs(args.control) if args.control else None
     try:
@@ -566,8 +607,8 @@ def _save(args: argparse.Namespace) -> int:
         if control:
             _, last, other, moved = _compared(control, after, k)
             retested = {case["id"]: (case, last[0][case["id"]]) for kind in ("worse", "mixed") for case in other[kind]}
-            more = {"retested": retested, "accepted": moved | (before[0].keys() - after[0].keys()),
-                    "removed": len(before[0].keys() - after[0].keys())}
+            gone = before[0].keys() - after[0].keys()
+            more = {"retested": retested, "accepted": moved | gone, "removed": len({ways.get(key, key) for key in gone})}
             result["new"] = sorted(after[0].keys() - before[0].keys())
     except ValueError as error:
         if "names an expected source" not in str(error):
@@ -576,10 +617,29 @@ def _save(args: argparse.Namespace) -> int:
         return 2
     tests = "doubt" if not control and (moved or result["new"] or result["gone"]) else "same"
     report = summarize(pair[0][0], pair[1][0], result, numbers=args.numbers, max_lost=args.max_lost, strict=args.strict,
-                       tests=tests, relabeled=len(moved), **more)
+                       tests=tests, relabeled=len({ways.get(key, key) for key in moved}), ways=ways, **more)
     write(args.save, report)
     print("\n".join(ranked._summary_lines(result)) if args.numbers else ranked.text(result))
     return 2 if report["state"] == "failed" else int(not report["passes"])
+
+
+def _load(path: Path, fields: dict, way: str | None, ways: dict[str, str]) -> dict:
+    """A run as ranked.load reads it. With way, the same id may come once for each value of that field."""
+    if not way:
+        return ranked.load(path, fields)
+    rows = []
+    for number, row in ranked._document(path, fields)[0]:
+        if isinstance(row, dict) and row.get("event", "question") == "question":
+            question, value = ranked._at(row, fields.get("id", "id")), ranked._at(row, way)
+            if not isinstance(question, str) or not question or not isinstance(value, (str, int)):
+                raise ValueError(f"line {number} needs a text id and a value in {way}")
+            key = f"{question} ({value})"
+            ways[key] = question
+            rows.append({**row, "memora_way": key})
+    with tempfile.TemporaryDirectory() as folder:
+        one = Path(folder, "run.json")
+        one.write_text(json.dumps(rows), encoding="utf8")
+        return ranked.load(one, {**{name: at for name, at in fields.items() if name != "rows"}, "id": "memora_way"})
 
 
 def _compared(before: list[dict], after: list[dict], k: int) -> tuple[list[dict], list[dict], dict, set[str]]:
@@ -602,6 +662,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--save", metavar="REPORT", help="make a report from two result files instead")
     parser.add_argument("--k", type=int, help="with --save: how many results reach your model")
     parser.add_argument("--fields", help="with --save: names in your own files, as in memora-checks before after --fields")
+    parser.add_argument("--way", metavar="FIELD", help="with --save: the field that says how a question was asked, when the files ask each one in several ways, such as keyword and vector. Each question then counts once")
     parser.add_argument("--control", metavar="FILE", help="with --save: the new code asked with the old tests, when the tests changed too")
     parser.add_argument("--strict", action="store_true", help="with --save: fail also when many more questions get better than worse")
     parser.add_argument("--tests", action="append", default=[], metavar="PATH", help="a file or folder of yours that is part of the tests; repeat it")

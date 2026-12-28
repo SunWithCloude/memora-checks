@@ -6,7 +6,7 @@ Some teams don't add packages to a CI job that holds secrets. The Python compari
 
 ```sh
 mkdir -p tools
-curl -fsSL https://raw.githubusercontent.com/danielfullsite/memora-checks/v0.1.17/python/memora_checks/ranked.py -o tools/memora_ranked.py
+curl -fsSL https://raw.githubusercontent.com/danielfullsite/memora-checks/v0.1.18/python/memora_checks/ranked.py -o tools/memora_ranked.py
 ```
 
 It needs Python 3.10 or later. The first line carries its license, Apache-2.0. Keep that line when you copy it.
@@ -41,4 +41,4 @@ python tools/memora_ranked.py --baseline-from-git HEAD~1 results.jsonl --k 5
 
 ## Update it
 
-Copy the file again from a newer [release](https://github.com/danielfullsite/memora-checks/releases) and read the diff. Nothing updates by itself. From the release after 0.1.17, `python tools/memora_ranked.py --version` prints the copied file's version (the download above is still 0.1.17).
+Copy the file again from a newer [release](https://github.com/danielfullsite/memora-checks/releases) and read the diff. Nothing updates by itself. `python tools/memora_ranked.py --version` prints the copied file's version.
