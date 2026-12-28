@@ -9,6 +9,7 @@ MAX_ROWS = 1000
 MAX_IDS = 100
 FIELDS = {"id", "relevant", "forbidden", "retrieved", "abstain"}
 UNKNOWN_SOURCE = "The candidate has results with no source ID. See null_positions in findings, and check the exporter."
+UNCONFIRMED = "A null in the candidate top-k could be the lost source, so these losses are not confirmed. recall_after counts them as lost."
 
 class InvalidInput(ValueError):
     pass
@@ -111,6 +112,12 @@ def _compare(before_json, after_json, k, require_known_sources):
             if stale or unexpected or len(missing) > len(null_positions):
                 confirmed = True
             findings.append(finding)
+    if require_known_sources:
+        # Same rule as above: more losses than nulls means at least one is real.
+        unconfirmed = [case["id"] for case in comparison["worse"] + comparison["mixed"]
+                       if 0 < len(case["lost"]) <= after[case["id"]][1][:k].count(None)]
+        if unconfirmed:
+            comparison.update(unconfirmed_losses=unconfirmed, note=UNCONFIRMED)
     verdict = "PASS" if not findings else "BLOCK" if confirmed else "INVALID"
     return {
         "verdict": verdict,
