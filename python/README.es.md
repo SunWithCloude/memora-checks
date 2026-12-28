@@ -96,7 +96,7 @@ Coloca varias ejecuciones de cada versión en dos carpetas:
 memora-checks runs/before runs/after --k 5
 ```
 
-Una pregunta cuenta como peor solo cuando todas las ejecuciones anteriores tenían su fuente y ninguna ejecución posterior la tiene. Lo que cambia entre ejecuciones de la misma versión se lista aparte.
+Una pregunta cuenta como peor cuando su fuente aparece claramente menos después del cambio: de 6 de 6 ejecuciones a 2 de 6 cuenta, de 3 de 3 a 1 de 3 no. Las bajas que tan pocas ejecuciones no alcanzan a probar salen como `WEAKER` y no detienen la revisión. Graba más ejecuciones de esas preguntas para saberlo.
 
 ### Informar sin bloquear
 

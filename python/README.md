@@ -99,7 +99,7 @@ Put several runs of each version in two folders:
 memora-checks runs/before runs/after --k 5
 ```
 
-A question counts as worse only when every run before had its source and no run after does. What moves between runs of the same version is listed apart.
+A question counts as worse when its source is found clearly less often after the change: 6 of 6 runs before and 2 of 6 after counts, 3 of 3 and 1 of 3 does not. Drops that so few runs cannot prove are listed as `WEAKER` and do not fail the check. Record more runs of those questions to find out.
 
 ### Report without blocking
 
