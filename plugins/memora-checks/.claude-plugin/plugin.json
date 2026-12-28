@@ -1,8 +1,8 @@
 {
   "name": "memora-checks",
   "displayName": "Memora Checks",
-  "version": "0.4.0",
-  "description": "Know which questions a change would break, before you merge. Runs the same questions on both versions of your search, RAG app or assistant and names each one that lost its source.",
+  "version": "0.5.0",
+  "description": "Know which questions a change would break, before you merge. Has your search answer the same questions before and after a change and names each one that lost its source.",
   "author": {
     "name": "Memora",
     "url": "https://github.com/danielfullsite/memora-checks"
@@ -19,7 +19,6 @@
     "search",
     "ai-agents",
     "embeddings",
-    "pull-requests",
-    "github-actions"
+    "pull-requests"
   ]
 }

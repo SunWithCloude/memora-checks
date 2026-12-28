@@ -1,6 +1,6 @@
 # Run it by hand
 
-The exact lines behind the Memora Checks plugin. Use them when your assistant wrote the `retrieval-check` folder and you run the rest, or without any assistant. Python 3.10 or newer.
+The exact lines behind Memora Checks. Use them when your assistant wrote the `retrieval-check` folder and you run the rest, or without any assistant. Python 3.10 or newer.
 
 Run everything from the folder that holds `retrieval-check`, in the environment where your project runs.
 

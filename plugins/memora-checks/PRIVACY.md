@@ -2,7 +2,7 @@
 
 Effective December 28, 2026.
 
-This policy covers the Memora Checks plugin for Claude and version 0.1.19 of the memora-checks Python package that it refers to. The website memora.services and its online tools have [their own privacy page](https://memora.services/privacy).
+This policy covers the Memora Checks plugin for Claude. The website memora.services and its online tools have [their own privacy page](https://memora.services/privacy).
 
 ## What the plugin is
 
@@ -12,17 +12,14 @@ Anthropic shows publishers in its directory usage figures for their plugins, suc
 
 ## What it has Claude read and write
 
-- When you ask for a check, Claude reads the parts of your project that it needs: your search code, your documents and, if you point to them, tests, support tickets or logs. Those files may contain personal data. The instructions ask it to leave names and other personal details out of the questions it writes.
-- It writes files in your project: how to call your search, a list of questions and, if you ask for a comparison, converted copies of your result files. They stay there until you delete them.
+- When you ask for a check, Claude reads the parts of your project that it needs: your search code, your documents and, if you point to them, tests or result files. Those files may contain personal data. The instructions ask Claude to leave names and other personal details out of the questions it writes.
+- For a comparison, Claude writes one file in a temporary folder outside your project. It stays there until you delete the folder.
+- For a test, Claude writes a list of questions and a test in your project. They stay there until you delete them. In a public repository, anyone can read them.
 - What you share with Claude is handled under your own agreement with Anthropic, not by Memora.
 
-## What happens when the check runs
+## What happens when you run it
 
-memora-checks runs on your computer, or in your repository's GitHub Actions after you commit the workflows.
-
-- It calls your own search function. That function may send your questions to services that you already use, such as an embedding provider or a hosted index.
-- Comparing happens where it runs and makes no network call. Its code includes an optional usage metric that is switched off in this version and that no setting can switch on.
-- On GitHub, a second workflow writes the result as a comment on the pull request. The comment, the log and the files that the run keeps contain your questions and source names. They stay in your GitHub account. In a public repository, anyone can read them, and GitHub mails comments to people who follow the pull request.
+What you run calls your own search. It may send the questions to services that you already use, such as an embedding provider or a hosted index. Nothing goes to Memora.
 
 ## Children
 
