@@ -210,9 +210,10 @@ Do not commit actual customer data or evaluation records to this public reposito
 - [Framework examples: LangChain, LlamaIndex, Promptfoo, DeepEval](../examples/README.md) — Native synthetic examples verified for all four frameworks; see pinned versions and scope in examples.
 - [Vector store adapters: Qdrant, Chroma, Haystack](../examples/adapters/) — one function each, offline demos.
 - [`langchain-memora-checks`](../integrations/langchain/) — `compare_retrievers(before, after, questions, k=5)` for any retriever or chain; [how to install it](../integrations/langchain/).
-- [Standalone GitHub Action](https://github.com/danielfullsite/memora-action) · [GitHub Marketplace listing](https://github.com/marketplace/actions/memora-release-gate)
+- [GitHub Action that comments on each pull request](guides/github-action.md)
+- [Memora release gate](https://github.com/danielfullsite/memora-action), the earlier Action, which compares two files that you already have
 
-**Releases:** The standalone SDKs are available on npm and PyPI. The Action is listed on GitHub Marketplace as a prerelease; the separate [Action v0.2.0 prerelease](https://github.com/danielfullsite/memora-action/releases/tag/v0.2.0) adds ranked baseline/candidate comparison. Check the Action repository for its current instructions and pin a reviewed commit. Local paired retrieval checks do not certify agent performance in production.
+**Releases:** The standalone SDKs are available on npm and PyPI. The earlier Action, Memora release gate, is a prerelease; its [v0.2.0](https://github.com/danielfullsite/memora-action/releases/tag/v0.2.0) adds ranked baseline/candidate comparison. Check the Action repository for its current instructions and pin a reviewed commit. Local paired retrieval checks do not certify agent performance in production.
 
 Memora Checks is licensed under Apache-2.0. Memora Core and Cloud are proprietary and are not part of this public distribution. The local check tests retrieved IDs and abstention, not generated-answer quality, general AI safety or policy correctness.
 

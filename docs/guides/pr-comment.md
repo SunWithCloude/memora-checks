@@ -13,6 +13,8 @@ That is the comment for [this LanceDB upgrade](../../examples/lancedb-upgrade/RE
 
 ## Set it up
 
+Prefer not to install anything? [The GitHub Action](github-action.md) does the same from two short files. This is the way with more control:
+
 ```sh
 pip install memora-checks
 memora-checks init

@@ -58,6 +58,63 @@
 - **Text, JSON, CSV or HTML.** The HTML report is a single file you can open and share.
 - **Runs on your machine.** No dependencies, no account and no API key.
 
+## A comment on each pull request
+
+> ### 🔴 Memora: 2 of 10 search tests got worse
+> 8 still find their source.
+>
+> **Do you ship to Canada?**<br>
+> Before: `shipping.md` came 1st<br>
+> Now: nothing is found
+
+One comment per pull request, updated on each push, also for pull requests from forks. When nothing gets worse or better, only the green check. ([See it on a made-up shop](https://github.com/danielfullsite/memora-demo/pull/1))
+
+**From the GitHub website, with nothing to install.** For Python projects. Add these two files, and change `my_app.search:search` to your own search function.
+
+```yaml
+# .github/workflows/retrieval-check.yml
+name: Retrieval check
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: danielfullsite/memora-checks@v0.1.19
+        with:
+          search: my_app.search:search
+```
+
+```yaml
+# .github/workflows/memora-comment.yml
+name: Memora comment
+on:
+  workflow_run:
+    workflows: [Retrieval check]
+    types: [completed]
+permissions:
+  actions: read
+  pull-requests: write
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: danielfullsite/memora-checks@v0.1.19
+```
+
+It drafts the questions from the headings of your documents and compares each pull request with its target branch. Drafts never block a merge. [Options, permissions and limits](docs/guides/github-action.md)
+
+**From your computer**, if your search needs a client, a key or an index, or if you want to choose the questions first:
+
+```sh
+pip install memora-checks
+memora-checks init
+```
+
+It finds your search, drafts the questions and writes the workflows. [How it works](docs/guides/pr-comment.md)
+
 ## Installation
 
 ```sh
@@ -154,14 +211,6 @@ Already have result files? [Map your own JSON or JSONL fields](python/README.md#
 memora-checks before.json after.json --k 5 \
   --fields rows=results,id=query_id,relevant=gold,retrieved=ids
 ```
-
-## A comment on each pull request
-
-```sh
-memora-checks init
-```
-
-It finds your search, drafts the questions and writes the workflows. After you merge them, a pull request that breaks a question gets one comment that says which, with what the search found before and what it finds now. It also works for pull requests from forks. [How it works](docs/guides/pr-comment.md)
 
 ## Continuous integration
 
