@@ -1,0 +1,22 @@
+{
+ "refund window": [
+  "policy#1",
+  "faq#3",
+  "home#1"
+ ],
+ "export and audit log": [
+  "admin#2",
+  "admin#7",
+  "home#1"
+ ],
+ "late fee": [
+  "billing#4",
+  "policy#1",
+  "home#1"
+ ],
+ "api limits": [
+  "api#1",
+  "home#1",
+  "faq#3"
+ ]
+}
