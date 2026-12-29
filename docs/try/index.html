@@ -150,6 +150,7 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 <small id="feedback" role="status"></small>
 <div class="group" style="margin-top:12px">
   <button id="shareDemo"></button>
+  <a id="pilot" style="color:var(--pop)" href="https://github.com/danielfullsite/memora-checks/issues/159" target="_blank" rel="noopener noreferrer"></a>
   <a id="shareOutcome" style="color:var(--pop)" href="https://github.com/danielfullsite/memora-checks/issues/new?template=tried-it.yml" target="_blank" rel="noopener noreferrer"></a>
 </div>
 <small id="publicNote"></small>
@@ -374,9 +375,85 @@ const el = (tag, text, cls) => {
   return n;
 };
 const presets = [{title:["Booking · Synthetic example","Reservas · Ejemplo sintético"], files:sample}];
-// Extra public examples can be added in a local review copy.
-let language = location.hash === "#es" ? "es" : location.hash === "#en" ? "en" :
-  navigator.language.startsWith("es") ? "es" : "en";
+
+// Each synthetic row holds an ID, approved aliases, three rankings and an optional group.
+// Empty rankings mean no results. A private file never becomes a preset.
+function practice(slug,k,title,story,rows) {
+  const words = value => value ? value.split(" ") : [];
+  const files = [2,3,4].map(index => JSON.stringify(rows.map(row => ({
+    id:row[0], relevant:words(row[1]), retrieved:words(row[index]), group:row[5]
+  }))));
+  return {slug,k,title,story,files,sim:true};
+}
+presets.push(
+  practice("neighbors",10,["Nearest neighbors","Vecinos más cercanos"],
+    ["Does Q01 keep all ten expected neighbors after the search budget changes?","¿Conserva Q01 los diez vecinos esperados al cambiar el presupuesto de búsqueda?"], [
+      ["Q01","N101 N102 N103 N104 N105 N106 N107 N108 N109 N110","N101 N102 N103 N104 N105 N106 N107 N108 N109 N110","N101 N102 N103 N104 N105 N106 N107 N108 N109 X1","N101 N102 N103 N104 N105 N106 N107 N108 N109 N110"],
+      ["Q02","N201 N202 N203 N204 N205 N206 N207 N208 N209 N210","N201 N202 N203 N204 N205 N206 N207 N208 N209 X2","N201 N202 N203 N204 N205 N206 N207 N208 N209 N210","N201 N202 N203 N204 N205 N206 N207 N208 N209 N210"],
+      ["Q03","N301 N302 N303 N304 N305 N306 N307 N308 N309 N310","N301 N302 N303 N304 N305 N306 N307 N308 N309 N310","N301 N302 N303 N304 N305 N306 N307 N308 N309 N310","N301 N302 N303 N304 N305 N306 N307 N308 N309 N310"],
+    ]),
+  practice("passages",2,["Passages on one page","Pasajes de una misma página"],
+    ["A URL can stay the same while the setup passage drops out. Check the passage IDs.","La URL puede seguir igual aunque falte la sección de configuración. Revisa los identificadores de pasaje."], [
+      ["setup","P01","P01 P02 P03","P03 P02 P01","P01 P03 P02"],
+      ["example","P06","P04 P05 P06","P06 P04 P05","P06 P04 P05"],
+      ["install","P07","P07 P08 P09","P07 P08 P09","P07 P08 P09"],
+    ]),
+  practice("memory",3,["Memory budget","Límite de memoria"],
+    ["Does the project rule make it into the final context after trimming?","¿La regla del proyecto sigue en el contexto final después del recorte?"], [
+      ["project-rule","M02","M01 M02","M01","M02 M01"],
+      ["project-path","M08","M05 M06","M08 M05","M08 M05"],
+      ["format","M10","M10","M10","M10"],
+    ]),
+  practice("revision",1,["Policy revisions","Versiones de políticas"],
+    ["Birch revision 2 was already approved. Check whether the replay selects it.","La revisión 2 de Birch ya estaba aprobada. Comprueba qué versión eligió el sistema."], [
+      ["birch-hold","Birch-r2","Birch-r2","Birch-r1","Birch-r2"],
+      ["maple-hours","Maple-r1","","Maple-r1","Maple-r1"],
+      ["maple-renew","Maple-r1","Maple-r1","Maple-r1","Maple-r1"],
+    ]),
+  practice("documents",3,["Document reindex","Reindexación"],
+    ["The index and the guide are different documents. Which one lost its place?","El índice y la guía son documentos distintos. ¿Cuál perdió su lugar?"], [
+      ["manual-index","D1","D1 D2 D3","D2 D3 D4","D1 D3 D4"],
+      ["manual-guide","D6","D5 D7 D8","D6 D5 D8","D6 D5 D8"],
+      ["manual-cover","D9","D9 D7 D5","D9 D7 D5","D9 D7 D5"],
+    ]),
+  practice("pdf",5,["PDF page citations","Citas por página"],
+    ["A citation can point to the right PDF on the wrong page. Check the equation.","Una cita puede apuntar al PDF correcto en una página equivocada. Revisa la ecuación."], [
+      ["equation","DocA-p07","DocA-p07 DocA-p02 DocA-p01 DocB-p02 DocB-p03","DocA-p06 DocA-p02 DocA-p01 DocB-p02 DocB-p03","DocA-p07 DocA-p02 DocA-p01 DocB-p02 DocB-p03"],
+      ["table","DocB-p04","DocB-p01 DocB-p03 DocB-p05 DocA-p01 DocA-p02","DocB-p04 DocB-p03 DocB-p05 DocA-p01 DocA-p02","DocB-p04 DocB-p03 DocB-p05 DocA-p01 DocA-p02"],
+      ["appendix","DocA-p10","DocA-p10 DocA-p09 DocA-p08 DocB-p07 DocB-p06","DocA-p10 DocA-p09 DocA-p08 DocB-p07 DocB-p06","DocA-p10 DocA-p09 DocA-p08 DocB-p07 DocB-p06"],
+    ]),
+  practice("languages",2,["Hindi and English","Hindi e inglés"],
+    ["Look at English status and Hindi eligibility separately. The combined score hides a change.","Revisa el estado en inglés y los requisitos en hindi por separado. El promedio oculta un cambio."], [
+      ["en-eligibility","eligibility-v2","eligibility-v2 status form","eligibility-v2 status form","eligibility-v2 status form","en"],
+      ["en-status","status","form documents status","status form documents","status form documents","en"],
+      ["en-docs","documents form","documents form eligibility-v2","documents form eligibility-v2","documents form eligibility-v2","en"],
+      ["hi-eligibility","eligibility-v2","eligibility-v2 status form","eligibility-v1 form eligibility-v2","eligibility-v2 status form","hi"],
+      ["hi-status","status","status form documents","status form documents","status form documents","hi"],
+      ["hi-docs","documents form","documents form eligibility-v2","documents form eligibility-v2","documents form eligibility-v2","hi"],
+    ]),
+  practice("coverage",3,["Coverage threshold","Umbral de cobertura"],
+    ["Which passage disappears with the stricter filter? Check whether an existing gap was already present.","¿Qué pasaje desaparece con el filtro más estricto? Comprueba si el otro faltante ya existía."], [
+      ["coverage","part-A","part-A part-B","part-B","part-A part-B"],
+      ["match","part-C","part-D","part-C","part-C"],
+      ["stable","part-K","part-K","part-K","part-K"],
+      ["gap","part-E","","",""],
+    ]),
+  practice("hybrid",5,["Hybrid search","Búsqueda híbrida"],
+    ["Check descriptions and precise numbers separately. All filenames and rankings here are invented.","Revisa las descripciones y los números exactos por separado. Los nombres de archivo y las posiciones son ficticios."], [
+      ["description","F1","F1 F2","F2 F3 F4 F5 F6 F1","F2 F1"],
+      ["number","F7","F2 F3 F4 F5 F6 F7","F7 F2","F7 F2"],
+      ["stable","F9","F9 F8","F9 F8","F9 F8"],
+    ]),
+  practice("ranking",3,["Reordered memories","Memorias reordenadas"],
+    ["Compare the approved memory IDs before and after applying a second ranking pass.","Compara las memorias aprobadas antes y después de reordenar los resultados."], [
+      ["preference","pref-B","pref-B pref-A","pref-A pref-C pref-D pref-B","pref-B pref-A"],
+      ["project","project-X","project-Y","project-X","project-X"],
+      ["stable","note-1","note-1","note-1","note-1"],
+    ]),
+);
+const route = /^#(en|es)(?:\/([a-z-]+))?$/.exec(location.hash);
+const initial = Math.max(0,presets.findIndex(p => p.slug === route?.[2]));
+let language = route?.[1] || (navigator.language.startsWith("es") ? "es" : "en");
 const t = (en, es) => language === "es" ? es : en;
 let data, step, selected, view, generation = 0, manual = false;
 const fields = ["file0","file1","file2","k","confirm"];
@@ -500,6 +577,7 @@ function updateLabels() {
   put("compare",t("Compare locally","Comparar en local"));
   put("detail",t("Evidence by question","Evidencia por pregunta"));
   put("shareDemo",t("Copy public example link","Copiar enlace al ejemplo público"));
+  put("pilot",t("Request a free pilot on GitHub","Solicitar un piloto gratuito en GitHub"));
   put("shareOutcome",t("Optional feedback on GitHub","Opinión opcional en GitHub"));
   put("publicNote",t("The link contains only the example. GitHub comments are public. Leave out IDs and files.",
     "El enlace solo lleva al ejemplo. Los comentarios en GitHub son públicos. Omite identificadores y archivos."));
@@ -532,7 +610,7 @@ function renderStory(rows) {
   const isDemo = selected === 0;
   const preset = presets[selected];
   const names = runNames();
-  put("kind",preset?.sim ? t("Injected test","Fallo simulado") : selected === -1 ? t("Your results","Tus resultados")
+  put("kind",preset?.sim ? t("Simulated regression","Fallo simulado") : selected === -1 ? t("Your results","Tus resultados")
     : isDemo ? t("Synthetic example","Ejemplo sintético") : t("Public fixture","Casos públicos"));
   $("kind").className = "tag "+(preset?.sim ? "warning" : "info");
   put("badge","k = "+k+"  ·  "+runs[0].size+(runs[0].size===1?t(" question"," pregunta"):t(" questions"," preguntas")));
@@ -548,7 +626,11 @@ function renderStory(rows) {
   if (step===2 && !count && losses(fixed)) title=t("Losses remain against the reference","Persisten pérdidas frente a la referencia");
   let story = t("Questions with an existing gap","Preguntas con faltantes previos")+" · "+gap+". ";
   if (step === 2) story += t("Regressions against the original reference","Regresiones frente a la referencia original")+" · "+losses(fixed)+". ";
-  if (preset?.story) story += t(...preset.story);
+  if (preset?.story && step === 1) {
+    story += t(...preset.story);
+    if (count === 1 && r.recall_before === r.recall_after)
+      title = t("Same score. One question lost a source.","Mismo promedio. Una pregunta perdió una fuente.");
+  }
   if (data.story) story += t(...data.story);
   if (isDemo && step === 1) {
     title = t("Same score. One lost policy.","Mismo promedio. Una política perdida.");
@@ -675,11 +757,13 @@ function show(index) {
 function choosePreset() {
   generation++;
   for (const id of fields.slice(0,3)) $(id).value="";
-  $("confirm").checked=false;$("k").value="3";
+  $("confirm").checked=false;
   clearManual();
   selected=Number($("scenario").value || "0");
   if (selected === -1) selected=0;
-  data=create(presets[selected].files,3);
+  const {files,k=3}=presets[selected];
+  $("k").value=String(k);
+  data=create(files,k);
   show(1);
 }
 const aliases = ["approved","before","after","again"];
@@ -818,8 +902,9 @@ for (const id of fields) $(id)[id==="k"?"oninput":"onchange"]=()=>{
 for (const id of ["en","es"]) $(id).onclick=()=>{language=id;put("feedback","");put("err","");render()};
 $("shareDemo").onclick=async()=>{
   // Never share the current URL, query string, saved pair or user data.
+  const suffix = presets[selected]?.slug ? "/" + presets[selected].slug : "";
   const url = location.origin === "https://danielfullsite.github.io" && location.pathname === "/memora-checks/try/"
-    ? "https://danielfullsite.github.io/memora-checks/try/#" + language
+    ? "https://danielfullsite.github.io/memora-checks/try/#" + language + suffix
     : "https://github.com/danielfullsite/memora-checks/tree/main/examples/two-updates";
   try {
     await navigator.clipboard.writeText(url);
@@ -833,7 +918,8 @@ $("one").onclick=()=>openPicker(true);
 $("scenario").onchange=choosePreset;
 $("action").onchange=$("reason").onchange=enableDecision;
 $("compare").onclick=compareFiles;
-$("scenario").replaceChildren(new Option("","0"));
+$("scenario").replaceChildren(new Option("",String(initial)));
+$("scenario").value=String(initial);
 choosePreset();
 </script>
 </html>
