@@ -18,7 +18,7 @@ jobs:
   retrieval:
     runs-on: ubuntu-latest
     steps:
-      - uses: danielfullsite/memora-checks@v0.1.20
+      - uses: danielfullsite/memora-checks@v0.1.21
         with:
           search: my_app.search:search
 ```
@@ -38,7 +38,7 @@ jobs:
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: danielfullsite/memora-checks@v0.1.20
+      - uses: danielfullsite/memora-checks@v0.1.21
 ```
 
 The pull request that adds them already runs the check. The comments start with the next one, once both files are on your default branch.
@@ -69,7 +69,7 @@ It writes the `retrieval-check` folder and the two workflows. Commit them and yo
 If your own tests write a file with what each version found, give both files and nothing of yours is run:
 
 ```yaml
-      - uses: danielfullsite/memora-checks@v0.1.20
+      - uses: danielfullsite/memora-checks@v0.1.21
         with:
           before: before.jsonl
           after: after.jsonl
@@ -102,7 +102,7 @@ Put `tests` in both files, if you use it. To choose a Python version, add `actio
 - **Paid models.** The drafts can call your search more than 70 times on each run, or up to 500 when your tests already label 100 questions. With a committed folder it is about once per question and version.
 - **What it looks at.** Which source the search finds, not whether the answer is right.
 - **Privacy.** Everyone who can read the repository can read the comment and the page of the run. `numbers: true` keeps the names out of the comment and of the mail that GitHub sends about it, not out of that page.
-- **Pin it.** `@v0.1.20` is a fixed version. For more certainty, use the full commit of the [release](https://github.com/danielfullsite/memora-checks/releases) instead.
+- **Pin it.** `@v0.1.21` is a fixed version. For more certainty, use the full commit of the [release](https://github.com/danielfullsite/memora-checks/releases) instead.
 
 ## Take it out
 

@@ -423,7 +423,7 @@ def judge(tree: Tree, fault: dict, package: str, places: list[dict], releases: l
         return say(FINE, f"This version is older than {spec['since']}." + (
             f" When you move to {spec['since']} or later, make the text index again ({later[0]['file']}:{later[0]['line']})." if later else ""))
     used = usage(tree, fault, engine)
-    makes = sorted((x for x in used["makes"] if not x["off"]), 
+    makes = sorted((x for x in used["makes"] if not x["off"]),
                    key=lambda x: (x["again"], bool(re.search(r"(^|/)(scripts?|tools)/|(check|probe|bench|demo)[^/]*$", x["file"]))))  # First the ones that keep an old index.
     if used["makes"] and not makes:
         first = used["makes"][0]
