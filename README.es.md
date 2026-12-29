@@ -33,6 +33,19 @@
   <a href="README.md">English</a> · Español · <a href="README.pt-BR.md">Português</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
+<details>
+<summary>Prueba un cambio en tu aplicación · piloto gratuito</summary>
+
+¿Ya tienes resultados de dos versiones de tu buscador? [Abre la demo](https://danielfullsite.github.io/memora-checks/try/#es) y elige **Probar una pregunta**. No necesitas instalar nada ni repetir las búsquedas.
+
+1. Elige una pregunta y una fuente verificada. Usa el mismo alias para cada documento en ambas versiones.
+2. Escribe las dos listas en orden y ajusta `k` al número de resultados que usa tu aplicación. Por ejemplo, con `k = 2`, la fuente `D2` queda fuera cuando `D2 D1 D3` cambia a `D1 D3 D2`.
+3. Confirma el método y elige **Comparar en local**. Usa **Guardar par con identificadores** para revisar el siguiente cambio. Conserva ese archivo en privado.
+
+¿Quieres ayuda con dos cambios? [Solicita el piloto gratuito](https://github.com/danielfullsite/memora-checks/issues/159) indicando solo el flujo, el rol de quien revisa y una posible semana de inicio. Omite preguntas, archivos e identificadores.
+
+</details>
+
 <p align="center">
   <a href="examples/lancedb-upgrade/README.md">
     <picture>

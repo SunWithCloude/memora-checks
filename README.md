@@ -33,6 +33,19 @@
   English · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
+<details>
+<summary>Check one change in your own app · free pilot</summary>
+
+Already have search results from two versions? [Open the demo](https://danielfullsite.github.io/memora-checks/try/#en) and choose **Try one question**. No install or new searches needed.
+
+1. Pick one question and a verified source. Give each document the same alias in both runs.
+2. Enter the rankings and set `k` to the number of results your app uses. For example, with `k = 2`, source `D2` drops out when `D2 D1 D3` becomes `D1 D3 D2`.
+3. Confirm the method and choose **Compare locally**. Use **Save pair with IDs** to check the next update. Keep that file private.
+
+Want help with two changes? [Request a free pilot](https://github.com/danielfullsite/memora-checks/issues/159) with just your workflow, reviewer role and possible start week. Leave out questions, files and IDs.
+
+</details>
+
 <p align="center">
   <a href="examples/lancedb-upgrade/README.md">
     <picture>
