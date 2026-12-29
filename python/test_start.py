@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from memora_checks import comment
 from memora_checks.start import _belongs, _name, read_ids, read_sources
 
 HERE = Path(__file__).resolve().parent
@@ -340,6 +341,87 @@ def get_retriever():
         self.go("run", "--accept")
         self.assertTrue(self.go("run").rstrip().endswith("4 questions, all confirmed."))
         self.assertIn("This check only watches", self.go("run", "--report-only"))
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=self.root, check=True, capture_output=True, text=True).stdout
+
+    def pull(self, files, code=0, base="main", *more):
+        """The check of a pull request with these files (None deletes one), in the test merge that GitHub makes. Returns its report."""
+        self.git("checkout", "-q", "-B", "change", base)
+        for name, text in files.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.unlink() if text is None else path.write_text(text, encoding="utf8")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change")
+        self.git("checkout", "-q", "-B", "merge", base)
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "change")
+        self.said = self.go("run", "--pr-comment", str(self.root.parent / "report.json"), *more, code=code, GITHUB_BASE_REF="main")
+        self.git("checkout", "-q", "main")
+        return comment.read(self.root.parent / "report.json")
+
+    def test_what_broke_once_can_be_watched_for_good(self):
+        self.make({"find.py": SEARCH, ".gitignore": "__pycache__/\n", **DOCS})
+        self.init()
+        self.git("add", "-A")
+        self.git("commit", "-qm", "app")
+        gone = {"docs/returns.md": "Moved.\n"}
+        made = self.pull(gone)  # A draft that breaks does not stop the change, and nothing keeps it.
+        self.assertEqual((made["passes"], made["why"]), (True, "drafts"))
+        offer = next(one for one in made["offers"] if one["question"] == "Returns: Refund window")
+        self.assertEqual(offer["state"], "lost")
+
+        name, text = comment.watch_file(offer["question"], offer["expected"], False, "broke", 12, "2027-01-05")
+        name = f"retrieval-check/watched/{name}"
+        made = self.pull({name: text})  # Watching it changes nothing else.
+        self.assertEqual((made["passes"], made["tests"], made["relabeled"], made["watched"], made["counts"]["broken"]), (True, "same", 0, 1, 0))
+        self.git("merge", "-q", "change")
+        made = self.pull(gone, code=1)
+        self.assertEqual((made["passes"], made["confirmed"], made["broken"][0]["again"]), (False, [1, 1], {"because": "broke", "pull": 12}))
+        self.assertIn("(broke before, in pull request 12)", self.said)
+        self.assertIn("1 broke once and is watched for good.", self.said)
+
+        made = self.pull({**gone, name: None})  # Taking it out is allowed, and is told.
+        self.assertEqual((made["passes"], made["counts"]["accepted"], made["removed"], made["relabeled"]), (True, 1, 1, 0))
+        made = self.pull({**gone, name: text.replace("docs/returns.md", "docs/billing.md")})  # So is changing what it expects.
+        self.assertEqual((made["counts"]["accepted"], made["relabeled"]), (1, 1))
+        self.pull({name: "{}"}, code=2)
+        self.assertIn(f"{name} needs", self.said)
+        made = self.pull({**gone, "retrieval-check/questions.json": json.dumps({"questions": [{"question": "Delivery times?", "expected": ["docs/shipping.md"]}]})}, code=1)
+        self.assertIn(offer["question"], [row["question"] for row in made["broken"]])  # It does not depend on the drafts.
+        made = self.pull(gone, 0, "main", "--report-only")
+        self.assertEqual((made["passes"], made["offers"]), (True, []))
+
+    def test_with_questions_that_are_not_kept_only_a_watched_one_can_fail(self):
+        self.make({"find.py": SEARCH, ".gitignore": "__pycache__/\n", **DOCS})
+        self.init()
+        name, text = comment.watch_file("Returns: Refund window", ["docs/returns.md"], False, "broke", 3, "2027-01-05")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "app")
+        gone = {"docs/returns.md": "Moved.\n"}
+        self.assertEqual(self.pull(gone, 0, "main", "--not-kept")["why"], "told")
+        self.make({f"retrieval-check/watched/{name}": text}, git=False)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "watch")
+        made = self.pull(gone, 1, "main", "--not-kept")
+        self.assertEqual((made["passes"], made["kept"], made["confirmed"]), (False, False, [1, 1]))
+        self.assertIn("4 questions: 1 watched for good, 3 not in the repository yet, so those can't fail this check.\nFAILED: 1 watched and 1 of the others got worse.", self.said)
+        self.assertTrue(self.pull({"docs/billing.md": "Moved.\n"}, 0, "main", "--not-kept")["passes"])
+
+    def test_run_watch_keeps_what_got_worse(self):
+        self.make({"find.py": SEARCH, **DOCS})
+        self.init()
+        self.assertIn("Nothing to watch", self.go("run", "--watch"))
+        text = (self.root / "docs/returns.md").read_text(encoding="utf8")
+        (self.root / "docs/returns.md").write_text("Moved.\n", encoding="utf8")
+        self.assertIn("To watch them for good: memora-checks run --watch", self.go("run"))
+        self.go("run", "--watch")
+        self.assertEqual(len(list((self.root / "retrieval-check/watched").glob("*.json"))), 2)
+        self.assertIn("FAILED: 2 confirmed questions got worse", self.go("run", code=1))
+        (self.root / "docs/returns.md").write_text(text, encoding="utf8")
+        self.assertIn("2 broke once and are watched for good.", self.go("run"))
+        shutil.rmtree(self.root / ".github")
+        self.go("init")  # The clean copy takes the watched questions too.
 
     def test_questions_written_in_their_python_tests_or_a_table(self):
         pairs = [("refund window", "docs/returns.md"), ("download an invoice", "docs/billing.md"), ("delivery times", "docs/shipping.md")]

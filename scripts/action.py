@@ -193,15 +193,19 @@ def check() -> int:
         if git(top, "worktree", "add", "--quiet", "--detach", str(before), "HEAD^1") is None:
             raise Stop("The target branch could not be checked out next to this change.")
         (before / folder).mkdir(parents=True, exist_ok=True)
+        # Without a search of its own, the folder is not there or holds only the questions that somebody chose to watch.
+        fresh = not any((ours / name).exists() for name in ("search.py", "questions.json"))
         if (ours / "search.py").exists():
             tests += documents(ours, top / folder, tests)
+        if not ours.exists():
+            shutil.rmtree(before / folder / FOLDER / start.WATCHED, ignore_errors=True)  # The pull request stops watching them.
         bring([FOLDER, *tests] if ours.exists() else tests, top / folder, before / folder)
         print("\nThe target branch")
         side = Side(before, folder, place / "venv-before", tools)
-        if not ours.exists():
+        if fresh:
             draft(side)
             kept = ["--not-kept"]  # Nobody has added these questions to the repository, so none of them blocks a merge.
-            shutil.copytree(before / folder / FOLDER, ours)
+            shutil.copytree(before / folder / FOLDER, ours, dirs_exist_ok=True)
             show_drafts(ours)
             used = documents(ours, top / folder, tests)
             bring(used, top / folder, before / folder)

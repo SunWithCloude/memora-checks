@@ -48,7 +48,7 @@ It reads your code without running it and lists the functions that look like you
 - `.github/workflows/memora-comment.yml`: writes the result as [one comment on the pull request](../docs/guides/pr-comment.md). Leave it out with `--no-comment`.
 - `.github/workflows/retrieval-check.yml`: runs `memora-checks run` on every change. It is written only after the check works in a clean copy with nothing but the files that git keeps.
 
-From then on every pull request names the questions that lost their source. A draft is named and does not fail the check. A question you checked does. The last line says how many of each there are, and `NOT STOPPED` when something got worse and passed. When the change is meant, save the new results with `memora-checks run --accept`.
+From then on every pull request names the questions that lost their source. A draft is named and does not fail the check. A question you checked does. The last line says how many of each there are, and `NOT STOPPED` when something got worse and passed. When the change is meant, save the new results with `memora-checks run --accept`. When a draft that breaks does matter, the comment has a link that [watches it for good](https://github.com/danielfullsite/memora-checks/blob/main/docs/guides/pr-comment.md#watch-for-good-what-broke-once), and so does `memora-checks run --watch`.
 
 - **TypeScript or JavaScript:** use the [npm package](../javascript/README.md#set-it-up-in-your-own-project).
 - **It picked the wrong function, or none:** choose another from the list, or name yours with `memora-checks init --search my_app.rag:search`

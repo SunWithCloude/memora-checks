@@ -5,6 +5,7 @@ import re
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -73,7 +74,7 @@ class Reports(unittest.TestCase):
 
     def test_a_report_of_an_older_version_is_still_read(self):
         made = json.loads(json.dumps(report(OLD, OLD)))
-        for name in ("confirmed", "watching", "kept"):
+        for name in ("confirmed", "watching", "kept", "offers", "watched", "place"):
             del made[name]
         said = comment.render(comment.check({**made, "drafts": 2}))
         self.assertIn("🟢 Memora: none of the 4", said)
@@ -352,6 +353,114 @@ class Publishing(unittest.TestCase):
         said = comment.render(report(accepted={"refunds?"}))
         self.assertIn("🟠 Memora: 1 of 4 search tests got worse, and this pull request accepts it", said)
         self.assertNotIn("🔴", said)
+
+
+DRAFTS = [{key: (*row[:3], "draft") for key, row in run.items()} for run in (OLD, NEW)]
+
+
+def links(said):
+    """The files that the links of a comment would make: {name: content}."""
+    found = [urllib.parse.urlparse(url) for url in re.findall(r"\]\((https://github\.com/o/r/new/[^)]*)\)", said)]
+    return [(url.path, *(urllib.parse.parse_qs(url.query)[name][0] for name in ("filename", "value"))) for url in found]
+
+
+class WatchForGood(unittest.TestCase):
+    """What broke once can be watched for good, with one link and nothing to write."""
+
+    def publish(self, made, comments=(), head=None, files=(), **run):
+        api = GitHub(comments=comments, files=files)
+        api.pull["head"] |= {"ref": "new/search (2)"} | (head or {})
+        api.pull["head"]["repo"] |= {"full_name": "o/r"} if head is None else {"full_name": "ana/r"}
+        api.pull["base"] = {"ref": "main"}
+        comment.publish(api, "o/r", {**RUN, "conclusion": "success", "created_at": "2027-01-05T10:00:00Z", **run}, comment.check(json.loads(json.dumps(made))))
+        return api.writes[0][2] if api.writes else ""
+
+    def test_a_draft_that_breaks_comes_with_the_file_that_watches_it(self):
+        said = self.publish(report(*DRAFTS, offer=True, place="apps/api/"))
+        self.assertIn("Should it always find <code>r&#46;md</code>? [Watch it for good](", said)
+        [(path, name, text)] = links(said)
+        self.assertEqual(path, "/o/r/new/new/search%20%282%29")
+        self.assertRegex(name, r"^apps/api/retrieval-check/watched/refunds-[0-9a-f]{12}\.json$")
+        self.assertEqual(json.loads(text), {"question": "refunds?", "expected": ["r.md"], "watched": {"because": "broke", "pull": 7, "on": "2027-01-05"}})
+        self.assertNotIn("without its <code>draft</code> line", said)
+        self.assertEqual(links(self.publish(report(*DRAFTS, offer=True), head={}))[0][0], "/o/r/new/main")  # From a fork.
+
+    def test_when_it_comes_back_the_same_comment_remembers(self):
+        broke = self.publish(report(*DRAFTS, offer=True))
+        fine = report(DRAFTS[0], DRAFTS[0], offer=True)
+        self.assertEqual(links(self.publish(fine, [OURS])), [])  # Nothing broke here before, so there is nothing to offer.
+        said = self.publish(fine, [{**OURS, "body": broke}])
+        self.assertIn("**1 question broke here and came back.**", said)
+        self.assertEqual(len(links(said)), 1)
+        crashed = self.publish(comment.failed("crashed"), [{**OURS, "body": said}])
+        self.assertEqual(len(links(self.publish(fine, [{**OURS, "body": crashed}]))), 1)  # It still knows after a push that could not be checked.
+        self.assertEqual(self.publish(fine, [{**OURS, "body": broke, "user": {"login": "someone"}}]), "")
+
+    def test_a_pull_request_that_fixes_one_can_watch_it(self):
+        said = self.publish(report(*reversed(DRAFTS), offer=True))
+        self.assertIn("**This pull request fixes 1 question.**", said)
+        self.assertEqual(json.loads(links(said)[0][2])["watched"]["because"], "fixed")
+        self.assertEqual(links(self.publish(report(*reversed(DRAFTS), offer=True, saved=True))), [])  # The saved results still say it is missing.
+
+    def test_the_next_time_it_says_that_it_broke_before(self):
+        watched = {"refunds?": {"because": "broke", "pull": 12}}
+        old, new = ({**run, "refunds?": (*run["refunds?"][:3], None)} for run in DRAFTS)
+        made = report(old, new, offer=True, watched=watched)
+        self.assertEqual((made["passes"], made["offers"][0]["question"]), (False, "invoice?"))
+        said = self.publish(made, conclusion="failure")
+        self.assertIn("**refunds?** · broke before, in pull request 12<br>", said)
+        self.assertIn("1 broke once and is watched for good.", said)
+        here = report(old, new, watched={"refunds?": {"because": "broke", "pull": 7}})
+        self.assertNotIn("broke before", self.publish(here, conclusion="failure"))  # It was watched from this same pull request.
+        self.assertIn("ya se había roto, en el pull request 12", comment.render(made, lang="es"))
+
+    def test_with_nothing_else_in_the_repository_only_the_watched_one_can_fail(self):
+        for watched, passes in (({"refunds?": {"because": "broke", "pull": 0}}, False), ({"invoice?": {"because": "broke", "pull": 0}}, True)):
+            made = report(kept=False, watched=watched, offer=True)
+            self.assertEqual((made["passes"], made["confirmed"][1], made["watching"]), (passes, 1, False))
+            said = comment.render(comment.check(made))
+            self.assertIn(f"Watched for good: {int(not passes)} of 1 got worse. The other 3 are not in the repository yet", said)
+            self.assertEqual("did not stop it" in said, passes)
+
+    def test_what_is_not_offered(self):
+        for made in (report(offer=True), report(*DRAFTS), report(*DRAFTS, offer=True, numbers=True), report(*DRAFTS, offer=True, place="../x/")):
+            self.assertEqual((made["offers"], made["place"]), ([], ""))
+        long = [{"?" * 301: row for row in [run["refunds?"]]} for run in DRAFTS]  # The report cuts it, so a file would not say the same.
+        self.assertEqual(report(*long, offer=True)["offers"], [])
+        many = [{f"{n}" + "é" * 290: (["s" * 250], ["s" * 250] * hit + ["x"], False, "draft") for n in range(300)} for hit in (1, 0)]
+        made = report(*many, 1, offer=True)
+        self.assertEqual(len(made["offers"]), comment.OFFERS)
+        self.assertLess(len(json.dumps(made, ensure_ascii=False).encode()), comment.MAX_BYTES)
+        self.assertLess(len(self.publish(made)), 65536)
+
+    def test_text_from_a_stranger_stays_inside_the_link(self):
+        bad = "x](https://e.example) @octocat </a>\n&filename=.github/workflows/a.yml"
+        runs = [{bad: (["r)[a](b"], *run["refunds?"][1:2], False, "draft")} for run in DRAFTS]
+        runs[0][bad] = (["r)[a](b"], ["r)[a](b"], False, "draft")
+        said = self.publish(report(*runs, offer=True))
+        [(path, name, text)] = links(said)
+        self.assertRegex(name, r"^retrieval-check/watched/[a-z0-9-]+\.json$")
+        self.assertEqual(json.loads(text)["question"], bad)
+        self.assertNotIn("e.example)", re.sub(r"\]\(https://github\.com/o/r/new/[^)]*\)", "", said))
+        good = report(*DRAFTS, offer=True)
+        for path, value in ((("offers", 0, "state"), "sure"), (("offers", 0, "expected"), []), (("offers", 0, "question"), "a" * 301), (("offers",), "x"),
+                            (("place",), "../"), (("place",), ".github/"), (("place",), "/etc/"), (("watched",), 9), (("broken", 0, "again"), {"because": "<b>", "pull": 1}),
+                            (("broken", 0, "again"), {"because": "broke", "pull": "1"})):
+            wrong = copy.deepcopy(good)
+            at = wrong
+            for step in path[:-1]:
+                at = at[step]
+            at[path[-1]] = value
+            with self.assertRaises(comment.Refused, msg=path):
+                comment.check(wrong)
+
+    def test_a_question_added_to_be_watched_is_not_a_change_to_look_at_twice(self):
+        for status, warned in (("added", False), ("modified", True), ("removed", True)):
+            api = GitHub()
+            api.pages = lambda path, most, status=status: ([{"filename": "retrieval-check/watched/a-1.json", "status": status}] if "/files" in path
+                                                           else [] if "/comments" in path else [api.pull])
+            comment.publish(api, "o/r", RUN, report())
+            self.assertEqual("edits the check itself" in api.writes[0][2], warned, status)
 
 
 class Command(unittest.TestCase):

@@ -26,11 +26,13 @@ import tempfile
 import traceback
 import warnings
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 from . import __version__, comment, ranked
 
 FOLDER = "retrieval-check"
+WATCHED = "watched"  # Inside FOLDER: one file for each question that broke once and that somebody chose to watch for good.
 WORKFLOW = ".github/workflows/retrieval-check.yml"
 POSTER = ".github/workflows/memora-comment.yml"
 SKIP = {"node_modules", "venv", ".venv", "env", "site-packages", "dist", "build", "__pycache__", ".git", FOLDER}
@@ -947,6 +949,34 @@ def _fine(item: dict) -> bool:
         bool(item["expected"]) != (item.get("abstain") is True))
 
 
+def _watched(files: list[tuple[str, str]]) -> list[dict]:
+    """The questions that somebody chose to watch for good, one in each file."""
+    found = []
+    for name, text in files:
+        try:
+            item = json.loads(text)
+            if not _fine(item):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise Stop(f'{FOLDER}/{WATCHED}/{name} needs {{"question": "...", "expected": ["source"]}}. Correct it, or delete it to '
+                       "stop watching that question.") from None
+        why = item.get("watched") if isinstance(item.get("watched"), dict) else {}
+        pull = why.get("pull") if type(why.get("pull")) is int and 0 < why["pull"] < 10**9 else 0
+        found.append({"question": item["question"], "expected": item["expected"], **({"abstain": True} if item.get("abstain") else {}),
+                      "watched": {"because": "fixed" if why.get("because") == "fixed" else "broke", "pull": pull}})
+    return found
+
+
+def _joined(items: list[dict], watched: list[dict]) -> list[dict]:
+    """A question that is watched takes the place of its draft."""
+    left = {item["question"]: item for item in watched}
+    return [left.pop(item["question"], item) for item in items] + [*left.values()]
+
+
+def _watched_files(folder: Path) -> list[Path]:
+    return sorted(path for path in (folder / WATCHED).glob("*.json") if path.is_file())
+
+
 def _questions(folder: Path) -> list[dict]:
     path = folder / "questions.json"
     try:
@@ -959,7 +989,7 @@ def _questions(folder: Path) -> list[dict]:
     except (ValueError, KeyError, TypeError):
         raise Stop(f'{FOLDER}/questions.json needs a list of {{"question": "...", "expected": ["source"]}}. For a question that '
                    'should find nothing: "expected": [], "abstain": true.') from None
-    return items
+    return _joined(items, _watched([(path.name, path.read_text(encoding="utf8")) for path in _watched_files(folder)]))
 
 
 # --- The workflow -----------------------------------------------------------------------------------------------------
@@ -1140,7 +1170,7 @@ jobs:
 def _clean_copy(root: Path, top: Path, build: str | None, secrets: list[str]) -> str | None:
     """Run the check where only the files that git keeps exist, as a build machine would. Returns what went wrong."""
     with tempfile.TemporaryDirectory(prefix="memora-") as place:
-        for path in _files(top, links=True) + [root / FOLDER / name for name in ("search.py", "questions.json", "baseline.jsonl")]:
+        for path in _files(top, links=True) + [root / FOLDER / name for name in ("search.py", "questions.json", "baseline.jsonl")] + _watched_files(root / FOLDER):
             to = Path(place) / path.relative_to(top)
             to.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, to, follow_symlinks=False)
@@ -1519,10 +1549,14 @@ def _old_questions(at: str) -> list[dict]:
     if not os.environ.get("GITHUB_BASE_REF") or at != "HEAD" and _git(here, "rev-parse", "--verify", "--quiet", "HEAD^2") is None:
         return []
     try:
-        items = json.loads(_git(here, "show", f"{at}:./{FOLDER}/questions.json") or "{}")["questions"]
-        return [item for item in items if _fine(item)]
+        items = [item for item in json.loads(_git(here, "show", f"{at}:./{FOLDER}/questions.json") or "{}")["questions"] if _fine(item)]
     except (ValueError, KeyError, TypeError):
-        return []
+        items = []
+    names = [name for name in (_git(here, "ls-tree", "-r", "-z", "--name-only", at, f"{FOLDER}/{WATCHED}/") or "").split("\0") if name.endswith(".json")]
+    try:
+        return _joined(items, _watched([(Path(name).name, _git(here, "show", f"{at}:./{name}") or "") for name in names]))
+    except Stop:  # A file that was already wrong there. This pull request may be what corrects it.
+        return items
 
 
 def _what_changed(tests: list[str]) -> str:
@@ -1532,7 +1566,7 @@ def _what_changed(tests: list[str]) -> str:
         return "no"
     names = lambda *paths: set((_git(here, "diff", "--name-only", "-z", "HEAD^1", "HEAD", *paths) or "").split("\0")) - {""}  # noqa: E731
     # A new question or new saved results change nothing for the other questions.
-    aside = names("--", f"{FOLDER}/questions.json", f"{FOLDER}/baseline.jsonl")
+    aside = names("--", f"{FOLDER}/questions.json", f"{FOLDER}/baseline.jsonl", f"{FOLDER}/{WATCHED}")
     ours = names("--", FOLDER, *tests) - aside
     return "no" if not ours else "too" if names() - ours - aside else "only"
 
@@ -1578,12 +1612,16 @@ def _run(args: argparse.Namespace) -> int:
     sys.path.insert(0, str(Path.cwd()))
     module = _load(folder)
     questions, k = _questions(folder), args.k or getattr(module, "K", 5)
+    watched = {item["question"]: item["watched"] for item in questions if item.get("watched")}
+    # The ones that can't fail the check: drafts, and with --not-kept everything that somebody did not choose to watch.
+    loose = {item["question"] for item in questions if item.get("draft") or args.not_kept and not item.get("watched")}
     rows = _rows(module, questions)
     baseline = Path(args.against) if args.against else folder / "baseline.jsonl"
     today = {item["question"]: set(item["expected"]) for item in questions}
     # What is recorded is the target branch in a folder of its own. What is compared is the test merge, and the target is its first parent.
     old = _old_questions("HEAD" if args.record else "HEAD^1") if args.record or args.pr_comment else []
-    old = [item for item in old if set(item["expected"]) != today.get(item["question"])]
+    demoted = [item for item in old if item.get("watched") and item["question"] in loose and set(item["expected"]) == today[item["question"]]]
+    old = [item for item in old if set(item["expected"]) != today.get(item["question"])] + demoted
     if args.record:
         rows += _rows(module, [item for item in old if item["question"] not in today])
         Path(args.record).write_text(_lines(rows), encoding="utf8")
@@ -1604,14 +1642,18 @@ def _run(args: argparse.Namespace) -> int:
     report = "\n".join(line for line in ranked.text(result).splitlines() if not line.startswith("  group draft: "))
     for case in drafts:
         report = re.sub(rf"^  (WORSE|MIXED) {re.escape(case['id'])}: .*$", lambda line: f"{line[0]}   (draft)", report, flags=re.M)
+    for name, why in watched.items():
+        report = re.sub(rf"^  (WORSE|MIXED) {re.escape(name)}: .*$", lambda line: f"{line[0]}   ({_since(why)})", report, flags=re.M)
     if shaky:
         report += f"\n{len(shaky)} found their source again when asked twice more, so they are not counted as a failure: {', '.join(sorted(shaky)[:10])}"
     print(report)
     every, summary = f"````text\n{report}\n````", ""
     lost_now = [case for case in lost if case["id"] not in shaky]
     strict = os.environ.get("MEMORA_STRICT")
-    counted = [case for case in lost if case not in drafts and case["id"] not in shaky]
-    told = args.report_only or args.not_kept
+    counted = [case for case in lost if case["id"] not in shaky | loose]
+    told = args.report_only or args.not_kept and not watched
+    if args.watch:
+        return _watch_for_good(folder, [item for item in questions if item.get("draft") and item["question"] in {case["id"] for case in lost_now}])
     code = int(len(lost) > 0) if strict else int(len(counted) > args.max_lost and not told)
     if args.pr_comment:
         # Against the target branch and with its questions, so that new saved results or questions do not hide what changes.
@@ -1632,8 +1674,9 @@ def _run(args: argparse.Namespace) -> int:
             result = {**result, **{kind: [case for case in result[kind] if case["id"] not in retested] for kind in ("worse", "mixed")}}
         report = comment.summarize(before, after, result, shaky=shaky, numbers=args.numbers, saved=not args.against, accepted=accepted,
                                    retested=retested, tests=tests, resave=any(case["group"] != "draft" and case["id"] in still for case, _ in retested.values()),
-                                   removed=len(gone) + len(result["gone"]),
-                                   relabeled=len(old) - len(gone), max_lost=args.max_lost, strict=args.strict, report_only=told, kept=not args.not_kept)
+                                   removed=len(gone) + len(result["gone"]) + len(demoted),
+                                   relabeled=len(old) - len(gone) - len(demoted), max_lost=args.max_lost, strict=args.strict, report_only=told, kept=not args.not_kept,
+                                   watched=watched, offer=not args.report_only, place=(_git(Path.cwd(), "rev-parse", "--show-prefix") or "").strip())
         comment.write(args.pr_comment, report)
         if report["state"] == "failed":
             print(comment.WORDS["en"]["reasons"][report["reason"]], file=sys.stderr)
@@ -1643,7 +1686,7 @@ def _run(args: argparse.Namespace) -> int:
         summary = f"{said}\n\n<details><summary>Every number</summary>\n\n{every}\n\n</details>\n"
         if os.environ.get("GITHUB_ACTIONS") and not lost_now and not code:
             print(f"::notice title={said.partition(chr(10))[0].removeprefix('### ')}::{report['counts']['total']} questions were asked before and after this change")
-    verdict = _verdict(rows, lost_now, code, told)
+    verdict = _verdict(rows, lost_now, code, told, len(watched), not args.against, loose if args.not_kept and watched else None)
     print(verdict)
     summary = summary or f"## Questions that lost their source\n\n{comment.show(verdict)}\n\n{every}\n"
     if args.github_summary and os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -1655,20 +1698,47 @@ def _run(args: argparse.Namespace) -> int:
     return code
 
 
-def _verdict(rows: list[dict], lost: list[dict], code: int, told: bool) -> str:
+def _since(why: dict) -> str:
+    return ("fixed" if why["because"] == "fixed" else "broke") + " before" + (f", in pull request {why['pull']}" if why["pull"] else "")
+
+
+def _watch_for_good(folder: Path, items: list[dict]) -> int:
+    """run --watch: keep each draft that got worse now, one file for each. From then on, losing it fails the check."""
+    if not items:
+        print("Nothing to watch: no draft question got worse.")
+        return 0
+    print()
+    for item in items:
+        name, text = comment.watch_file(item["question"], item["expected"], bool(item.get("abstain")), "broke", 0, date.today().isoformat())
+        _write(folder / WATCHED / name, text, Path.cwd())
+    print(f"\nRead them: is that the source each one should always find? Delete the ones that don't matter and commit the rest.\n"
+          f"From then on, losing one fails this check. Today's results in {FOLDER}/baseline.jsonl do not change.")
+    return 0
+
+
+def _verdict(rows: list[dict], lost: list[dict], code: int, told: bool, watched: int = 0, here: bool = False,
+             loose: set[str] | None = None) -> str:
     """The last line of a run: what is confirmed, what is a draft, and whether what got worse stopped the change."""
     total, drafts = len(rows), sum(row.get("group") == "draft" for row in rows)
     said = (f"{total} questions, all confirmed." if not drafts else f"{total} questions, all drafts: nobody has confirmed one yet." if drafts == total
             else f"{total} questions: {total - drafts} confirmed, {drafts} drafts.")
     if total == 1:
         said = f"1 question, {'a draft: nobody has confirmed it yet' if drafts else 'confirmed'}."
+    if loose is not None:  # The questions of this run are not in the repository, except the watched ones.
+        soft = sum(case["id"] in loose for case in lost)
+        said = f"{total} questions: {watched} watched for good, {len(loose)} not in the repository yet, so those can't fail this check."
+        return said + (f"\nFAILED: {len(lost) - soft} watched and {soft} of the others got worse." if code and lost else "\nFAILED." if code else
+                       f"\nNOT STOPPED: {len(lost)} got worse and this check lets it pass." if lost else "")
+    if watched:
+        said += f" {watched} broke once and {'is' if watched == 1 else 'are'} watched for good."
     loose = sum(case["group"] == "draft" for case in lost)
     count = " and ".join(f"{n} {what}{'s' * (n != 1)}" for n, what in ((len(lost) - loose, "confirmed question"), (loose, "draft")) if n)
     if code:
         return f"{said}\nFAILED" + (f": {count} got worse." if lost else ".")
     if lost:
         return f"{said}\nNOT STOPPED: {count} got worse and this check lets it pass." + (
-            f" To make a draft count, read it in {FOLDER}/questions.json and take out its \"draft\" line." if loose and not told else "")
+            (" To watch them for good: memora-checks run --watch" if here else
+             f" To make a draft count, read it in {FOLDER}/questions.json and take out its \"draft\" line.") if loose and not told else "")
     return said + (" This check only watches: nothing here can stop a change." if told or drafts == total else "")
 
 
@@ -1709,6 +1779,7 @@ def main(argv: list[str]) -> int:
     one.add_argument("--count", type=int, help=f"how many questions to draft (default 12, or up to {OWN} that your own tests already label)")
     two = commands.add_parser("run", help="ask the questions again and name the ones that lost their source")
     two.add_argument("--accept", action="store_true", help="save the results of now as the ones to compare with")
+    two.add_argument("--watch", action="store_true", help="keep each draft that got worse now, so that losing it again fails the check")
     two.add_argument("--k", type=int, help="look at this many results instead of K in search.py")
     two.add_argument("--max-lost", type=int, default=0, help="checked questions allowed to lose their source (default 0)")
     two.add_argument("--report-only", action="store_true", help="name what got worse and never fail")

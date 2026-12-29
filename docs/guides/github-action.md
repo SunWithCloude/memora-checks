@@ -51,7 +51,7 @@ There are two files so that the code of a pull request never runs with permissio
 2. Takes the questions that [your own tests already label](pr-comment.md#your-own-tests), or drafts up to 12 from the headings of your Markdown documents, using the target branch.
 3. Asks both versions the same questions and compares the sources they find.
 
-Until you add the questions to your repository it only watches: a question that breaks is told, the check stays green, and the comment says that it did not stop it. The page of the run has the files, ready to copy into a `retrieval-check` folder. Once they are there, corrected and without their `draft` lines, a question that loses its source fails the check.
+Until you add the questions to your repository it only watches: a question that breaks is told, the check stays green, and the comment says that it did not stop it. Next to each one, [a link watches it for good](pr-comment.md#watch-for-good-what-broke-once): press **Commit changes** on the page it opens, and from then on losing that question fails the check. The page of the run has the files, ready to copy into a `retrieval-check` folder. Once they are there, corrected and without their `draft` lines, a question that loses its source fails the check.
 
 ## When it can't find or run your search
 

@@ -13,6 +13,14 @@ On `main`, not yet in a package.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
 
+## Next
+
+Python and the GitHub Action. npm stays at 0.1.17.
+
+- **Python and the GitHub Action:** what broke once can be [watched for good](docs/guides/pr-comment.md#watch-for-good-what-broke-once). Next to each draft that loses its source, the comment has a link that opens GitHub with a small file ready. Commit it and from then on losing that question fails the check, and the comment says in which pull request it broke before. When a pull request fixes what it broke, the same comment remembers it and offers the link again. Nothing is watched, and no check that passed can fail, until somebody adds one of those files.
+- **GitHub Action:** it works with nothing else in the repository. Only the watched questions can fail the check.
+- **Python:** `memora-checks run --watch` writes those files on your computer for the drafts that got worse.
+
 ## 0.1.21 (2026-12-29)
 
 Python and the GitHub Action. npm stays at 0.1.17.

@@ -65,6 +65,28 @@ A check that fails stops the merge only if your repository requires it: in **Set
 
 With saved results, a loss that passes would look like the fault of the next pull request. That is why it asks you to save them with `memora-checks run --accept`. With `--no-baseline` there is nothing to save.
 
+## Watch for good what broke once
+
+A question that nobody confirmed breaks, the comment names it, somebody fixes it, and three weeks later another change breaks it again. To make the second time different, the comment asks one thing next to each loss:
+
+> **Can I return a sale item?** · draft<br>
+> Before: `returns.md` came 1st<br>
+> Now: nothing is found<br>
+> Should it always find `returns.md`? **Watch it for good**
+
+The link opens GitHub's page for a new file with everything written. Press **Commit changes**, and that question fails the check whenever a change makes it lose its source. The next time, the comment also says when it broke before:
+
+> **Can I return a sale item?** · broke before, in pull request 12
+
+- **If the pull request fixes it,** the same comment remembers which questions broke in it and offers to watch them. It also offers the ones that the pull request finds for the first time, unless you keep saved results.
+- **Nothing is watched by itself.** Until somebody commits that file, a draft only tells. The link does not appear with `--report-only` or `--numbers`.
+- **Each one is a small file** in `retrieval-check/watched/`, with the question and the source. It stays the same when your documents, your drafts or their titles change. If the source moves or gets another name, change it in that file. To stop, delete the file. The comment of that pull request tells both.
+- **On your computer,** `memora-checks run --watch` writes the same files for the drafts that got worse. It needs saved results.
+- **Without a `retrieval-check` folder,** as with the two files of the [GitHub Action](github-action.md), it works too. The watched questions can fail the check and the rest only tell.
+- **From a fork,** the link adds the file to the branch that the pull request goes to.
+
+The files live in your repository. Memora receives nothing.
+
 ## Your own tests
 
 `init` and the GitHub Action take up to 100 questions that your tests already label. Those are confirmed: you wrote them. They read:
