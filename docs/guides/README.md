@@ -11,6 +11,7 @@ Each guide is the same five-step procedure applied to one kind of change. Pick t
 | Add or swap a reranker | [Test retrieval after adding a reranker](reranker-change.md) |
 | Show the result on each pull request, to the whole team | [A comment on each pull request](pr-comment.md) |
 | Add that comment from the GitHub website, with nothing to install | [The GitHub Action](github-action.md) |
+| Find out if a version you use has a known fault, with no questions | [Radar](radar.md) |
 | Move to another runtime, machine or quantization of the same model | [Test retrieval after changing the runtime](runtime-change.md) |
 
 The common procedure: freeze a set of questions with their expected source IDs, save what your search returns before the change, save it again after, and compare both files question by question. The comparison, not the average, tells you which questions broke.

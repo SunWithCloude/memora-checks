@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Memora Radar
+description: Says when your project uses a library version with a proved fault that makes your search lose documents. No questions, no account.
+author: Memora
+branding:
+  icon: aperture
+  color: purple
+inputs:
+  report-only:
+    description: Set it to true to only tell. A change that brings a fault never fails the check.
+    default: "false"
+  issues:
+    description: Set it to false to not open an issue when a new fault concerns your project.
+    default: "true"
+  working-directory:
+    description: The folder of your project, if it is not the root of the repository.
+    default: .
+runs:
+  using: composite
+  steps:
+    - id: radar
+      shell: bash
+      run: python3 -I "$GITHUB_ACTION_PATH/run.py" start
+    - if: steps.radar.outputs.checkout == 'true'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        # A pull request is compared with its target branch. Any other run needs to see which versions you used before.
+        fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+    - shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        RADAR_REPORT_ONLY: ${{ inputs.report-only }}
+        RADAR_ISSUES: ${{ inputs.issues }}
+        RADAR_FOLDER: ${{ inputs.working-directory }}
+      run: python3 -I "$GITHUB_ACTION_PATH/run.py" look

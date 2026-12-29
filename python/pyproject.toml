@@ -43,4 +43,4 @@ memora_checks = "memora_checks.pytest_plugin"
 packages = ["memora_checks", "memora_checks.adapters"]
 
 [tool.setuptools.package-data]
-memora_checks = ["py.typed", "memora-examples.json"]
+memora_checks = ["py.typed", "memora-examples.json", "faults.json"]

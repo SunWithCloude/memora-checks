@@ -100,6 +100,10 @@ def main(argv: list[str] | None = None) -> int:
         from . import start
 
         return start.main(argv)
+    if argv and argv[0] == "radar":
+        from . import radar
+
+        return radar.main(argv[1:])
     if argv and argv[0] == "comment":
         from . import comment
 

@@ -13,6 +13,13 @@ On `main`, not yet in a package.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
 
+## 0.1.21 (not published)
+
+Python and the GitHub Action. npm stays at 0.1.17.
+
+- **Python:** `memora-checks radar` says if a version that your project uses has a fault that the [Memora Radar](https://memora.services/radar) proved, whether it can happen in your project, and the fix. It needs no questions. `--index PATH` looks inside a LanceDB database without changing it. [Guide](docs/guides/radar.md)
+- **GitHub Action:** `danielfullsite/memora-checks/radar` runs it on each pull request, and opens one issue when a new fault concerns your project.
+
 ## 0.1.20 (2026-12-28)
 
 Python and the GitHub Action. npm stays at 0.1.17.

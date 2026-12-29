@@ -58,6 +58,16 @@
 - **Text, JSON, CSV or HTML.** The HTML report is a single file you can open and share.
 - **Runs on your machine.** No dependencies, no account and no API key.
 
+## Start here, with no questions
+
+```sh
+uvx memora-checks radar
+```
+
+It reads which versions your project uses and says if one has a fault that makes your search lose documents, whether it can happen in your project, and the fix. No account, no key, and nothing leaves your machine. The [list](https://memora.services/radar) is short: two proved faults, both in LanceDB, from 82 releases of five libraries.
+
+[Look inside your own database, or keep it on each pull request](docs/guides/radar.md)
+
 ## A comment on each pull request
 
 > ### 🔴 Memora: 2 of 10 search tests got worse

@@ -21,6 +21,14 @@ recall@2: 0.5 before, 0.5 after (2 questions)
   WORSE refund window?: lost returns-v2 (rank 1 -> rank 3)
 ```
 
+## Check your versions, with no questions
+
+```sh
+uvx memora-checks radar
+```
+
+It says if a version that your project uses has a fault that the [Memora Radar](https://memora.services/radar) proved, whether it can happen in your project, and the fix. Two faults for now, both in LanceDB. [Guide](../docs/guides/radar.md)
+
 ## Set it up in your own repository
 
 Run this once, from the folder where your app runs and in the same environment, so it can import your code:
