@@ -13,7 +13,7 @@ On `main`, not yet in a package.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
 
-## Next
+## 0.1.22 (2026-12-29)
 
 Python and the GitHub Action. npm stays at 0.1.17.
 
