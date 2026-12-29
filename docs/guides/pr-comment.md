@@ -20,6 +20,8 @@ pip install memora-checks
 memora-checks init
 ```
 
+If your project has a single search and all its code only reads files, `init` goes on by itself. If the search could cost money or change something, it says why, runs nothing and gives you the command that says yes.
+
 Read the draft questions, commit the files and merge them. The next pull request gets the first comment. For Python projects on GitHub.
 
 | Option of `init` | What it does |
@@ -38,8 +40,11 @@ Already have a workflow from an older version? Delete `.github/workflows/retriev
 - 🔴 A question lost its source because of the change. The title also says how many improved.
 - 🟠 A question lost its source and there is a reason to let it pass: many more improved, or the pull request accepts it by saving the new results, taking the question out or changing what it expects.
 - 🟢 None of the questions that were checked got worse. It says nothing about questions that are not in your list.
+- 🔵 Only watching. None got worse, and nothing here could have failed the check: every question is still a draft, or you asked only to be told.
 - 🟡 The search is not to blame, or nobody can tell: the tests changed, or a question gives a different result when it is asked twice more.
 - ⚪ Not checked. The app did not install, the check stopped or the index was empty. This is not a pass.
+
+Every comment says how many questions are confirmed, how many are drafts and how many of each got worse. When a loss passes, the title says **"and this check did not stop it"**. The confirmed ones come first.
 
 A question that already failed before the change is counted apart. The comment shows the first 3 losses with their before and now, and the next 10 in one line each. The page of the run names the rest.
 
@@ -54,7 +59,20 @@ A question that already failed before the change is counted apart. The comment s
 | Only the tests changed | Passes. With saved results, save the new ones in the same pull request |
 | The code and the tests changed, and it can't tell which one did it | Fails |
 
+GitHub shows a check that only watches as a green check in the list of the pull request, like any other that passes. The comment, the page of the run and the last line of `memora-checks run` are where it says that it only watched.
+
+A check that fails stops the merge only if your repository requires it: in **Settings > Rules > Rulesets**, turn on **Require status checks to pass** and add `retrieval`.
+
 With saved results, a loss that passes would look like the fault of the next pull request. That is why it asks you to save them with `memora-checks run --accept`. With `--no-baseline` there is nothing to save.
+
+## Your own tests
+
+`init` and the GitHub Action take up to 100 questions that your tests already label. Those are confirmed: you wrote them. They read:
+
+- JSON, JSON Lines and CSV files with a question and the source it should find, such as `question` and `expected_source`
+- Python tests: the cases of `pytest.mark.parametrize`, a list of dicts, or a list or dict that a loop takes apart into names such as `query, expected`
+
+They need at least 3 questions, and your search has to find the expected source of half of the first 8. Otherwise the names mean something else, and it drafts questions from your documents. Questions written one by one in an `assert`, or in YAML, are not read yet.
 
 ## When the tests change too
 

@@ -50,18 +50,20 @@ class Action(unittest.TestCase):
         self.assertEqual(self.run_it("check", **files, MEMORA_REPORT_ONLY="true").returncode, 0)
         told = comment.read(self.at / "memora-comment.json")
         self.assertEqual((told["passes"], told["why"], told["counts"]["broken"]), (True, "told", 1))
+        (self.at / "a.jsonl").write_text(BEFORE)
+        self.assertEqual(self.run_it("check", **files, MEMORA_REPORT_ONLY="true").returncode, 0)
+        self.assertIn("🔵 Memora is only watching: none of the 2 search tests got worse", (self.at / "summary").read_text(encoding="utf8"))
 
-    def test_questions_nobody_added_never_block_and_their_documents_are_a_test(self):
+    def test_the_documents_of_their_own_questions_are_a_test(self):
         code = ("import sys, json; sys.argv = ['x']; import importlib.util as u; from pathlib import Path\n"
                 f"spec = u.spec_from_file_location('action', {str(SCRIPT)!r}); action = u.module_from_spec(spec); spec.loader.exec_module(action)\n"
-                "here = Path.cwd(); action.not_yet(here / 'q.json')\n"
-                "print(json.dumps([json.loads((here / 'q.json').read_text()), action.documents(here, here, []), action.documents(here, here, ['set.json'])]))")
-        (self.at / "q.json").write_text('{"questions": [{"question": "a", "expected": ["b"]}]}')
+                "here = Path.cwd()\n"
+                "print(json.dumps([action.documents(here, here, []), action.documents(here, here, ['set.json'])]))")
         (self.at / "set.json").write_text("{}")
         (self.at / "search.py").write_text('DOCUMENTS = json.loads((ROOT / "set.json").read_text(encoding="utf8"))["notes"]\n')
         done = subprocess.run([sys.executable, "-I", "-c", code], cwd=self.at, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(json.loads(done.stdout), [{"questions": [{"question": "a", "expected": ["b"], "draft": True}]}, ["set.json"], []])
+        self.assertEqual(json.loads(done.stdout), [["set.json"], []])
 
     def test_what_stops_it_is_never_a_pass(self):
         for env in ({"MEMORA_BEFORE": "b.jsonl"}, {"MEMORA_BEFORE": "no", "MEMORA_AFTER": "no", "MEMORA_K": "2"}, {}):

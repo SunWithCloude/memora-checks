@@ -71,7 +71,7 @@ def _lost_row(name: str, case: dict, row: tuple, k: int, labels: dict, numbers: 
 def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None = None, numbers: bool = False, saved: bool = False,
               accepted: set[str] | None = None, retested: dict | None = None, tests: str = "same", removed: int | None = None,
               relabeled: int = 0, resave: bool = False, max_lost: int = 0, strict: bool = False, report_only: bool = False,
-              ways: dict[str, str] | None = None) -> dict:
+              ways: dict[str, str] | None = None, kept: bool = True) -> dict:
     """Sort every compared question into one group, so that the groups always add up to the total.
 
     before and after are runs as ranked.load returns them, asked with the same tests, so that only the code differs.
@@ -79,6 +79,7 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
     takes out. retested: {question: (case, row)} for the ones that only the new tests lose. tests: see TESTS.
     resave: the saved results still come from the old tests, so without new ones the next pull request would be blamed.
     ways: {id: question} when each question was asked in several ways. It counts once, in the worst of its groups.
+    kept: whether the questions are in the repository. Until then none of them blocks.
     """
     k, ways = result["k"], ways or {}
     shaky, accepted, retested = (shaky or set()) | set(result.get("unstable", [])), accepted or set(), retested or {}
@@ -105,7 +106,7 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
         asked.setdefault(ways.get(key, key), []).append((where, case, row, expected, group))
     counts = dict.fromkeys(COUNTS, 0)
     listed: dict[str, list] = {kind: [] for kind in COUNTS[2:]}  # Finding a source does not prove a right answer: of those, only how many.
-    sure = gained = 0  # Without the drafts: nobody has said yet that those matter.
+    sure = gained = known = 0  # Without the drafts: nobody has said yet that those matter.
     for number, (question, tries) in enumerate(asked.items(), 1):
         name = f"Q{number}" if numbers else _short(question)
         where = min((one[0] for one in tries), key=WORST.index)
@@ -113,9 +114,10 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
         confirmed = any(one[4] != "draft" for one in same)
         counts["total"] += 1
         counts[where] += 1
+        known += any(one[4] != "draft" for one in tries)
         sure += where == "broken" and confirmed
         gained += where == "improved" and confirmed
-        if where == "right" or len(listed[where]) >= NAMED:
+        if where == "right":
             continue
         _, case, row, expected, _ = same[0]
         labels = {source: ("" if source == ranked.HIT else f"S{order}" if numbers else _short(source))
@@ -126,6 +128,8 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
         return failed("no-labels")
     if not any(source is not None for row in after.values() for source in row[1]) and not all(row[2] for row in after.values()):
         return failed("empty")
+    for name in COUNTS[2:]:  # The confirmed ones first: those are the ones that count.
+        listed[name] = (sorted(listed[name], key=lambda row: row["draft"]) if name in LOST else listed[name])[:NAMED]
     broken = counts["broken"]
     better = broken > 0 and counts["improved"] >= MUCH_BETTER * broken and gained >= MUCH_BETTER * sure
     # With saved results, a loss that passes would be blamed on the next pull request. There, saving the new ones is the way.
@@ -137,6 +141,8 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
         "removed": once(result.get("gone", [])) if removed is None else removed, "relabeled": relabeled, "numbers": numbers,
         "passfail": all(row[0] == [ranked.HIT] for row in before.values() if row[0]) and any(row[0] for row in before.values()), "saved": saved, "tests": tests, "better": better, "why": why, "resave": resave,
         "passes": not resave and (bool(why) or sure <= max_lost),
+        # How many confirmed questions got worse, and how many there are. watching: nothing here can fail the check.
+        "confirmed": [sure, known], "watching": report_only or not known, "kept": kept,
     }
 
 
@@ -189,6 +195,16 @@ def check(data: object) -> dict:
     for name, known in (("tests", TESTS), ("why", WHY)):
         _need(data.get(name) in known, name)
         clean[name] = data[name]
+    # A report of an older version does not have these: the two workflows can be of different versions while one is updated.
+    clean["confirmed"] = None
+    if data.get("confirmed") is not None:
+        pair = data["confirmed"]
+        _need(isinstance(pair, list) and len(pair) == 2 and _count(pair[0], "confirmed") <= _count(pair[1], "confirmed"), "confirmed")
+        _need(pair[0] <= counts["broken"] and pair[1] <= counts["total"], "confirmed")
+        clean["confirmed"] = list(pair)
+    for name, usual in (("watching", False), ("kept", True)):
+        _need(type(data.get(name, usual)) is bool, name)
+        clean[name] = data.get(name, usual)
     _need(not clean["better"] or counts["improved"] >= MUCH_BETTER * counts["broken"] > 0, "better")
     _need(clean["why"] != "better" or clean["better"], "why")
     return clean
@@ -259,6 +275,8 @@ WORDS = {
         "doubt": "🟡 Memora: {n} of {total} {what} got worse, and it can't tell if the search or the tests did it",
         "retested": "🟡 Memora: the tests changed, not the search. {n} of {total} {what} got worse",
         "fine": "🟢 Memora: none of the {total} {what} got worse",
+        "watching": "🔵 Memora is only watching: none of the {total} {what} got worse",
+        "let": "{title}, and this check did not stop it",
         "shaky": "🟡 Memora: {n} of {total} {what} can't be judged",
         "nothing": "⚪ Memora: none of the {total} {what} finds its source, before or now",
         "failed": "⚪ Memora: not checked",
@@ -294,6 +312,12 @@ WORDS = {
         "also": {"accepted": ("{n} got worse and this pull request accepts it", "{n} got worse and this pull request accepts them"),
                  "retested": ("{n} got worse only because the tests changed", "{n} got worse only because the tests changed")},
         "drafts-pass": "It doesn't block the merge: nobody has confirmed these questions yet.",
+        "confirm": "To make one count, keep it in <code>retrieval-check/questions.json</code> without its <code>draft</code> line.",
+        "none-yet": "Confirmed: none yet.", "all-confirmed": "Confirmed: all {n}.",
+        "confirmed": "Confirmed: {n} of {m} got worse.", "of-drafts": "Drafts: {n} of {m} got worse.", "never": "A draft never fails this check.",
+        "not-kept": "These questions are not in the repository yet, so none of them can fail this check. The page of the run has the files to add.",
+        "only-told": "This project only asks to be told, so nothing here can fail this check.",
+        "looked": "While it is only watching, the green check means that it looked, not that it protects you.",
         "on-purpose": "It saves these results as the new normal, or changes what those questions expect, so the check passes. Merge it only if you agree.",
         "pass": "It doesn't block the merge: this project only asks to be told.",
         "unconfirmed": ("{n} question is a draft that nobody has confirmed.", "{n} questions are drafts that nobody has confirmed."),
@@ -318,6 +342,8 @@ WORDS = {
         "doubt": "🟡 Memora: empeor{aron} {n} de {total} {what}, y no se sabe si fue la búsqueda o las pruebas",
         "retested": "🟡 Memora: cambiaron las pruebas, no la búsqueda. Empeor{aron} {n} de {total} {what}",
         "fine": "🟢 Memora: no empeoró ninguna de las {total} {what}",
+        "watching": "🔵 Memora sólo observa: no empeoró ninguna de las {total} {what}",
+        "let": "{title}, y esta revisión no lo frenó",
         "shaky": "🟡 Memora: no se puede juzgar {n} de {total} {what}",
         "nothing": "⚪ Memora: ninguna de las {total} {what} encuentra su fuente, ni antes ni ahora",
         "failed": "⚪ Memora: sin revisar",
@@ -353,6 +379,12 @@ WORDS = {
         "also": {"accepted": ("{n} empeoró y este pull request lo acepta", "{n} empeoraron y este pull request lo acepta"),
                  "retested": ("{n} empeoró sólo porque cambiaron las pruebas", "{n} empeoraron sólo porque cambiaron las pruebas")},
         "drafts-pass": "No bloquea la unión: nadie ha confirmado estas preguntas todavía.",
+        "confirm": "Para que una cuente, déjala en <code>retrieval-check/questions.json</code> sin su línea <code>draft</code>.",
+        "none-yet": "Confirmadas: ninguna todavía.", "all-confirmed": "Confirmadas: las {n}.",
+        "confirmed": "Confirmadas con pérdida: {n} de {m}.", "of-drafts": "Borradores con pérdida: {n} de {m}.", "never": "Un borrador nunca hace fallar esta revisión.",
+        "not-kept": "Estas preguntas todavía no están en el repositorio, así que ninguna puede hacer fallar esta revisión. La página de la corrida tiene los archivos para agregarlas.",
+        "only-told": "Este proyecto sólo pide que se le avise, así que nada aquí puede hacer fallar esta revisión.",
+        "looked": "Mientras sólo observa, el verde significa que miró, no que te protege.",
         "on-purpose": "Guarda estos resultados como lo normal, o cambia lo que esas preguntas esperan, así que la revisión pasa. Únelo sólo si estás de acuerdo.",
         "pass": "No bloquea la unión: este proyecto sólo pide que se le avise.",
         "unconfirmed": ("{n} pregunta es un borrador que nadie ha confirmado.", "{n} preguntas son borradores que nadie ha confirmado."),
@@ -421,6 +453,16 @@ def _case(row: dict, k: int, words: dict, lang: str) -> list[str]:
     return [*lines, *([f"{words['before']}: {'. '.join(before)}"] if before else []), f"{words['now']}: {'. '.join(now)}"]
 
 
+def _standing(report: dict, words: dict) -> str:
+    """How many questions somebody has confirmed and how many are drafts, so that a green check is not taken for more than it is."""
+    worse, known = report["confirmed"]
+    total, broken = report["counts"]["total"], report["counts"]["broken"]
+    if known == total:
+        return words["all-confirmed"].format(n=known)
+    return " ".join([words["confirmed"].format(n=worse, m=known) if known else words["none-yet"], words["of-drafts"].format(n=broken - worse, m=total - known),
+                     *([] if report["why"] == "drafts" or not report["kept"] else [words["never"]])])
+
+
 def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", run_url: str = "", edits: bool = False, link: bool = True, hello: bool = False, most: int = BRIEF) -> str:
     """The Markdown of the comment. The first line is the verdict, and says only what was really checked.
 
@@ -444,9 +486,15 @@ def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", 
             name = "nothing"
         elif counts["shaky"]:
             name, n = "shaky", counts["shaky"]
+        elif report["watching"]:
+            name = "watching"
         title = ("🟠 " if report["passes"] else "🔴 ") * (name == "better") + words[name].format(
             n=n, m=gained, total=total, what=words["what"], aron="ó" if n == 1 else "aron", maron="ó" if gained == 1 else "aron")
+        if name in ("broken", "both") and report["passes"]:
+            title = words["let"].format(title=title)
         parts.append(f"### {title}")
+        if report["confirmed"]:
+            parts.append(_standing(report, words))
         if first == "retested":
             parts.append(words["only-tests" if report["tests"] == "only" else "same-code"])
         elif first == "broken" and report["tests"] == "doubt":
@@ -465,12 +513,18 @@ def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", 
             if counts[name] and name != first:
                 parts.append(fold(words["also"][name][counts[name] != 1].format(n=counts[name]), name, report[name]))
         notes = []
-        if counts["broken"] and report["why"]:
+        if not report["kept"]:
+            notes.append(words["not-kept"])
+        elif counts["broken"] and report["why"]:
             notes.append(words[{"drafts": "drafts-pass", "better": "much-better", "told": "pass"}[report["why"]]].format(much=MUCH_BETTER))
         elif first == "accepted":
             notes.append(words["on-purpose"])
-        elif report["drafts"]:
+        elif report["watching"] and (report["confirmed"] is None or report["confirmed"][1]):
+            notes.append(words["only-told"])
+        elif report["drafts"] and not report["confirmed"]:
             notes.append(say("unconfirmed", report["drafts"]))
+        if report["kept"] and report["confirmed"] and not report["confirmed"][1]:
+            notes.append(words["confirm"])
         notes += [say(name, report[name]) for name in ("added", "removed", "relabeled") if report[name]]
         if report["resave"]:
             notes.append(words["resave"])
@@ -480,7 +534,7 @@ def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", 
             notes.append(words["numbers"])
         parts.append(" ".join(notes))
     if hello:
-        parts.append(words["hello"])
+        parts.append(words["hello"] + f" {words['looked']}" * bool(report.get("watching")))
     if edits:
         parts.append(f"⚠️ {words['edits']}")
     if report["state"] == "compared":
@@ -618,6 +672,8 @@ def _save(args: argparse.Namespace) -> int:
     tests = "doubt" if not control and (moved or result["new"] or result["gone"]) else "same"
     report = summarize(pair[0][0], pair[1][0], result, numbers=args.numbers, max_lost=args.max_lost, strict=args.strict,
                        tests=tests, relabeled=len({ways.get(key, key) for key in moved}), ways=ways, **more)
+    if not report.get("drafts"):
+        report |= {"confirmed": None, "watching": False} if report["state"] == "compared" else {}  # Your own tests: there is nothing to tell apart.
     write(args.save, report)
     print("\n".join(ranked._summary_lines(result)) if args.numbers else ranked.text(result))
     return 2 if report["state"] == "failed" else int(not report["passes"])

@@ -38,6 +38,50 @@ class Reports(unittest.TestCase):
         self.assertIn("🟢 Memora: none of the 4 search tests got worse", said)
         self.assertIn("1 was already missing its source", said)
 
+    def test_a_green_check_says_when_it_only_watches(self):
+        drafts = lambda run, *keep: {key: (*row[:3], None if key in keep else "draft") for key, row in run.items()}  # noqa: E731
+        said = comment.render(report(drafts(OLD), drafts(OLD)), hello=True)
+        self.assertIn("🔵 Memora is only watching: none of the 4 search tests got worse", said)
+        self.assertIn("Confirmed: none yet. Drafts: 0 of 4 got worse. A draft never fails this check.", said)
+        self.assertIn("the green check means that it looked, not that it protects you", said)
+        said = comment.render(report(drafts(OLD), drafts(NEW)))
+        self.assertIn("🔴 Memora: 1 of 4 search tests got worse, and this check did not stop it", said)
+        self.assertIn("Confirmed: none yet. Drafts: 1 of 4 got worse.", said)
+        said = comment.render(report(drafts(OLD, "invoice?"), drafts(NEW, "invoice?")))
+        self.assertIn("Confirmed: 0 of 1 got worse. Drafts: 1 of 3 got worse.", said)
+        self.assertIn("and this check did not stop it", said)
+        self.assertIn("🟢 Memora: none of the 4 search tests got worse", comment.render(report(drafts(OLD, "invoice?"), drafts(OLD, "invoice?"))))
+        said = comment.render(report())
+        self.assertIn("Confirmed: all 4.", said)
+        self.assertNotIn("did not stop it", said)
+        said = comment.render(report(OLD, OLD, report_only=True))
+        self.assertIn("🔵 Memora is only watching", said)
+        self.assertIn("only asks to be told", said)
+        said = comment.render(report(report_only=True, kept=False))
+        self.assertIn("did not stop it", said)
+        self.assertIn("not in the repository yet, so none of them can fail this check", said)
+        for lang in comment.WORDS:
+            self.assertNotIn("🟢", comment.render(report(drafts(OLD), drafts(OLD)), lang=lang))
+
+    def test_the_confirmed_ones_come_first(self):
+        old, new = ({f"q{n}?": (["s"], ["s"] * hit + ["x"], False, None if n == 60 else "draft") for n in range(61)} for hit in (1, 0))
+        made = comment.check(json.loads(json.dumps(report(old, new, 1))))
+        self.assertEqual((made["broken"][0]["question"], made["confirmed"], made["passes"]), ("q60?", [1, 1], False))
+        said = comment.render(made)
+        self.assertIn("**q60?**<br>", said)
+        self.assertIn("Confirmed: 1 of 1 got worse. Drafts: 60 of 60 got worse.", said)
+
+    def test_a_report_of_an_older_version_is_still_read(self):
+        made = json.loads(json.dumps(report(OLD, OLD)))
+        for name in ("confirmed", "watching", "kept"):
+            del made[name]
+        said = comment.render(comment.check({**made, "drafts": 2}))
+        self.assertIn("🟢 Memora: none of the 4", said)
+        self.assertIn("2 questions are drafts that nobody has confirmed.", said)
+        for wrong in ([2, 1], [1, 9], [1, 1, 1], "1", [True, 1]):
+            with self.assertRaises(comment.Refused):
+                comment.check({**made, "confirmed": wrong})
+
     def test_nothing_returned_or_nothing_labelled_is_not_a_pass(self):
         empty = {key: (row[0], [], False, None) for key, row in OLD.items()}
         self.assertEqual(report(OLD, {k: (r[0], [], *r[2:]) for k, r in NEW.items()})["state"], "failed")

@@ -126,13 +126,6 @@ def draft(side: Side) -> None:
                    + f"\n{BY_HAND}")
 
 
-def not_yet(path: Path) -> None:
-    """Nobody has added these questions to the repository, so none of them blocks a merge, also the ones that its tests label."""
-    data = json.loads(path.read_text(encoding="utf8"))
-    data["questions"] = [{**item, "draft": True} for item in data["questions"]]
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
-
-
 def bring(names: list[str], new_app: Path, old_app: Path) -> None:
     """Give the target branch the tests of the pull request, so that only the code differs."""
     for name in names:
@@ -149,11 +142,13 @@ def documents(folder: Path, app: Path, tests: list[str]) -> list[str]:
 
 def show_drafts(folder: Path) -> None:
     files = {name: (folder / name).read_text(encoding="utf8").rstrip() for name in ("questions.json", "search.py")}
-    count = len(json.loads(files["questions.json"])["questions"])
+    items = json.loads(files["questions.json"])["questions"]
+    drafts = sum(bool(item.get("draft")) for item in items)
+    came = f"{drafts} are drafts that nobody has checked" if drafts else f"They come from your own tests, in {comment.show(items[0].get('from', 'this repository'), code=True)}"
     fence = "`" * max([4, *(len(run) + 1 for text in files.values() for run in re.findall(r"`+", text))])
-    summary(f"<details><summary>The {count} questions were drafted for this run. Keep them to let the check block a merge</summary>\n\n"
-            f"Until then a question that breaks is told and never blocks. Add these two files, correct the questions and take out "
-            f"their `draft` lines.\n\n" + "\n\n".join(
+    summary(f"<details><summary>The {len(items)} questions of this run are not in your repository. Add them to let the check fail</summary>\n\n"
+            f"{came}. Until you add these two files, a question that breaks is told and never fails the check."
+            + " Correct each draft and take out its `draft` line." * bool(drafts) + "\n\n" + "\n\n".join(
                 f"`{FOLDER}/{name}`\n\n{fence}{'json' if name.endswith('json') else 'python'}\n{text}\n{fence}"
                 for name, text in files.items()) + "\n\n</details>")
 
@@ -164,9 +159,9 @@ def two_files(report: Path, top: Path) -> int:
     told = [str(top / given("BEFORE")), str(top / given("AFTER")), "--save", str(report), "--k", given("K")]
     code = comment.main(told + ["--numbers"] * yes("NUMBERS"))
     result = comment.read(report)
-    if code == 1 and yes("REPORT_ONLY"):
+    if yes("REPORT_ONLY") and result["state"] == "compared":
         # The comment must agree with the check: it tells, and does not block.
-        code, result = 0, {**result, "passes": True, "why": "told"}
+        code, result = 0, {**result, "watching": True, **({"passes": True, "why": "told"} if code == 1 else {})}
         comment.write(report, result)
     summary(comment.render(result, link=False).removeprefix(comment.MARKER))
     return code
@@ -187,7 +182,7 @@ def check() -> int:
     place = Path(tempfile.mkdtemp(prefix="memora-", dir=temp))
     tools = place / "tools"  # Only the package, not the tests that are next to it.
     shutil.copytree(SOURCE / "memora_checks", tools / "memora_checks", ignore=shutil.ignore_patterns("__pycache__"))
-    ours, tests = top / folder / FOLDER, lines("TESTS")
+    ours, tests, kept = top / folder / FOLDER, lines("TESTS"), []
     more = ["--k", given("K")] if given("K") else []
     for name in tests:
         if Path(name).is_absolute() or ".." in Path(name).parts or not (top / folder / name).exists():
@@ -205,7 +200,7 @@ def check() -> int:
         side = Side(before, folder, place / "venv-before", tools)
         if not ours.exists():
             draft(side)
-            not_yet(before / folder / FOLDER / "questions.json")
+            kept = ["--not-kept"]  # Nobody has added these questions to the repository, so none of them blocks a merge.
             shutil.copytree(before / folder / FOLDER, ours)
             show_drafts(ours)
             used = documents(ours, top / folder, tests)
@@ -216,7 +211,7 @@ def check() -> int:
         against = ["--against", str(place / "before.jsonl")]
     print("\nThis pull request")
     side = Side(top, folder, place / "venv-after", tools)
-    return side.memora("run", "--github-summary", "--pr-comment", str(report), *against, *more, *["--report-only"] * yes("REPORT_ONLY"),
+    return side.memora("run", "--github-summary", "--pr-comment", str(report), *against, *more, *kept, *["--report-only"] * yes("REPORT_ONLY"),
                        *["--numbers"] * yes("NUMBERS"), *(word for name in tests for word in ("--tests", name))).returncode
 
 

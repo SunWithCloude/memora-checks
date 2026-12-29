@@ -6,7 +6,7 @@ You can add it from the GitHub website, without installing anything on your comp
 
 ## Add two files
 
-Change `my_app.search:search` to your own search function, written as `module:function`. It has to take a question and return the results, before a model writes the answer.
+Change `my_app.search:search` to your own search function, written as `module:function`. It has to take a question and return the results, before a model writes the answer. You can leave out `with:` and `search:` when your project has a single search that only reads files. If it can't tell, or the search could cost money, the check stops and says what to write.
 
 ```yaml
 # .github/workflows/retrieval-check.yml
@@ -48,10 +48,10 @@ There are two files so that the code of a pull request never runs with permissio
 ## What it does
 
 1. Installs your app twice, once from the target branch and once with the change. It reads `uv.lock`, `poetry.lock`, `requirements.txt` or `pyproject.toml`.
-2. Takes the questions that a JSON test set of yours already labels, or drafts up to 12 from the headings of your Markdown documents, using the target branch.
+2. Takes the questions that [your own tests already label](pr-comment.md#your-own-tests), or drafts up to 12 from the headings of your Markdown documents, using the target branch.
 3. Asks both versions the same questions and compares the sources they find.
 
-While the questions are drafts, a question that breaks is told and never blocks the merge. The page of the run has the drafts, ready to copy into a `retrieval-check` folder. Once they are there, corrected and without their `draft` lines, a question that loses its source fails the check.
+Until you add the questions to your repository it only watches: a question that breaks is told, the check stays green, and the comment says that it did not stop it. The page of the run has the files, ready to copy into a `retrieval-check` folder. Once they are there, corrected and without their `draft` lines, a question that loses its source fails the check.
 
 ## When it can't find or run your search
 

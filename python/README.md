@@ -40,7 +40,7 @@ memora-checks init
 
 With uv: `uv run --with memora-checks==0.1.21 memora-checks init`
 
-It reads your code without running it, lists the functions that look like your search and asks which one answers your users. Without a terminal it stops there: name it with `--search module:function`. Then it calls that function, up to 70 times for the default 12 questions, or more if your tests already label many (it says how many first), and writes five files. It never replaces one that exists:
+It reads your code without running it and lists the functions that look like your search. If there is only one, and neither it nor anything it imports reaches the network, a model, a database or another program, or writes a file, it goes on. Otherwise it asks which one answers your users, and without a terminal it stops there: name it with `--search module:function`. Then it calls that function, up to 70 times for the default 12 questions, or more if your tests already label many (it says how many first), and writes five files. It never replaces one that exists:
 
 - `retrieval-check/search.py`: how the check calls your search. Yours to edit.
 - `retrieval-check/questions.json`: the questions your own tests already label, with their sources and the ones that should find nothing (`"expected": [], "abstain": true`). Without a test set, **draft** questions from the headings of your documents, or the ones you give with `--ask`. Nobody has checked those. Read each one and remove its `"draft"` line when it is right.
@@ -48,7 +48,7 @@ It reads your code without running it, lists the functions that look like your s
 - `.github/workflows/memora-comment.yml`: writes the result as [one comment on the pull request](../docs/guides/pr-comment.md). Leave it out with `--no-comment`.
 - `.github/workflows/retrieval-check.yml`: runs `memora-checks run` on every change. It is written only after the check works in a clean copy with nothing but the files that git keeps.
 
-From then on every pull request names the questions that lost their source. A draft is named and does not fail the check. A question you checked does. When the change is meant, save the new results with `memora-checks run --accept`.
+From then on every pull request names the questions that lost their source. A draft is named and does not fail the check. A question you checked does. The last line says how many of each there are, and `NOT STOPPED` when something got worse and passed. When the change is meant, save the new results with `memora-checks run --accept`.
 
 - **TypeScript or JavaScript:** use the [npm package](../javascript/README.md#set-it-up-in-your-own-project).
 - **It picked the wrong function, or none:** choose another from the list, or name yours with `memora-checks init --search my_app.rag:search`

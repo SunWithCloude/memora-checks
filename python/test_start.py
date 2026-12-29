@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -79,11 +80,14 @@ class Start(unittest.TestCase):
         return said
 
     def init(self, *args, code=0, **env):
-        """What a script or a coding agent does: ask first, then name the function. Nothing runs before that."""
-        if (self.root / "retrieval-check/search.py").exists():
-            return self.go("init", *args, code=code, **env)
-        said = self.go("init", *args, code=2, **env)
-        self.assertIn("Nothing has been run yet", said)
+        """What a script or a coding agent does: ask first and, when it does not go on alone, name the function."""
+        done = subprocess.run([sys.executable, "-m", "memora_checks", "init", *args], cwd=self.root, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, env={**os.environ, "PYTHONPATH": str(HERE), **env})
+        said = done.stdout + done.stderr
+        if "Nothing has been run yet" not in said:
+            self.assertEqual(done.returncode, code, said)
+            return said
+        self.assertEqual(done.returncode, 2, said)
         self.assertFalse((self.root / "retrieval-check/search.py").exists())
         return self.go("init", "--search", said.split("--search ")[1].split()[0], *args, code=code, **env)
 
@@ -197,8 +201,9 @@ class Start(unittest.TestCase):
         self.init("--no-baseline", "--ask", "x" * 9, code=2)  # Asks of the person come before the test set, and nothing answers this one.
         for path in (self.root / "retrieval-check").glob("*"):
             path.unlink()
-        said = self.go("init", code=2)
-        self.assertIn("--search engine:Index.pick", said)  # No verb of searching in its name: the test that reads the questions calls it.
+        self.assertIn("engine:Index.pick   engine.py", self.go("init", "--no-baseline"))  # No verb of searching in its name: the test that reads the questions calls it.
+        for path in [*(self.root / "retrieval-check").glob("*"), *(self.root / ".github/workflows").glob("*")]:
+            path.unlink()
         said = self.go("init", "--no-baseline", "--search", "engine:Index.pick")
         self.assertIn("4 from bench/set.json, with the sources they name. 1 should find nothing", said)
         code = (self.root / "retrieval-check/search.py").read_text(encoding="utf8")
@@ -279,6 +284,80 @@ def get_retriever():
         self.assertIn("--search find:search", done.stderr)
         self.assertFalse((self.root / "ran.txt").exists())
         self.assertFalse((self.root / "retrieval-check").exists())
+
+    def test_the_only_search_runs_without_asking_when_it_only_reads_files(self):
+        self.make({"shop/find.py": "from .words import split\n" + SEARCH, "shop/words.py": "import os\nimport re\nsplit = re.compile(' ').split\n"
+                   "HOME = os.environ.get('SHOP_FOLDER')\nos.close(os.open(os.path.dirname(__file__), os.O_RDONLY))\nopen(__file__, encoding='utf8').close()\n",
+                   "main.py": "import openai\nfrom shop.find import search\n", **DOCS})  # Only what the search imports counts.
+        said = self.go("init", "--no-baseline")
+        self.assertIn("no network, no model, nothing that is billed. I will call it up to 70 times", said)
+        self.assertIn("never stops a change, so for now the check only watches", said)
+        self.assertTrue((self.root / ".github/workflows/retrieval-check.yml").exists())
+
+    def test_it_asks_first_when_a_search_could_cost_or_change_something(self):
+        reasons = {
+            "from openai import OpenAI": "shop/words.py uses openai", "import urllib.request": "uses urllib", "import subprocess": "uses subprocess",
+            "import os\nos.system('ls')": "shop/words.py:2 calls system", "from pathlib import Path\ndef keep(): Path('x').write_text('')": "calls write_text",
+            "def keep(): open('x', mode='a')": "calls open", "import os\nKEY = os.environ.get('SHOP_API_KEY')": "reads the setting SHOP_API_KEY",
+            "import os\nKEY = os.getenv('SHOP_TOKEN')": "reads the setting SHOP_TOKEN", "exec('1')": "calls exec", "import importlib": "uses importlib",
+            "from os import system": "uses os.system", "import os as o\no.system('ls')": "uses os.*", "from json import dump\ndump([], None)": "calls dump",
+            "import os\nos.open('x', os.O_WRONLY)": "calls open", "import os\nos.fdopen(1, 'w')": "calls fdopen",
+            "from .deep import model": "shop/deep.py uses torch"}
+        self.make({"shop/find.py": "import shop.words\n" + SEARCH, "shop/deep.py": "import torch as model\n", **DOCS})
+        for code, why in reasons.items():
+            (self.root / "shop/words.py").write_text(code + "\n", encoding="utf8")
+            said = self.go("init", "--no-baseline", "--ask", "refund window?", code=2)
+            self.assertIn("Nothing has been run yet. I will call it up to 70 times. If it uses a paid model, each call is billed.", said)
+            self.assertIn(why, said)
+            # What was typed is still there, ready to paste.
+            self.assertIn("memora-checks init --search shop.find:search --no-baseline --ask 'refund window?'", said)
+            self.assertFalse((self.root / "retrieval-check").exists())
+
+    def test_with_two_searches_it_asks_which(self):
+        self.make({"find.py": SEARCH + "def _search_all(query): return search(query)\n", **DOCS})
+        self.assertIn("One function looks like your search: find:search", self.go("init", "--no-baseline"))
+        shutil.rmtree(self.root)
+        self.make({"find.py": SEARCH, "other.py": SEARCH, **DOCS})
+        self.assertIn("Say which one answers your users", self.go("init", code=2))
+        self.assertFalse((self.root / "retrieval-check").exists())
+
+    def test_the_last_line_tells_a_draft_from_a_confirmed_question(self):
+        self.make({"find.py": SEARCH, **DOCS})
+        self.init()
+        path = self.root / "retrieval-check/questions.json"
+        (self.root / "docs/returns.md").write_text("Moved.\n", encoding="utf8")
+        said = self.go("run", GITHUB_ACTIONS="1", GITHUB_STEP_SUMMARY=str(self.root / "page"))
+        self.assertIn("4 questions, all drafts: nobody has confirmed one yet.\nNOT STOPPED: 2 drafts got worse", said)
+        self.assertIn("lost docs/returns.md (rank 1 -> not returned)   (draft)", said)
+        self.assertIn("::warning title=Memora Checks did not stop this change::Lost their source: Returns: Refund window (draft)", said)
+        data = json.loads(path.read_text(encoding="utf8"))
+        del next(item for item in data["questions"] if item["question"] == "Returns: Refund window")["draft"]
+        path.write_text(json.dumps(data), encoding="utf8")
+        said = self.go("run", code=1)
+        self.assertIn("4 questions: 1 confirmed, 3 drafts.\nFAILED: 1 confirmed question and 1 draft got worse", said)
+        self.assertIn("NOT STOPPED: 1 confirmed question and 1 draft got worse", self.go("run", "--report-only"))
+        path.write_text(path.read_text(encoding="utf8").replace(', "draft": true', ""), encoding="utf8")
+        self.go("run", "--accept")
+        self.assertTrue(self.go("run").rstrip().endswith("4 questions, all confirmed."))
+        self.assertIn("This check only watches", self.go("run", "--report-only"))
+
+    def test_questions_written_in_their_python_tests_or_a_table(self):
+        pairs = [("refund window", "docs/returns.md"), ("download an invoice", "docs/billing.md"), ("delivery times", "docs/shipping.md")]
+        body = ": assert find.search(query)[0]['source'] == expected\n"
+        cases = {
+            "tests/test_find.py": f"import find, pytest\n@pytest.mark.parametrize('query, expected', {pairs})\ndef test_it(query, expected){body}",
+            "tests/test_named.py": f"import find, pytest\nCASES = [pytest.param(*pair, id='x') for pair in ()] or {pairs}\nCASES = [{', '.join(f'pytest.param{pair}' for pair in pairs)}]\n"
+                                   f"@pytest.mark.parametrize(['query', 'expected'], CASES)\ndef test_it(query, expected){body}",
+            "test_loop.py": f"import find\nCASES = {dict(pairs)}\ndef test_it():\n    for query, expected in CASES.items(){body}",
+            "evals/golden.csv": "question,expected_source\n" + "".join(f"{text},{source}\n" for text, source in pairs),
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                self.make({"find.py": SEARCH, **DOCS, name: text})
+                self.assertIn(f"your own questions: 3 from {name}", self.init("--no-baseline"))
+                self.assertEqual([(item["question"], item["expected"][0]) for item in self.questions()], pairs)
+                self.assertFalse(any(item.get("draft") for item in self.questions()))
+                shutil.rmtree(self.root)
 
     def test_functions_that_change_things_are_not_offered(self):
         names = ("delete_search", "update_query", "save_search", "run_query", "clear_similar", "send_question_search")

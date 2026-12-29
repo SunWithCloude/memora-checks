@@ -7,7 +7,7 @@ branding:
   color: purple
 inputs:
   search:
-    description: "Your own search function, as module:function. Not needed when your repository has a retrieval-check folder."
+    description: "Your own search function, as module:function. Not needed when your repository has a retrieval-check folder, or a single search that only reads files."
     default: ""
   ask:
     description: Questions that people ask your app, one per line. Without them, the questions are drafted from the headings of your documents.

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ast
 import asyncio
+import csv
 import gc
 import importlib.util
 import inspect
@@ -52,9 +53,20 @@ ORDINARY = re.compile(r"(HOME|PATH|USER|LOGNAME|SHELL|TERM|LANG|LC_.*|TMP|TEMP|T
 LOGS = re.compile(r"log|history|session|feedback|trace|transcript|conversation|user|customer|cache", re.I)
 GOLD = ("relevant", "relevant_ids", "relevant_docs", "relevant_doc_ids", "relevant_document_ids", "relevant_documents", "relevant_sources",
         "relevant_chunks", "relevant_chunk_ids", "expected", "expect", "expected_sources", "expected_source", "expected_ids", "expected_id",
-        "expected_docs", "expected_doc_ids", "expected_documents", "expected_document_ids", "expected_files", "expected_file", "gold",
+        "expected_docs", "expected_doc", "expected_path", "expected_title", "expected_doc_ids", "expected_documents", "expected_document_ids", "expected_files", "expected_file", "gold",
         "gold_ids", "gold_sources", "gold_docs", "gold_doc_ids", "ground_truth", "ground_truth_ids", "supporting_docs", "evidence",
         "sources", "source", "doc_id", "document_id", "documents", "document", "docs", "files", "file")
+# What a search that costs nothing is made of: these, and the standard library without what reaches out or runs something else.
+LOCAL = {"numpy", "scipy", "sklearn", "rank_bm25", "rapidfuzz", "snowballstemmer", "regex", "yaml", "pydantic", "typing_extensions"}
+REACHES = {"socket", "ssl", "http", "urllib", "ftplib", "smtplib", "imaplib", "poplib", "nntplib", "telnetlib", "xmlrpc", "socketserver", "asyncio",
+           "asyncore", "subprocess", "multiprocessing", "ctypes", "importlib", "imp", "runpy", "webbrowser", "sqlite3", "dbm", "shelve", "shutil",
+           "pickle", "marshal", "pty", "signal", "code", "codeop", "cgi", "wsgiref", "venv", "ensurepip", "builtins", "posix", "nt", "winreg"}
+ACTS = {"write", "writelines", "write_text", "write_bytes", "mkdir", "unlink", "rmdir", "touch", "symlink_to", "hardlink_to", "rename", "dump",
+        "execute", "executescript", "executemany", "import_module", "extractall", "save", "savez", "savetxt", "tofile", "FileHandler", "RotatingFileHandler"}
+READS = {"getenv", "listdir", "walk", "scandir", "getcwd", "fspath", "cpu_count", "getpid", "fsencode", "fsdecode", "stat", "lstat", "fstat",
+         "access", "read", "close", "fdopen", "supports_dir_fd"}  # What os can do and only reads.
+KEYED = re.compile(r"KEY|TOKEN|SECRET|PASS|CREDENTIAL|URL|URI|HOST|ENDPOINT|DSN")  # A setting that says there is a service behind it.
+CLEAR = 7  # The score from which the only function found is taken for the search.
 TYPED = ("question", "query", "user_query", "search_query", "prompt", "q")
 MADE = re.compile(r"result|report|output|predict|answers|judg|metric|usage|baseline|snapshot|(^|[/_-])runs?([/_.-]|$)", re.I)  # Written by a run, not by a person.
 KEYS = ("id", "_id", "doc_id", "document_id", "item_id", "docid", "uid", "key", "record_id", "source", "path", "file", "name")
@@ -343,7 +355,7 @@ def _find_searches(root: Path, trees: dict[Path, ast.Module], named: str, sets: 
     tested: set[str] = set()  # What the code that reads the project's own questions calls.
     marks = {name for one in sets if one["labeled"] for name in one["marks"]}
     for path in trees:
-        if marks and any(mark in path.read_text(encoding="utf8", errors="ignore") for mark in marks):
+        if marks and (path.name in marks or any(mark in path.read_text(encoding="utf8", errors="ignore") for mark in marks)):
             tested |= {node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
                        for node in calls[path] if node.args or node.keywords}
     called: dict[str, set] = {}  # Who calls each name, and where each class is built.
@@ -756,17 +768,59 @@ def drafts_from_docs(root: Path, files: list[Path], ask, wanted: int) -> list[di
     return questions
 
 
+def _written(path: Path) -> list[list[dict]]:
+    """Questions written inside a Python test: the cases of parametrize, a list that a loop takes apart, or a list of dicts."""
+    tree = _parsed(path)
+    found: list[list[dict]] = []
+    if tree is None:
+        return found
+
+    def value_of(node: ast.AST | None) -> object:
+        try:
+            if isinstance(node, (ast.List, ast.Tuple)):  # pytest.param("a question", "a source", id="...") is a case too.
+                return [ast.literal_eval(ast.Tuple(one.args, ast.Load())) if isinstance(one, ast.Call) and getattr(one.func, "attr", "") == "param"
+                        else ast.literal_eval(one) for one in node.elts]
+            return ast.literal_eval(node) if node is not None else None
+        except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+            return None
+
+    nodes = list(ast.walk(tree))
+    held = {node.targets[0].id: value_of(node.value) for node in nodes if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
+
+    def keep(names: list[str], cases: object) -> None:
+        if isinstance(cases, dict):
+            cases = list(cases.items())
+        if len(names) > 1 and isinstance(cases, (list, tuple)) and cases and all(isinstance(one, (list, tuple)) and len(one) == len(names) for one in cases):
+            found.append([dict(zip(names, one)) for one in cases])
+
+    for node in nodes:
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "parametrize" and len(node.args) > 1:
+            names = value_of(node.args[0])
+            names = [name.strip() for name in names.split(",")] if isinstance(names, str) else names
+            if isinstance(names, (list, tuple)) and all(isinstance(name, str) for name in names):
+                keep(list(names), held.get(getattr(node.args[1], "id", "")) or value_of(node.args[1]))
+        elif isinstance(node, (ast.For, ast.comprehension)) and isinstance(node.target, ast.Tuple) and all(isinstance(one, ast.Name) for one in node.target.elts):
+            over = node.iter.func.value if isinstance(node.iter, ast.Call) and getattr(node.iter.func, "attr", "") == "items" else node.iter
+            keep([one.id for one in node.target.elts], held.get(getattr(over, "id", "")) or value_of(over))  # type: ignore[attr-defined]
+    return found + [cases for cases in held.values() if isinstance(cases, list) and cases and all(isinstance(one, dict) for one in cases)]
+
+
 def _tables(path: Path) -> list[tuple[str, list[dict], bool]]:
     """Every list of objects in a JSON or JSON Lines file: the key that holds it, its rows, and whether it is one object per line."""
     try:
         if path.stat().st_size > 5_000_000:
             return []
         text = path.read_text(encoding="utf8")
+        if path.suffix == ".py":
+            return [("", rows, False) for rows in _written(path)] if any(name in text for name in TYPED[:4]) else []
+        if path.suffix == ".csv":
+            rows = [{name: value for name, value in row.items() if name and value} for row in csv.DictReader(text.splitlines())]
+            return [("", rows, False)] if rows else []
         try:
             whole, lines = json.loads(text), False
         except ValueError:
             whole, lines = [json.loads(line) for line in text.split("\n") if line.strip()], True
-    except (ValueError, OSError, RecursionError):
+    except (ValueError, OSError, RecursionError, csv.Error):
         return []
     held = whole.items() if isinstance(whole, dict) else [("", whole)]
     return [(key, rows, lines) for key, rows in held if isinstance(rows, list) and rows and all(isinstance(row, dict) for row in rows)]
@@ -805,10 +859,12 @@ def own_questions(files: list[Path], root: Path) -> list[dict]:
     for path in files:
         place = path.relative_to(root).as_posix()
         # What people really typed is not ours to copy.
-        if path.suffix not in (".json", ".jsonl") or path.name.startswith(("package", "tsconfig")) or LOGS.search(place):
+        if path.suffix not in (".json", ".jsonl", ".csv", ".py") or path.name.startswith(("package", "tsconfig")) or LOGS.search(place):
+            continue
+        if path.suffix == ".py" and not (ASIDE & {part.lower() for part in path.relative_to(root).parts[:-1]} or re.match(r"test_|eval|bench|.*_test$", path.stem)):
             continue
         for key, rows, lines in _tables(path):
-            corpus = _corpus(place, key, rows, lines)
+            corpus = _corpus(place, key, rows, lines) if path.suffix in (".json", ".jsonl") else None
             if corpus:
                 corpora.append(corpus)
                 continue
@@ -1146,7 +1202,73 @@ def _is_called(item: dict, wanted: str) -> bool:
     return wanted in (_label(item), item["name"], _label(item).partition(":")[2], item["where"])
 
 
-def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int) -> dict:
+def _outside(item: dict, root: Path, files: list[Path]) -> list[str]:
+    """Why running this search could cost money or change something, read from its code and from all that it imports.
+
+    Empty only when every import is known and none reaches the network, another program or a database, and nothing writes.
+    """
+    names: dict[str, set[Path]] = {}
+    for path in files:
+        if path.suffix == ".py":
+            parts = path.relative_to(root).with_suffix("").parts
+            parts = parts[:-1] if parts[-1] == "__init__" else parts
+            for at in range(len(parts)):
+                names.setdefault(".".join(parts[at:]), set()).add(path)
+    folders = {part for path in files if path.suffix == ".py" for part in path.relative_to(root).parts[:-1]}
+    first = [item["module"], *([item["maker"][0]] if item["maker"] else []), *([item["feed"]["uses"][0]] if item["feed"] and item["feed"]["uses"] else [])]
+    todo, seen, why = [root / item["where"].rpartition(":")[0], *(path for name in first for path in names.get(name, ()))], set(), []
+    while todo:
+        path = todo.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        tree, place = _parsed(path), path.relative_to(root).as_posix()
+        if tree is None:
+            why.append(f"{place} could not be read")
+            continue
+        for node in ast.walk(tree):
+            wanted, setting = [], None
+            if isinstance(node, ast.Import):
+                wanted = ["os.*" if name.name == "os" and name.asname else name.name for name in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                near = path.relative_to(root).parts[:-1]
+                base = ".".join([*(near[: len(near) - node.level + 1] if node.level else ()), *([node.module] if node.module else [])])
+                wanted = [f"{base}.{name.name}" if base else name.name for name in node.names]
+            elif isinstance(node, ast.Call):
+                name, of = getattr(node.func, "attr", ""), getattr(getattr(node.func, "value", None), "id", "")
+                plain = getattr(node.func, "id", "")
+                modes = [arg for arg in [*node.args, *(word.value for word in node.keywords if word.arg == "mode")]]
+                writes = bool({name, plain} & {"open", "fdopen"}) and any(isinstance(arg, ast.Constant) and re.fullmatch(r"[rwaxbt+]{1,3}", str(arg.value))
+                                                         and set("wax+") & set(str(arg.value)) for arg in modes)
+                flags = of == "os" and name == "open"  # os.open says how with flags, and this one only reads.
+                writes = writes or flags and bool(re.search(r"O_(WRONLY|RDWR|CREAT|APPEND|TRUNC)", ast.unparse(tree)))
+                if writes or name in ACTS or plain in ACTS | {"exec", "eval", "compile", "__import__"} or of == "os" and name not in READS and not flags:
+                    why.append(f"{place}:{node.lineno} calls {name or plain}")
+                if name in ("getenv", "get") and node.args and "environ" in ast.unparse(node.func) + "environ" * (name == "getenv"):
+                    setting = node.args[0]
+            elif isinstance(node, ast.Subscript) and ast.unparse(node.value).endswith("environ"):
+                setting = node.slice
+            if setting is not None and KEYED.search(str(getattr(setting, "value", "KEY"))):
+                why.append(f"{place}:{node.lineno} reads the setting {getattr(setting, 'value', '')}".rstrip())
+            for name in wanted:
+                parts = name.split(".")
+                ours = [path for at in range(1, len(parts) + 1) for path in names.get(".".join(parts[:at]), ())]
+                todo += ours
+                top = parts[0]
+                if name != "urllib.parse" and not name.startswith("urllib.parse.") and top not in LOCAL and (
+                        top in REACHES or top not in sys.stdlib_module_names and not ours and top not in folders):
+                    why.append(f"{place} uses {top}")
+                elif top == "os" and len(parts) > 1 and parts[1] not in READS | {"path", "environ", "PathLike", "sep", "linesep"}:
+                    why.append(f"{place} uses {name}")
+    return list(dict.fromkeys(why))
+
+
+def _again(argv: list[str], search: str) -> str:
+    """The same command with the answer in it, so that nothing that was typed is lost."""
+    return shlex.join(["memora-checks", "init", "--search", search, *argv])
+
+
+def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int, outside=lambda item: ["it was not read"], argv: list[str] | tuple = ()) -> dict:
     if wanted:
         exact = [item for item in found if _is_called(item, wanted)]
         if exact:
@@ -1159,12 +1281,26 @@ def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int) 
         raise Stop("I did not find a function that takes a question and returns results.\n"
                    + (f"Your app searches here, inside other code:{places}\n" if places else "") + "Write one, for example search(question), and run memora-checks init --search module:function.\n"
                    "Nothing was written.")
-    print("Functions that look like your search:")
-    for number, item in enumerate(good[:5], 1):
-        print(f"  {number}. {_label(item)}   {item['where']}")
-    print(f"Nothing has been run yet. I will call the one you choose up to {most} times. If it uses a paid model, each call is billed.")
-    if not _can_prompt():
-        raise Stop(f"Say which one answers your users: memora-checks init --search {_label(good[0])}")
+    place = good[0]["where"].rpartition(":")[0]  # A private helper next to the search is a part of it, not another one.
+    if all(item["name"].startswith("_") and item["where"].rpartition(":")[0] == place for item in good[1:]):
+        only = _label(good[0])
+        print(f"One function looks like your search: {only}   {good[0]['where']}")
+        why = outside(good[0])
+        if not why and good[0]["score"] >= CLEAR:
+            print(f"It only reads files, and so does all that it imports: no network, no model, nothing that is billed. I will call it up to {most} times.\n"
+                  "If it is not the one that answers your users, delete what I write and run memora-checks init --search module:function")
+            return good[0]
+        print(f"Nothing has been run yet. I will call it up to {most} times. If it uses a paid model, each call is billed."
+              + f"\nI ask first because {'; '.join(map(_safe, why[:3]))}." * bool(why))
+        if not _can_prompt():
+            raise Stop(f"If it answers your users, this runs it: {_again(list(argv), only)}")
+    else:
+        print("Functions that look like your search:")
+        for number, item in enumerate(good[:5], 1):
+            print(f"  {number}. {_label(item)}   {item['where']}")
+        print(f"Nothing has been run yet. I will call the one you choose up to {most} times. If it uses a paid model, each call is billed.")
+        if not _can_prompt():
+            raise Stop(f"Say which one answers your users: {_again(list(argv), _label(good[0]))}")
     answer = input("Which one answers your users? A number, Enter for 1, or n to stop: ").strip() or "1"
     if not answer.isdecimal() or not 1 <= int(answer) <= len(good[:5]):
         raise Stop("Nothing was written.")
@@ -1194,7 +1330,7 @@ def _probe(item: dict, root: Path, k: int, asks: list[str], wanted: set[str]) ->
     if best:
         return best
     if hasattr(last, "__len__") and not len(last):
-        raise Stop(f"{_label(item)} found nothing for {len(asks)} questions. Is your index built? Try a question you know "
+        raise Stop(f"{_label(item)} found nothing for {len(asks)} question{'s' * (len(asks) != 1)}. Is your index built? Try a question you know "
                    "it answers: memora-checks init --ask \"...\"\nNothing was written.")
     print(f"It returned {_shape(last)}, and I could not tell where the source is.")
     return None
@@ -1215,7 +1351,8 @@ def init(args: argparse.Namespace) -> int:
         found = find_searches(root, files, sets=sets)
         if args.search and not any(_is_called(item, args.search) for item in found):
             found = find_searches(root, files, re.split(r"[:.]", args.search)[-1], sets) or found
-        item = _choose(found, args.search, _calls(root, files), 10 + 5 * max([count, *(min(most, len(one["rows"])) for one in labeled[:1])]))
+        item = _choose(found, args.search, _calls(root, files), 10 + 5 * max([count, *(min(most, len(one["rows"])) for one in labeled[:1])]),
+                       lambda one: _outside(one, root, files), args.typed)
         k = args.k or item.get("k") or 5
         if item["needs"] or item["build"]:
             missing = [*item["build"], *item["needs"]]
@@ -1226,7 +1363,7 @@ def init(args: argparse.Namespace) -> int:
             return 1
         print(f"\nRunning your own code: {_label(item)}, with a few questions.")
         sys.path.insert(0, str(root))
-        heads = [title for path in files if path.suffix.lower() in (".md", ".mdx") for title in _headings(path)[1][:1]]
+        heads = [title for path in files if path.suffix.lower() in (".md", ".mdx") for top, rest in [_headings(path)] for title in (rest[:1] or [top]) if title]
         try:
             reading = _probe(item, root, k, [
                 *asks, *(text for one in labeled[:3] for text, gold in one["rows"][:4] if gold), *(text for text, _ in (other or {"rows": []})["rows"][:3]),
@@ -1354,7 +1491,8 @@ def init(args: argparse.Namespace) -> int:
     print(f"\n{len(questions)} questions, " + (f"{len(drafts)} of them drafts that nobody has checked:" if drafts else "none of them a draft:"))
     for item in questions[:5]:
         print(f"  {_safe(item['question'])}  ->  {_safe(item['expected'][0]) if item['expected'] else 'nothing'}")
-    print(f"\nNext:\n  1. Read {FOLDER}/questions.json. " + ("Fix or delete each draft and remove its \"draft\" line.\n" if drafts else
+    print(f"\nNext:\n  1. Read {FOLDER}/questions.json. " + ("Fix or delete each draft and remove its \"draft\" line.\n"
+          "     Until then a draft that breaks is named and never stops a change" + (", so for now the check only watches.\n" if len(drafts) == len(questions) else ".\n") if drafts else
           "One that loses its source fails the check. To be told and never stopped: init --report-only\n") +
           "  2. Commit these files. Every pull request then names the questions that lost their source.\n"
           + ("" if args.no_baseline else "  3. When a change is meant: memora-checks run --accept saves the new results.\n") +
@@ -1463,17 +1601,18 @@ def _run(args: argparse.Namespace) -> int:
     shaky = _shaky(module, result, k) if args.pr_comment else set()
     lost = [case for kind in ("worse", "mixed") for case in result[kind]]
     drafts = [case for case in lost if case["group"] == "draft"]
-    report = ranked.text(result)
+    report = "\n".join(line for line in ranked.text(result).splitlines() if not line.startswith("  group draft: "))
+    for case in drafts:
+        report = re.sub(rf"^  (WORSE|MIXED) {re.escape(case['id'])}: .*$", lambda line: f"{line[0]}   (draft)", report, flags=re.M)
     if shaky:
         report += f"\n{len(shaky)} found their source again when asked twice more, so they are not counted as a failure: {', '.join(sorted(shaky)[:10])}"
-    if drafts:
-        report += f"\n{len(drafts)} of the questions that got worse are drafts nobody has checked: named, not counted as a failure"
     print(report)
-    summary = f"## Questions that lost their source\n\n````text\n{report}\n````\n"
+    every, summary = f"````text\n{report}\n````", ""
     lost_now = [case for case in lost if case["id"] not in shaky]
     strict = os.environ.get("MEMORA_STRICT")
     counted = [case for case in lost if case not in drafts and case["id"] not in shaky]
-    code = int(len(lost) > 0) if strict else int(len(counted) > args.max_lost and not args.report_only)
+    told = args.report_only or args.not_kept
+    code = int(len(lost) > 0) if strict else int(len(counted) > args.max_lost and not told)
     if args.pr_comment:
         # Against the target branch and with its questions, so that new saved results or questions do not hide what changes.
         text = None if args.against else _target()
@@ -1494,23 +1633,43 @@ def _run(args: argparse.Namespace) -> int:
         report = comment.summarize(before, after, result, shaky=shaky, numbers=args.numbers, saved=not args.against, accepted=accepted,
                                    retested=retested, tests=tests, resave=any(case["group"] != "draft" and case["id"] in still for case, _ in retested.values()),
                                    removed=len(gone) + len(result["gone"]),
-                                   relabeled=len(old) - len(gone), max_lost=args.max_lost, strict=args.strict, report_only=args.report_only)
+                                   relabeled=len(old) - len(gone), max_lost=args.max_lost, strict=args.strict, report_only=told, kept=not args.not_kept)
         comment.write(args.pr_comment, report)
         if report["state"] == "failed":
             print(comment.WORDS["en"]["reasons"][report["reason"]], file=sys.stderr)
         code = code or 2 if report["state"] == "failed" else int(not report["passes"])
         # The green check is silent on the pull request. Its page says what was asked.
         said = comment.render(report, link=False, most=comment.NAMED).removeprefix(comment.MARKER).strip()
-        summary = f"{said}\n\n<details><summary>Every number</summary>\n\n{summary}\n</details>\n"
+        summary = f"{said}\n\n<details><summary>Every number</summary>\n\n{every}\n\n</details>\n"
         if os.environ.get("GITHUB_ACTIONS") and not lost_now and not code:
             print(f"::notice title={said.partition(chr(10))[0].removeprefix('### ')}::{report['counts']['total']} questions were asked before and after this change")
+    verdict = _verdict(rows, lost_now, code, told)
+    print(verdict)
+    summary = summary or f"## Questions that lost their source\n\n{comment.show(verdict)}\n\n{every}\n"
     if args.github_summary and os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as file:
             file.write(summary)
     if os.environ.get("GITHUB_ACTIONS") and lost_now:
-        names = "; ".join(case["id"] for case in lost_now[:5]).replace("%", "%25").replace("\n", " ")
-        print(f"::{'error' if code else 'warning'}::Lost their source: {names}")
+        names = "; ".join(case["id"] + " (draft)" * (case["group"] == "draft") for case in lost_now[:5]).replace("%", "%25").replace("\n", " ")
+        print(f"::{'error' if code else 'warning title=Memora Checks did not stop this change'}::Lost their source: {names}")
     return code
+
+
+def _verdict(rows: list[dict], lost: list[dict], code: int, told: bool) -> str:
+    """The last line of a run: what is confirmed, what is a draft, and whether what got worse stopped the change."""
+    total, drafts = len(rows), sum(row.get("group") == "draft" for row in rows)
+    said = (f"{total} questions, all confirmed." if not drafts else f"{total} questions, all drafts: nobody has confirmed one yet." if drafts == total
+            else f"{total} questions: {total - drafts} confirmed, {drafts} drafts.")
+    if total == 1:
+        said = f"1 question, {'a draft: nobody has confirmed it yet' if drafts else 'confirmed'}."
+    loose = sum(case["group"] == "draft" for case in lost)
+    count = " and ".join(f"{n} {what}{'s' * (n != 1)}" for n, what in ((len(lost) - loose, "confirmed question"), (loose, "draft")) if n)
+    if code:
+        return f"{said}\nFAILED" + (f": {count} got worse." if lost else ".")
+    if lost:
+        return f"{said}\nNOT STOPPED: {count} got worse and this check lets it pass." + (
+            f" To make a draft count, read it in {FOLDER}/questions.json and take out its \"draft\" line." if loose and not told else "")
+    return said + (" This check only watches: nothing here can stop a change." if told or drafts == total else "")
 
 
 def seed(args: argparse.Namespace) -> int:
@@ -1560,6 +1719,7 @@ def main(argv: list[str]) -> int:
     two.add_argument("--strict", action="store_true", help="with --pr-comment: fail also when many more questions get better than worse")
     two.add_argument("--tests", action="append", default=[], metavar="PATH", help="documents or files of yours that only the tests use; repeat it")
     two.add_argument("--numbers", action="store_true", help="with --pr-comment: Q1 and S1 instead of questions and sources")
+    two.add_argument("--not-kept", action="store_true", help=argparse.SUPPRESS)  # The questions are not in the repository yet.
     three = commands.add_parser("seed", help="pick the questions to check from a log of what people asked")
     three.add_argument("log", help="JSON Lines, a JSON list, CSV with a header, or one question per line")
     three.add_argument("--count", type=int, default=10, help="how many questions to pick (default 10)")
@@ -1567,6 +1727,7 @@ def main(argv: list[str]) -> int:
     three.add_argument("--min-asked", type=int, default=2, help="keep only questions asked this many times (default 2)")
     three.add_argument("--out", help="write one question per line here (default: print them)")
     args = parser.parse_args(argv)
+    args.typed = argv[1:]
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]  What it says comes before what it runs.
     sys.dont_write_bytecode = True
     try:

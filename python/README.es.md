@@ -32,14 +32,14 @@ memora-checks init
 
 Con uv: `uv run --with memora-checks==0.1.21 memora-checks init`
 
-Lee tu código sin ejecutarlo, lista las funciones que parecen ser tu búsqueda y pregunta cuál responde a tus usuarios. Sin terminal se detiene ahí: nómbrala con `--search module:function`. Luego llama a esa función, hasta 70 veces para las 12 preguntas por defecto, y escribe cuatro archivos. Nunca reemplaza uno que ya exista:
+Lee tu código sin ejecutarlo y lista las funciones que parecen ser tu búsqueda. Si hay una sola, y ni ella ni lo que importa usa la red, un modelo, una base de datos u otro programa, ni escribe archivos, sigue sola. Si no, pregunta cuál responde a tus usuarios, y sin terminal se detiene ahí: nómbrala con `--search module:function`. Luego llama a esa función, hasta 70 veces para las 12 preguntas por defecto, y escribe cuatro archivos. Nunca reemplaza uno que ya exista:
 
 - `retrieval-check/search.py`: cómo la verificación llama a tu búsqueda. Puedes editarlo.
 - `retrieval-check/questions.json`: las preguntas que tus propias pruebas ya tienen etiquetadas, con sus fuentes y las que no deben encontrar nada (`"expected": [], "abstain": true`). Si no hay, preguntas **borrador** (`draft`) de los encabezados de tus documentos o de las que indiques con `--ask`. Ésas nadie las ha revisado. Lee cada una y elimina su línea `"draft"` cuando sea correcta.
 - `retrieval-check/baseline.jsonl`: lo que tu búsqueda encuentra hoy.
 - `.github/workflows/retrieval-check.yml`: ejecuta `memora-checks run` en cada cambio. Se escribe solo después de que la verificación funciona en una copia limpia con únicamente los archivos que git conserva.
 
-A partir de entonces, cada pull request nombra las preguntas que perdieron su fuente. Un borrador se nombra y no falla la verificación. Una pregunta que ya revisaste sí. Cuando el cambio sea intencional, guarda los nuevos resultados con `memora-checks run --accept`.
+A partir de entonces, cada pull request nombra las preguntas que perdieron su fuente. Un borrador se nombra y no falla la verificación. Una pregunta que ya revisaste sí. La última línea dice cuántas hay de cada una, y `NOT STOPPED` cuando algo empeoró y pasó. Cuando el cambio sea intencional, guarda los nuevos resultados con `memora-checks run --accept`.
 
 - **¿Tu proyecto es TypeScript o JavaScript?** Usa el [mismo comando en npm](https://github.com/danielfullsite/memora-checks/tree/main/javascript).
 - **Eligió la función equivocada, o ninguna:** elige otra de la lista, o indica la tuya con `memora-checks init --search my_app.rag:search`
