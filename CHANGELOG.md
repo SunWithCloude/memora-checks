@@ -8,22 +8,22 @@ Changes that can stop a command you already use are marked **Check this**.
 
 On `main`, not yet in a package.
 
-- **Check this, Python:** `memora-checks init` runs your search without asking when it is the only one it finds and all its code only reads files. If it could reach the network, a model, a database or another program, or write a file, it still asks first and now says why.
-- **Python and the GitHub Action:** a green check is no longer taken for more than it is. The last line of `run`, the page of the run and the comment say how many questions are confirmed and how many are drafts. When something got worse and the check passed, they say that it did not stop it. When nothing could have failed, the title is 🔵 "only watching", not 🟢.
-- **Python and the GitHub Action:** the questions your tests already label are also read from CSV files and from Python tests: `pytest.mark.parametrize`, a list of dicts, or a list or dict that a loop takes apart.
-- **GitHub Action:** `search` can be left out when there is one search that only reads files.
-- **Python:** `init` also works when your documents have a title and no other headings.
 - **npm:** the two changes of Python 0.1.18 that npm shares: a question now counts as worse when its source is found clearly less often in several runs, and `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
 - **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
 
-## 0.1.21 (not published)
+## 0.1.21 (2026-12-29)
 
 Python and the GitHub Action. npm stays at 0.1.17.
 
 - **Python:** `memora-checks radar` says if a version that your project uses has a fault that the [Memora Radar](https://memora.services/radar) proved, whether it can happen in your project, and the fix. It needs no questions. `--index PATH` looks inside a LanceDB database without changing it. [Guide](docs/guides/radar.md)
 - **GitHub Action:** `danielfullsite/memora-checks/radar` runs it on each pull request, and opens one issue when a new fault concerns your project.
+- **Check this, Python:** `memora-checks init` runs your search without asking when it is the only one it finds and all its code only reads files. If it could reach the network, a model, a database or another program, or write a file, it still asks first and now says why.
+- **Python and the GitHub Action:** a green check is no longer taken for more than it is. The last line of `run`, the page of the run and the comment say how many questions are confirmed and how many are drafts. When something got worse and the check passed, they say that it did not stop it. When nothing could have failed, the title is 🔵 "only watching", not 🟢.
+- **Python and the GitHub Action:** the questions your tests already label are also read from CSV files and from Python tests: `pytest.mark.parametrize`, a list of dicts, or a list or dict that a loop takes apart.
+- **GitHub Action:** `search` can be left out when there is one search that only reads files.
+- **Python:** `init` also works when your documents have a title and no other headings.
 
 ## 0.1.20 (2026-12-28)
 
