@@ -75,7 +75,7 @@ Take the free challenge with your own RAG application, knowledge assistant, or s
 4. Investigate any new misses, fix the candidate, and rerun the same cases. Repeat on your next knowledge update.
 5. Optionally [share your sanitized aggregate results in the Challenge support thread](https://github.com/danielfullsite/memora-checks/issues/4): framework, number of labeled cases, baseline/candidate totals, new regressions, fixes, and whether you reran. Do not include questions, documents, credentials, user information, private repository links, or raw outputs. Feedback is voluntary and public.
 
-A result of zero regressions is equally useful; there is no prize, leaderboard, or requirement to find a failure. This challenge is about paired retrieval checks, not evaluating generated answers, guaranteeing production reliability, or comparing different teams' accuracy. The synthetic example is reproducible, but is not an independent benchmark. The standalone SDK and CLI are Apache-2.0; proprietary Memora Core and Cloud are not included.
+A result of zero regressions is equally useful; there is no prize, leaderboard, or requirement to find a failure. This challenge is about paired retrieval checks, not evaluating generated answers, guaranteeing production reliability, or comparing different teams' accuracy. The synthetic example is reproducible, but is not an independent benchmark. The standalone SDK and CLI are licensed under Apache-2.0. Checks runs locally without a Memora Cloud account.
 
 **Update knowledge. Detect regressions. Ship with confidence.**
 
@@ -215,7 +215,7 @@ Do not commit actual customer data or evaluation records to this public reposito
 
 **Releases:** The standalone SDKs are available on npm and PyPI. The earlier Action, Memora release gate, is a prerelease; its [v0.2.0](https://github.com/danielfullsite/memora-action/releases/tag/v0.2.0) adds ranked baseline/candidate comparison. Check the Action repository for its current instructions and pin a reviewed commit. Local paired retrieval checks do not certify agent performance in production.
 
-Memora Checks is licensed under Apache-2.0. Memora Core and Cloud are proprietary and are not part of this public distribution. The local check tests retrieved IDs and abstention, not generated-answer quality, general AI safety or policy correctness.
+Memora Checks is licensed under Apache-2.0. The separate [Memora Core reference implementation](https://github.com/danielfullsite/memora-core) is also available under Apache-2.0. Hosted services and private modules are outside this distribution. The local check tests retrieved IDs and abstention, not generated-answer quality, general AI safety or policy correctness.
 
 ## Feedback
 

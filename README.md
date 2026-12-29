@@ -285,4 +285,4 @@ Ran it on your own project? [Tell us what it found](https://github.com/danielful
 
 ## License
 
-[Apache-2.0](LICENSE). Made by [Memora](https://memora.services). Memora Core and Cloud are separate, proprietary products and are not required.
+[Apache-2.0](LICENSE). Made by [Memora](https://memora.services). The separate [Memora Core reference implementation](https://github.com/danielfullsite/memora-core) is also available under Apache-2.0. Checks runs locally without a Memora Cloud account. Hosted services and private modules are outside this distribution.
