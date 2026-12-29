@@ -53,6 +53,11 @@ def github(path: str, body: dict | None = None) -> object:
         return json.load(answer)
 
 
+def quiet(text: str) -> str:
+    """The same text without leaving "mentioned this" in the issue of another project, which GitHub does for a direct link."""
+    return text.replace("](https://github.com/", "](https://redirect.github.com/")
+
+
 def tell(found: dict, known: dict) -> int:
     """One issue for each fault, ever. Closing it is how a person says that it is done."""
     wanted = {x["id"]: x for x in found["results"] if x["state"] == radar.CHECK}
@@ -69,7 +74,7 @@ def tell(found: dict, known: dict) -> int:
             if len(issues) < 100:
                 break
         for name, item in wanted.items():
-            text = radar.markdown({**found, "results": [item]}, known).partition("\n")[2].strip()
+            text = quiet(radar.markdown({**found, "results": [item]}, known).partition("\n")[2].strip())
             issue = github("issues", {"title": f"Memora Radar: {item['title'][0].lower() + item['title'][1:]}",
                                       "body": f"<!-- memora-radar:{name} -->\n{text}\n\nClose this issue when it is done, or if it does not concern you. It will not be opened again."})
             print(f"{name}: told in {issue['html_url']}")

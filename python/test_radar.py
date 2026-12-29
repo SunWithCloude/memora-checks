@@ -311,6 +311,8 @@ class Action(Project):
         self.assertEqual(self.run_it("schedule")[0], 0)
         self.assertEqual(len(self.issues), 1)
         self.assertIn("a text index made before LanceDB 0.38.0", self.issues[0]["title"])
+        self.assertIn("](https://redirect.github.com/lancedb/", self.issues[0]["body"])  # A direct link would leave a mark in LanceDB's own issue.
+        self.assertNotIn("](https://github.com/", self.issues[0]["body"])
         self.assertEqual(self.run_it("schedule")[0], 0)
         self.assertEqual(len(self.issues), 1)
         self.served = copy.deepcopy(KNOWN)  # Another fault is added to the public list, with no new version of this action.
