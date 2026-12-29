@@ -27,6 +27,34 @@ DOCS = {
     "docs/billing.md": "# Billing\n\n## Download an invoice\nOpen settings.\n",
     "docs/shipping.md": "# Shipping\n\n## Delivery times\nThree to five days.\n",
 }
+# A library whose search is a method, with the documents and the questions of its own test in one file.
+OWN_SET = {
+    "engine.py": """
+import re
+from dataclasses import dataclass
+@dataclass
+class Note:
+    id: str
+    text: str
+    source: str = ""
+def words(text): return set(re.findall(r"[a-z]+", text.lower()))
+class Index:
+    def __init__(self, notes: list[Note]):
+        self.notes = notes
+    def pick(self, query: str | None = None, *, top_k: int = 2):
+        ranked = sorted(((len(words(query) & words(note.text)), note) for note in self.notes), key=lambda pair: (-pair[0], pair[1].id))
+        return {"status": "ok", "kept": [{"id": note.id, "text": note.text, "source": note.source} for n, note in ranked[:top_k] if n]}
+""",
+    "bench/set.json": json.dumps({
+        "schema": "v1",
+        "notes": [{"id": "ret", "text": "refund window thirty days", "source": "made-up"}, {"id": "bill", "text": "download an invoice", "source": "made-up"},
+                  {"id": "ship", "text": "delivery times by country", "source": "made-up"}],
+        "cases": [{"query": "refund window", "expected": ["ret"]}, {"query": "download invoice", "expected": ["bill"]},
+                  {"query": "delivery times", "expected": ["ship"]}, {"query": "quantum whale", "expected": []}],
+    }),
+    "bench/compare.py": "import json\nfrom engine import Index, Note\ndata = json.load(open('bench/set.json'))\n"
+                        "index = Index([Note(**note) for note in data['notes']])\nfor case in data['cases']:\n    print(index.pick(case['query']))\n",
+}
 
 
 class Start(unittest.TestCase):
@@ -162,7 +190,68 @@ class Start(unittest.TestCase):
         self.make({"find.py": SEARCH, "eval/gold.json": json.dumps(gold), **DOCS})
         self.init()
         self.assertEqual([item["expected"] for item in self.questions()], [row["relevant"] for row in gold])
+        self.assertFalse(any(item.get("draft") for item in self.questions()))  # They wrote them, so nobody has to confirm them again.
+
+    def test_a_class_filled_with_the_documents_of_their_own_test_set(self):
+        self.make(OWN_SET)
+        self.init("--no-baseline", "--ask", "x" * 9, code=2)  # Asks of the person come before the test set, and nothing answers this one.
+        for path in (self.root / "retrieval-check").glob("*"):
+            path.unlink()
+        said = self.go("init", code=2)
+        self.assertIn("--search engine:Index.pick", said)  # No verb of searching in its name: the test that reads the questions calls it.
+        said = self.go("init", "--no-baseline", "--search", "engine:Index.pick")
+        self.assertIn("4 from bench/set.json, with the sources they name. 1 should find nothing", said)
+        code = (self.root / "retrieval-check/search.py").read_text(encoding="utf8")
+        self.assertIn('hit["id"]', code)  # Each result also has a source, but the labels are ids.
+        self.assertIn("K = 2 ", code)  # What the function gives when nobody says.
+        self.assertIn("[Note(**document) for document in DOCUMENTS]", code)
+        self.assertEqual([item["expected"] for item in self.questions()], [["ret"], ["bill"], ["ship"], []])
+        self.assertTrue(self.questions()[3]["abstain"])
+        for name in ("retrieval-check", "memora-comment"):  # Those documents are part of the test.
+            self.assertIn("--tests bench/set.json", (self.root / f".github/workflows/{name}.yml").read_text(encoding="utf8"))
+
+        # A question that should find nothing and now finds something is a loss too.
+        self.go("run", "--accept")
+        path = self.root / "engine.py"
+        path.write_text(path.read_text(encoding="utf8").replace("if n]", "]"), encoding="utf8")
+        self.assertIn("WORSE quantum whale: should abstain", self.go("run", "--pr-comment", str(self.root / "c.json"), code=1))
+        report = json.loads((self.root / "c.json").read_text(encoding="utf8"))
+        self.assertEqual((report["counts"]["broken"], report["counts"]["right"]), (1, 3))
+
+    def test_documents_and_questions_in_two_files(self):
+        files = {name: text for name, text in OWN_SET.items() if name != "bench/set.json"}
+        data = json.loads(OWN_SET["bench/set.json"])
+        lines = lambda rows: "".join(json.dumps(row) + "\n" for row in rows)  # noqa: E731
+        files["bench/corpus.jsonl"] = lines([{**row, "text": row["text"] + "\u2028"} for row in data["notes"]])
+        files["bench/queries.jsonl"] = lines([{"prompt": row["query"], "expected": (row["expected"] or [""])[0]} for row in data["cases"][:3]])
+        files["engine.py"] = OWN_SET["engine.py"].replace("def __init__(self, notes: list[Note]):\n        self.notes = notes",
+                                                         "def __init__(self):\n        self.notes = []\n    def add(self, note_id: str, text: str):\n        self.notes.append(Note(note_id, text, 'x'))")
+        files["engine.py"] = files["engine.py"].replace("def pick(", "def search(")
+        self.make(files)
+        self.init()
+        code = (self.root / "retrieval-check/search.py").read_text(encoding="utf8")
+        self.assertIn('for document in DOCUMENTS:\n    searcher.add(note_id=document["id"], text=document["text"])', code)
+        self.assertEqual([item["expected"] for item in self.questions()], [["ret"], ["bill"], ["ship"]])
+
+    def test_results_of_a_run_are_not_what_a_person_wrote(self):
+        rows = [{"query": text, "expected": [name], "retrieved": [name]} for text, name in
+                (("refund window", "docs/returns.md"), ("download invoice", "docs/billing.md"), ("delivery times", "docs/shipping.md"))]
+        self.make({"find.py": SEARCH, "eval/results-1.json": json.dumps(rows), **DOCS})
+        self.init()
         self.assertTrue(all(item["draft"] for item in self.questions()))
+
+    def test_labels_that_name_something_else(self):
+        rows = [{"question": text, "expected": "Yes, within thirty days of the purchase."} for text in ("refund window", "download invoice", "delivery times")]
+        self.make({"find.py": SEARCH, "eval/answers_wanted.json": json.dumps(rows), "eval/faq.json": json.dumps(rows), **DOCS})
+        self.init()
+        self.assertTrue(all(item["expected"][0].startswith("docs/") for item in self.questions()))
+
+    def test_a_folder_that_an_argument_names(self):
+        code = SEARCH.replace("def search(query, top_k=3)", "class Rules:\n  def __init__(self, docs_dir): self.docs = docs_dir\n  def search(self, query, top_k=3)")
+        code = code.replace("\n    hits", "\n      hits").replace("\n    return [{", "\n      return [{").replace('Path("docs")', "self.docs")
+        self.make({"find.py": code.replace("p.as_posix()", "str(p)"), **DOCS})
+        self.init()
+        self.assertIn('Rules(docs_dir=ROOT / "docs")', (self.root / "retrieval-check/search.py").read_text(encoding="utf8"))
 
     @unittest.skipUnless(importlib.util.find_spec("langchain_core"), "needs langchain-core")
     def test_langchain_retriever(self):
@@ -246,6 +335,13 @@ def get_retriever():
         self.make({"my folder/find-it.py": SEARCH, quoted: SEARCH, **DOCS})
         self.init()
         self.go("run")
+
+    def test_a_function_they_name_is_found_in_any_folder(self):
+        self.make({"benchmarks/ask.py": SEARCH.replace("def search(", "def run_case("), **DOCS})
+        self.assertIn("did not find a function", self.go("init", code=2))
+        self.assertIn("No function that takes a question matches", self.go("init", "--search", "benchmarks.ask:other", code=2))
+        self.go("init", "--search", "ask:run_case")
+        self.assertTrue(self.questions())
 
     def test_a_workflow_that_is_theirs(self):
         self.make({"find.py": SEARCH, ".github/workflows/retrieval-check.yml": "name: mine\n", **DOCS})

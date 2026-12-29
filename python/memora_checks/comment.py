@@ -1,0 +1,707 @@
+# SPDX-License-Identifier: Apache-2.0
+"""One comment per pull request that says which questions would break. Standard library only.
+
+memora-checks comment REPORT --preview          show the comment, publish nothing
+memora-checks comment REPORT                    in GitHub Actions: write it on the pull request, or update it
+memora-checks comment --save REPORT BEFORE AFTER --k 5   make the report from two result files of your own
+
+The report is made by a job that runs the code of the pull request, so everything in it is treated as text from a
+stranger: it is checked field by field, and shown so that it cannot make links, mentions, images or headings.
+Who gets the comment is read from GitHub, never from the report.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import stat
+import sys
+import tempfile
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+
+from . import ranked
+
+FORMAT = "memora-comment"
+MARKER = "<!-- memora-checks:comment -->"
+BOT = "github-actions[bot]"
+HOME = "https://github.com/danielfullsite/memora-checks"
+MAX_BYTES, MAX_QUESTIONS = 1_000_000, 100_000
+SHOWN, BRIEF, NAMED = 3, 10, 40  # Questions with their before and now, in one line each after those, and kept in the report.
+TEXT = 300  # Characters kept of a question or a source.
+REASONS = ("crashed", "empty", "no-baseline", "no-labels", "missing")
+LOST = ("broken", "accepted", "retested")  # Lost by the search, lost and accepted by the pull request, lost only because the tests changed.
+COUNTS = ("total", "right", *LOST, "shaky", "improved", "already")
+WORST = (*LOST, "shaky", "improved", "already", "right")  # Which one counts, for a question asked in several ways.
+# The tests on both sides are the same; the same because the old code got the new ones; the only thing that changed; or it can't tell.
+TESTS = ("same", "both", "only", "doubt")
+WHY = ("", "drafts", "better", "told")  # Why a loss does not block.
+MUCH_BETTER = 10  # Questions gained for each one lost, for a loss to be told and not to block.
+CHECK_FILES = re.compile(r"(^|/)retrieval-check/|^\.github/workflows/(retrieval-check|memora-comment)\.yml$")
+
+
+class Refused(ValueError):
+    """A report that does not have the shape that memora-checks writes."""
+
+
+# --- The report: written next to the code of the pull request ---------------------------------------------------------
+
+
+def _short(value: object) -> str:
+    return str(value)[:TEXT]
+
+
+def _lost_row(name: str, case: dict, row: tuple, k: int, labels: dict, numbers: bool, ways: list | None) -> dict:
+    first = next((s for s in row[1] if s is not None), None)
+    return {
+        "question": name, "draft": case["group"] == "draft", "abstain": bool(case.get("abstain")), "ways": ways,
+        "lost": [{"source": labels.get(item["source"], ""), "before": item["before"], "after": item["after"],
+                  "runs": item.get("runs")} for item in case["lost"]],
+        "now": labels.get(first, "other" if numbers else _short(first)) if first is not None else None,
+    }
+
+
+def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None = None, numbers: bool = False, saved: bool = False,
+              accepted: set[str] | None = None, retested: dict | None = None, tests: str = "same", removed: int | None = None,
+              relabeled: int = 0, resave: bool = False, max_lost: int = 0, strict: bool = False, report_only: bool = False,
+              ways: dict[str, str] | None = None) -> dict:
+    """Sort every compared question into one group, so that the groups always add up to the total.
+
+    before and after are runs as ranked.load returns them, asked with the same tests, so that only the code differs.
+    saved: "before" is a file kept in the repository. accepted: questions that the pull request itself saves, relabels or
+    takes out. retested: {question: (case, row)} for the ones that only the new tests lose. tests: see TESTS.
+    resave: the saved results still come from the old tests, so without new ones the next pull request would be blamed.
+    ways: {id: question} when each question was asked in several ways. It counts once, in the worst of its groups.
+    """
+    k, ways = result["k"], ways or {}
+    shaky, accepted, retested = (shaky or set()) | set(result.get("unstable", [])), accepted or set(), retested or {}
+    kinds = {case["id"]: (kind, case) for kind in ("worse", "mixed", "better") for case in result[kind]}
+    asked: dict[str, list[tuple]] = {}
+    for key, (expected, _, abstain, group) in before.items():
+        expected = after[key][0] if expected is None else expected
+        if not expected and not abstain:
+            continue
+        kind, case = kinds.get(key, (None, None))
+        row, top = after[key], [source for source in after[key][1][:k] if source is not None]
+        if key in shaky:
+            where = "shaky"
+        elif kind in ("worse", "mixed"):
+            where = "accepted" if key in accepted else "broken"
+        elif key in retested:
+            where, (case, row) = "retested", retested[key]
+        elif kind == "better":
+            where = "improved"
+        elif not top if abstain else set(expected) <= set(top):
+            where = "right"
+        else:
+            where = "already"
+        asked.setdefault(ways.get(key, key), []).append((where, case, row, expected, group))
+    counts = dict.fromkeys(COUNTS, 0)
+    listed: dict[str, list] = {kind: [] for kind in COUNTS[2:]}  # Finding a source does not prove a right answer: of those, only how many.
+    sure = gained = 0  # Without the drafts: nobody has said yet that those matter.
+    for number, (question, tries) in enumerate(asked.items(), 1):
+        name = f"Q{number}" if numbers else _short(question)
+        where = min((one[0] for one in tries), key=WORST.index)
+        same = [one for one in tries if one[0] == where]
+        confirmed = any(one[4] != "draft" for one in same)
+        counts["total"] += 1
+        counts[where] += 1
+        sure += where == "broken" and confirmed
+        gained += where == "improved" and confirmed
+        if where == "right" or len(listed[where]) >= NAMED:
+            continue
+        _, case, row, expected, _ = same[0]
+        labels = {source: ("" if source == ranked.HIT else f"S{order}" if numbers else _short(source))
+                  for order, source in enumerate(expected or [], 1)}
+        listed[where].append(_lost_row(name, case, row, k, labels, numbers, [len(same), len(tries)] if len(tries) > 1 else None)
+                             if where in LOST else name)
+    if not counts["total"]:
+        return failed("no-labels")
+    if not any(source is not None for row in after.values() for source in row[1]) and not all(row[2] for row in after.values()):
+        return failed("empty")
+    broken = counts["broken"]
+    better = broken > 0 and counts["improved"] >= MUCH_BETTER * broken and gained >= MUCH_BETTER * sure
+    # With saved results, a loss that passes would be blamed on the next pull request. There, saving the new ones is the way.
+    why = "" if not broken else "told" if report_only else "drafts" if not sure else "better" if better and not (saved or strict) else ""
+    once = lambda keys: len({ways.get(key, key) for key in keys} - asked.keys()) if ways else len(set(keys))  # noqa: E731
+    return {
+        "format": FORMAT, "version": 1, "state": "compared", "k": k, "counts": counts, **listed,
+        "drafts": len({ways.get(key, key) for key, row in after.items() if row[3] == "draft"}), "added": once(result.get("new", [])),
+        "removed": once(result.get("gone", [])) if removed is None else removed, "relabeled": relabeled, "numbers": numbers,
+        "passfail": all(row[0] == [ranked.HIT] for row in before.values() if row[0]) and any(row[0] for row in before.values()), "saved": saved, "tests": tests, "better": better, "why": why, "resave": resave,
+        "passes": not resave and (bool(why) or sure <= max_lost),
+    }
+
+
+def failed(reason: str) -> dict:
+    return {"format": FORMAT, "version": 1, "state": "failed", "reason": reason}
+
+
+def write(path: str | Path, report: dict) -> None:
+    Path(path).write_text(json.dumps(report, ensure_ascii=False), encoding="utf8")
+
+
+# --- Reading it back: from here on it is text from a stranger ---------------------------------------------------------
+
+
+def _need(good: object, what: str) -> None:
+    if not good:
+        raise Refused(f"the report has a wrong {what}")
+
+
+def _count(value: object, what: str, most: int = MAX_QUESTIONS) -> int:
+    _need(type(value) is int and 0 <= value <= most, what)
+    return value
+
+
+def _text(value: object, what: str) -> str:
+    _need(isinstance(value, str) and len(value) <= TEXT, what)
+    return value
+
+
+def check(data: object) -> dict:
+    """The same report with only the known fields, each of the right type and size. Anything else is refused."""
+    _need(isinstance(data, dict) and data.get("format") == FORMAT and data.get("version") == 1, "format")
+    if data.get("state") == "failed":
+        _need(data.get("reason") in REASONS, "reason")
+        return failed(data["reason"])
+    _need(data.get("state") == "compared" and isinstance(data.get("counts"), dict), "state")
+    counts = {name: _count(data["counts"].get(name), f"count of {name}") for name in COUNTS}
+    _need(counts["total"] and counts["total"] == sum(counts[name] for name in COUNTS[1:]), "total")
+    clean = {"format": FORMAT, "version": 1, "state": "compared", "k": _count(data.get("k"), "k"), "counts": counts}
+    _need(clean["k"], "k")
+    for name in COUNTS[2:]:
+        rows = data.get(name)
+        _need(isinstance(rows, list) and len(rows) == min(counts[name], NAMED), f"list of {name}")
+        clean[name] = [_lost(row) if name in LOST else _text(row, name) for row in rows]
+    for name in ("drafts", "added", "removed", "relabeled"):
+        clean[name] = _count(data.get(name), name)
+    for name in ("numbers", "passfail", "saved", "better", "resave", "passes"):
+        _need(type(data.get(name)) is bool, name)
+        clean[name] = data[name]
+    for name, known in (("tests", TESTS), ("why", WHY)):
+        _need(data.get(name) in known, name)
+        clean[name] = data[name]
+    _need(not clean["better"] or counts["improved"] >= MUCH_BETTER * counts["broken"] > 0, "better")
+    _need(clean["why"] != "better" or clean["better"], "why")
+    return clean
+
+
+def _lost(row: object) -> dict:
+    _need(isinstance(row, dict) and isinstance(row.get("lost"), list) and len(row["lost"]) <= 100, "question")
+    _need(type(row.get("draft")) is bool and type(row.get("abstain")) is bool, "question")
+    _need(row["lost"] or row["abstain"], "question")
+    lost = []
+    for item in row["lost"]:
+        _need(isinstance(item, dict), "source")
+        ranks = {side: None if item.get(side) is None else _count(item[side], "rank") for side in ("before", "after")}
+        runs = item.get("runs")
+        if runs is not None:
+            _need(isinstance(runs, list) and len(runs) == 2 and all(isinstance(side, list) and len(side) == 2 for side in runs), "runs")
+            runs = [[_count(value, "runs") for value in side] for side in runs]
+        lost.append({"source": _text(item.get("source"), "source"), **ranks, "runs": runs})
+    now = None if row.get("now") is None else _text(row["now"], "source")
+    ways = row.get("ways")
+    if ways is not None:
+        _need(isinstance(ways, list) and len(ways) == 2 and 0 < _count(ways[0], "ways") <= _count(ways[1], "ways"), "ways")
+    return {"question": _text(row.get("question"), "question"), "ways": ways, "draft": row["draft"], "abstain": row["abstain"], "lost": lost, "now": now}
+
+
+def read(path: str | Path) -> dict:
+    """Read a report from disk. A file that is not there means that the check did not finish."""
+    path = Path(path)
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return failed("missing")
+    _need(stat.S_ISREG(info.st_mode) and info.st_size <= MAX_BYTES, "file")
+    try:
+        return check(json.loads(path.read_text(encoding="utf8")))
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+        raise Refused("the report is not valid JSON") from None
+
+
+# --- The comment ------------------------------------------------------------------------------------------------------
+
+# Text that GitHub leaves alone: no Markdown, and nothing it turns into a link, a mention, an issue or a commit.
+_CALM = re.compile(r"(?:[^\W_]|[ ,;?!'’()%$€£¿¡=+\-–—.:“”«»])+")
+_LINKS = re.compile(r"www\.|https?:|\bGH-\d|\b[0-9a-f]{7,40}\b|:[\w+-]+:|--|^[\s\d.)+\-=]+", re.I)
+
+
+def show(value: str, *, code: bool = False) -> str:
+    """Text from a stranger, on one line. In <code>, GitHub makes no links and notifies nobody."""
+    value = "".join(" " if unicodedata.category(char)[0] in "CZ" else char for char in value)
+    value = " ".join(value.split())
+    value = value[:157] + "..." if len(value) > 160 else value
+    if not value:
+        return "<code>?</code>"
+    if not code and _CALM.fullmatch(value) and not _LINKS.search(value):
+        return value
+    return "<code>" + re.sub(r"[!-/:-@\[-`{-~]", lambda char: f"&#{ord(char[0])};", value) + "</code>"
+
+
+def _ordinal(rank: int) -> str:
+    return f"{rank}{'th' if 10 <= rank % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(rank % 10, 'th')}"
+
+
+WORDS = {
+    "en": {
+        "broken": "🔴 Memora: {n} of {total} {what} got worse",
+        "both": "🔴 Memora: {n} of {total} {what} got worse, {m} improved",
+        "better": "Memora: {m} of {total} {what} improved, {n} got worse",
+        "doubt": "🟡 Memora: {n} of {total} {what} got worse, and it can't tell if the search or the tests did it",
+        "retested": "🟡 Memora: the tests changed, not the search. {n} of {total} {what} got worse",
+        "fine": "🟢 Memora: none of the {total} {what} got worse",
+        "shaky": "🟡 Memora: {n} of {total} {what} can't be judged",
+        "nothing": "⚪ Memora: none of the {total} {what} finds its source, before or now",
+        "failed": "⚪ Memora: not checked",
+        "accepted": "🟠 Memora: {n} of {total} {what} got worse, and this pull request accepts it",
+        "hello": "This is the first check since Memora was added. From now on it comments only when something gets worse, gets better or can't be checked.",
+        "right": ("{n} still finds its source.", "{n} still find their source."),
+        "improved": ("{n} now finds a source it was missing.", "{n} now find a source they were missing."),
+        "already": ("{n} was already missing its source and still is.", "{n} were already missing their source and still are."),
+        "unsure": ("{n} changes when asked twice, so it isn't counted.", "{n} change when asked twice, so they aren't counted."),
+        "what": "search tests",
+        "pass-fail": {  # Your own tests said only pass or fail, so nothing here is about sources.
+            "what": "tests", "right": ("{n} still passes.", "{n} still pass."), "improved": ("{n} now passes.", "{n} now pass."),
+            "already": ("{n} already failed and still does.", "{n} already failed and still do."),
+            "nothing": "⚪ Memora: all {total} tests fail, before and now", "scope": "Compares what your own tests said, pass or fail.",
+            "same-code": "With the tests from before, this pull request's code still passes them.",
+        },
+        "before": "Before", "now": "Now", "draft": "draft",
+        "found": "{source} came {rank}", "gone": "{source} is not found", "fell": "{source} fell to {rank}, and only the first {k} are used",
+        "times": "{source} in {hits} of {runs} runs", "instead": "First comes {source}", "nothing-now": "nothing is found",
+        "passed": "passed", "fails": "fails", "quiet": "found nothing, as it should", "talks": "returns {source}", "a-source": "a source",
+        "more": "and {n} more.", "more-run": "and {n} more, named in the full run.", "rest": "And {n} more", "to": "not found", "ways": "in {n} of the {m} ways it was asked",
+        "removed": ("This pull request takes {n} question out of the check.", "This pull request takes {n} questions out of the check."),
+        "added": ("{n} new question has nothing to compare with yet.", "{n} new questions have nothing to compare with yet."),
+        "edits": "This pull request also edits the check itself. Read that part too.",
+        "relabeled": ("{n} question now expects another source.", "{n} questions now expect another source."),
+        "same-code": "With the tests from before, this pull request's code still finds them.",
+        "only-tests": "This pull request changes only the tests.",
+        "cant-tell": "This pull request changes the code and the tests, and the saved results come from the old tests. Change them in two pull requests, or set Memora up with --no-baseline, and it will say which one did it.",
+        "cant-tell-files": "The two files don't hold the same questions. Run the new code with the old tests and add that file with --control, and it will say which one did it.",
+        "resave": "Save the results of the new tests here, with <code>memora-checks run --accept</code>, or the next pull request will look guilty.",
+        "both-asked": "Before and now were both asked with this pull request's tests.",
+        "much-better": "It doesn't block the merge, because at least {much} improved for each one that got worse. Look at what got worse before you merge.",
+        "also": {"accepted": ("{n} got worse and this pull request accepts it", "{n} got worse and this pull request accepts them"),
+                 "retested": ("{n} got worse only because the tests changed", "{n} got worse only because the tests changed")},
+        "drafts-pass": "It doesn't block the merge: nobody has confirmed these questions yet.",
+        "on-purpose": "It saves these results as the new normal, or changes what those questions expect, so the check passes. Merge it only if you agree.",
+        "pass": "It doesn't block the merge: this project only asks to be told.",
+        "unconfirmed": ("{n} question is a draft that nobody has confirmed.", "{n} questions are drafts that nobody has confirmed."),
+        "others": "The ones that improved or can't be blamed on this change", "groups": {"improved": "Now better", "already": "Already missing", "shaky": "Changes when asked twice"},
+        "meant": "Is this change on purpose?",
+        "accept": "Run <code>memora-checks run --accept</code> and commit <code>retrieval-check/baseline.jsonl</code>. The reviewer will see both.",
+        "numbers": "Q1 is the first question in the project's own list and S1 its first expected source.",
+        "reasons": {
+            "crashed": "The check stopped with an error, so nothing here says that this change is safe.",
+            "missing": "The check didn't finish, so nothing here says that this change is safe.",
+            "empty": "The search returned nothing for every question. The index was probably not built. If it was, this change breaks all of them.",
+            "no-baseline": "There are no saved results to compare with. Save them with <code>memora-checks run --accept</code>.",
+            "no-labels": "No question says which source it should find, so there is nothing to judge.",
+            "refused": "The result can't be read, so nothing here says that this change is safe.",
+        },
+        "scope": "Looks at which source the search finds, not at how the answer is worded.", "commit": "Measured commit {commit}", "against": "Measured commit {commit} against {base}", "log": "Full run", "by": "Checked with",
+    },
+    "es": {
+        "broken": "🔴 Memora: empeor{aron} {n} de {total} {what}",
+        "both": "🔴 Memora: empeor{aron} {n} de {total} {what} y mejor{maron} {m}",
+        "better": "Memora: mejor{maron} {m} de {total} {what} y empeor{aron} {n}",
+        "doubt": "🟡 Memora: empeor{aron} {n} de {total} {what}, y no se sabe si fue la búsqueda o las pruebas",
+        "retested": "🟡 Memora: cambiaron las pruebas, no la búsqueda. Empeor{aron} {n} de {total} {what}",
+        "fine": "🟢 Memora: no empeoró ninguna de las {total} {what}",
+        "shaky": "🟡 Memora: no se puede juzgar {n} de {total} {what}",
+        "nothing": "⚪ Memora: ninguna de las {total} {what} encuentra su fuente, ni antes ni ahora",
+        "failed": "⚪ Memora: sin revisar",
+        "accepted": "🟠 Memora: empeor{aron} {n} de {total} {what}, y este pull request lo acepta",
+        "hello": "Es la primera revisión desde que se agregó Memora. Desde ahora sólo comenta cuando algo empeora, mejora o no se puede revisar.",
+        "right": ("{n} sigue encontrando su fuente.", "{n} siguen encontrando su fuente."),
+        "improved": ("{n} ahora encuentra una fuente que le faltaba.", "{n} ahora encuentran una fuente que les faltaba."),
+        "already": ("A {n} ya le faltaba su fuente y le sigue faltando.", "A {n} ya les faltaba su fuente y les sigue faltando."),
+        "unsure": ("{n} cambia al preguntar dos veces, así que no cuenta.", "{n} cambian al preguntar dos veces, así que no cuentan."),
+        "what": "pruebas de búsqueda",
+        "pass-fail": {
+            "what": "pruebas", "right": ("{n} sigue pasando.", "{n} siguen pasando."), "improved": ("{n} ahora pasa.", "{n} ahora pasan."),
+            "already": ("{n} ya fallaba y sigue igual.", "{n} ya fallaban y siguen igual."),
+            "nothing": "⚪ Memora: fallan las {total} pruebas, antes y ahora", "scope": "Compara lo que dijeron tus propias pruebas, pasa o falla.",
+            "same-code": "Con las pruebas de antes, el código de este pull request las sigue pasando.",
+        },
+        "before": "Antes", "now": "Ahora", "draft": "borrador",
+        "found": "{source} salía en el lugar {rank}", "gone": "{source} ya no aparece", "fell": "{source} bajó al lugar {rank}, y sólo se usan los primeros {k}",
+        "times": "{source} en {hits} de {runs} corridas", "instead": "Primero sale {source}", "nothing-now": "no encuentra nada",
+        "passed": "pasaba", "fails": "falla", "quiet": "no encontraba nada, como debe ser", "talks": "devuelve {source}", "a-source": "una fuente",
+        "more": "y {n} más.", "more-run": "y {n} más, con su nombre en la corrida completa.", "rest": "Y {n} más", "to": "no aparece", "ways": "en {n} de las {m} formas en que se preguntó",
+        "removed": ("Este pull request quita {n} pregunta de la revisión.", "Este pull request quita {n} preguntas de la revisión."),
+        "added": ("{n} pregunta nueva todavía no tiene con qué compararse.", "{n} preguntas nuevas todavía no tienen con qué compararse."),
+        "edits": "Este pull request también cambia la propia revisión. Lee esa parte.",
+        "relabeled": ("{n} pregunta ahora espera otra fuente.", "{n} preguntas ahora esperan otra fuente."),
+        "same-code": "Con las pruebas de antes, el código de este pull request las sigue encontrando.",
+        "only-tests": "Este pull request sólo cambia las pruebas.",
+        "cant-tell": "Este pull request cambia el código y las pruebas, y los resultados guardados son de las pruebas viejas. Cámbialos en dos pull requests, o instala Memora con --no-baseline, y dirá cuál fue.",
+        "cant-tell-files": "Los dos archivos no tienen las mismas preguntas. Corre el código nuevo con las pruebas viejas y agrega ese archivo con --control, y dirá cuál fue.",
+        "resave": "Guarda aquí los resultados de las pruebas nuevas, con <code>memora-checks run --accept</code>, o el siguiente pull request parecerá culpable.",
+        "both-asked": "Antes y ahora se preguntó con las pruebas de este pull request.",
+        "much-better": "No bloquea la unión, porque mejoraron al menos {much} por cada una que empeoró. Mira lo que empeoró antes de unirlo.",
+        "also": {"accepted": ("{n} empeoró y este pull request lo acepta", "{n} empeoraron y este pull request lo acepta"),
+                 "retested": ("{n} empeoró sólo porque cambiaron las pruebas", "{n} empeoraron sólo porque cambiaron las pruebas")},
+        "drafts-pass": "No bloquea la unión: nadie ha confirmado estas preguntas todavía.",
+        "on-purpose": "Guarda estos resultados como lo normal, o cambia lo que esas preguntas esperan, así que la revisión pasa. Únelo sólo si estás de acuerdo.",
+        "pass": "No bloquea la unión: este proyecto sólo pide que se le avise.",
+        "unconfirmed": ("{n} pregunta es un borrador que nadie ha confirmado.", "{n} preguntas son borradores que nadie ha confirmado."),
+        "others": "Las que mejoraron o no son culpa de este cambio", "groups": {"improved": "Mejoraron", "already": "Ya fallaban", "shaky": "Cambian al preguntar dos veces"},
+        "meant": "¿El cambio es a propósito?",
+        "accept": "Corre <code>memora-checks run --accept</code> y sube <code>retrieval-check/baseline.jsonl</code>. Quien revise verá los dos.",
+        "numbers": "Q1 es la primera pregunta de la lista del proyecto y S1 su primera fuente esperada.",
+        "reasons": {
+            "crashed": "La revisión se detuvo con un error, así que nada aquí dice que este cambio sea seguro.",
+            "missing": "La revisión no terminó, así que nada aquí dice que este cambio sea seguro.",
+            "empty": "La búsqueda no devolvió nada en ninguna pregunta. Es probable que no se haya construido el índice. Si se construyó, este cambio las rompe todas.",
+            "no-baseline": "No hay resultados guardados con qué comparar. Guárdalos con <code>memora-checks run --accept</code>.",
+            "no-labels": "Ninguna pregunta dice qué fuente debe encontrar, así que no hay qué juzgar.",
+            "refused": "El resultado no se puede leer, así que nada aquí dice que este cambio sea seguro.",
+        },
+        "scope": "Mira qué fuente encuentra la búsqueda, no cómo está escrita la respuesta.", "commit": "Se midió el commit {commit}", "against": "Se midió el commit {commit} contra {base}", "log": "Corrida completa", "by": "Revisado con",
+    },
+}
+
+
+def _named(row: dict, words: dict) -> str:
+    return " · ".join([f"**{show(row['question'])}**", *([words["draft"]] if row["draft"] else []),
+                       *([words["ways"].format(n=row["ways"][0], m=row["ways"][1])] if row["ways"] else [])])
+
+
+def _brief(row: dict, words: dict, lang: str) -> str:
+    """The same loss in one line, for the ones after the first few."""
+    place = _ordinal if lang == "en" else str
+    if row["abstain"]:
+        return f"- {_named(row, words)}: {words['talks'].format(source=show(row['now'], code=True) if row['now'] else words['a-source'])}"
+    item = row["lost"][0]
+    if not item["source"]:
+        return f"- {_named(row, words)}"
+    if item["runs"]:
+        before, now = (f"{hits}/{runs}" for hits, runs in item["runs"])
+    else:
+        before, now = (place(item[side]) if item[side] else words["to"] for side in ("before", "after"))
+    return f"- {_named(row, words)}: {show(item['source'], code=True)} {before} → {now}"
+
+
+def _case(row: dict, k: int, words: dict, lang: str) -> list[str]:
+    place = _ordinal if lang == "en" else str
+    lines = [_named(row, words)]
+    source = show(row["now"], code=True) if row["now"] else words["a-source"]
+    if row["abstain"]:
+        return [*lines, f"{words['before']}: {words['quiet']}", f"{words['now']}: {words['talks'].format(source=source)}"]
+    if not row["lost"][0]["source"]:  # Your own test said only pass or fail.
+        return [*lines, f"{words['before']}: {words['passed']}", f"{words['now']}: {words['fails']}"]
+    before, now = [], []
+    for item in row["lost"][:3]:
+        name = show(item["source"], code=True)
+        if item["runs"]:
+            for side, (hits, runs) in zip((before, now), item["runs"]):
+                side.append(words["times"].format(source=name, hits=hits, runs=runs))
+            continue
+        if item["before"]:
+            before.append(words["found"].format(source=name, rank=place(item["before"])))
+        now.append(words["fell"].format(source=name, rank=place(item["after"]), k=k) if item["after"] and item["after"] > k
+                   else words["gone"].format(source=name))
+    if row["lost"][0]["runs"]:
+        pass  # One of several runs says little about what usually comes first.
+    elif row["now"] is None:
+        now = [words["nothing-now"]]
+    elif row["now"] not in [item["source"] for item in row["lost"]]:
+        now.append(words["instead"].format(source=source))
+    return [*lines, *([f"{words['before']}: {'. '.join(before)}"] if before else []), f"{words['now']}: {'. '.join(now)}"]
+
+
+def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", run_url: str = "", edits: bool = False, link: bool = True, hello: bool = False, most: int = BRIEF) -> str:
+    """The Markdown of the comment. The first line is the verdict, and says only what was really checked.
+
+    most: questions named in one line each, in every list. The page of the run has room for more than a comment.
+    """
+    words = {**WORDS[lang], **(WORDS[lang]["pass-fail"] if report.get("passfail") else {})}
+    say = lambda name, n: words[name][n != 1].format(n=n)  # noqa: E731
+    parts: list[str] = []
+    if report["state"] == "failed":
+        parts += [f"### {words['failed']}", words["reasons"][report["reason"]]]
+    else:
+        counts, total = report["counts"], report["counts"]["total"]
+        first = next((name for name in LOST if counts[name]), None)  # The loss that the title is about.
+        lost, gained = counts[first] if first else 0, counts["improved"]
+        name, n = "fine", 0
+        if first == "broken":
+            name, n = "doubt" if report["tests"] == "doubt" else "better" if report["better"] else "both" if gained else "broken", lost
+        elif first:
+            name, n = first, lost
+        elif not counts["right"] and not gained and counts["already"] and not counts["shaky"]:
+            name = "nothing"
+        elif counts["shaky"]:
+            name, n = "shaky", counts["shaky"]
+        title = ("🟠 " if report["passes"] else "🔴 ") * (name == "better") + words[name].format(
+            n=n, m=gained, total=total, what=words["what"], aron="ó" if n == 1 else "aron", maron="ó" if gained == 1 else "aron")
+        parts.append(f"### {title}")
+        if first == "retested":
+            parts.append(words["only-tests" if report["tests"] == "only" else "same-code"])
+        elif first == "broken" and report["tests"] == "doubt":
+            parts.append(words["cant-tell" if report["saved"] else "cant-tell-files"])
+        groups = (("right", "right"), ("improved", "improved"), ("already", "already"), ("unsure", "shaky"))
+        parts.append(" ".join(say(word, counts[name]) for word, name in groups if counts[name]))
+        left = lambda name, shown: [f"- {words['more-run' if run_url and not report['numbers'] else 'more'].format(n=counts[name] - shown)}"] * (counts[name] > shown)  # noqa: E731
+        cases = lambda rows: ["<br>".join(_case(row, report["k"], words, lang)) for row in rows]  # noqa: E731
+        fold = lambda title, name, rows: "\n\n".join([  # noqa: E731
+            f"<details><summary>{title}</summary>", "\n".join([*(_brief(row, words, lang) for row in rows[:most]), *left(name, len(report[name]) - len(rows[most:]))]), "</details>"])
+        if first:
+            parts += cases(report[first][:SHOWN])
+            if lost > SHOWN:
+                parts.append(fold(words["rest"].format(n=lost - SHOWN), first, report[first][SHOWN:]))
+        for name in LOST:
+            if counts[name] and name != first:
+                parts.append(fold(words["also"][name][counts[name] != 1].format(n=counts[name]), name, report[name]))
+        notes = []
+        if counts["broken"] and report["why"]:
+            notes.append(words[{"drafts": "drafts-pass", "better": "much-better", "told": "pass"}[report["why"]]].format(much=MUCH_BETTER))
+        elif first == "accepted":
+            notes.append(words["on-purpose"])
+        elif report["drafts"]:
+            notes.append(say("unconfirmed", report["drafts"]))
+        notes += [say(name, report[name]) for name in ("added", "removed", "relabeled") if report[name]]
+        if report["resave"]:
+            notes.append(words["resave"])
+        if report["tests"] == "both":
+            notes.append(words["both-asked"])
+        if report["numbers"]:
+            notes.append(words["numbers"])
+        parts.append(" ".join(notes))
+    if hello:
+        parts.append(words["hello"])
+    if edits:
+        parts.append(f"⚠️ {words['edits']}")
+    if report["state"] == "compared":
+        rest = []
+        for name, title in words["groups"].items():
+            if report[name]:
+                rest += [f"**{title}**", "\n".join([*(f"- {show(text)}" for text in report[name][:most]), *left(name, len(report[name][:most]))])]
+        if rest:
+            parts.append("\n\n".join([f"<details><summary>{words['others']}</summary>", *rest, "</details>"]))
+        if report["counts"]["broken"] and report["saved"] and not report["passes"]:
+            parts.append(f"<details><summary>{words['meant']}</summary>\n\n{words['accept']}\n\n</details>")
+    foot = [words["scope"]] if report["state"] == "compared" else []
+    foot += [words["against" if base else "commit"].format(commit=commit[:7], base=show(base, code=True))] if commit else []
+    foot += [f"[{words['log']}]({run_url})"] if run_url else []
+    foot += [f"{words['by']} [Memora Checks]({HOME})"] if link else []
+    parts.append(f"<sub>{' · '.join(foot)}</sub>" if foot else "")
+    return "\n\n".join([MARKER, *filter(None, parts)]) + "\n"
+
+
+# --- GitHub -----------------------------------------------------------------------------------------------------------
+
+
+class Api:
+    """The few calls to GitHub's REST API that this needs."""
+
+    def __init__(self, token: str, base: str = "https://api.github.com") -> None:
+        self.token, self.base = token, base.rstrip("/")
+
+    def __call__(self, method: str, path: str, body: dict | None = None) -> object:
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(f"{self.base}{path}", data=data, method=method, headers={
+            "Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "memora-checks", "Content-Type": "application/json",
+        })
+        for wait in (2, 6, None) if method != "POST" else (None,):  # A POST that did arrive must not be sent twice.
+            try:
+                with urllib.request.urlopen(request, timeout=30) as answer:
+                    return json.loads(answer.read() or b"null")
+            except urllib.error.HTTPError as error:
+                if wait is None or error.code < 500:
+                    raise
+            except urllib.error.URLError:
+                if wait is None:
+                    raise
+            time.sleep(wait)
+        raise AssertionError
+
+    def pages(self, path: str, most: int):
+        for page in range(1, most + 1):
+            rows = self("GET", f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
+            yield from rows
+            if len(rows) < 100:
+                return
+
+
+def _same(api: Callable, repo: str, run: dict) -> dict | None:
+    """The one open pull request whose latest commit is the one that was checked."""
+    head = run["head_repository"]
+    query = urllib.parse.urlencode({"state": "open", "head": f"{head['owner']['login']}:{run['head_branch']}"})
+    found = [pull for pull in api.pages(f"/repos/{repo}/pulls?{query}", 1)
+             if pull["head"]["sha"] == run["head_sha"] and (pull["head"]["repo"] or {}).get("id") == head["id"]]
+    return found[0] if len(found) == 1 else None
+
+
+def _first(api: Callable, repo: str, workflow: str) -> bool:
+    """Whether no earlier run of this workflow reached its end: the first pull request since it was added."""
+    try:
+        return not api("GET", f"/repos/{repo}/actions/workflows/{workflow}/runs?status=success&per_page=1")["total_count"]
+    except urllib.error.HTTPError:
+        return False
+
+
+def publish(api: Callable, repo: str, run: dict, report: dict | None, *, lang: str = "en", link: bool = True, always: bool = False,
+            workflow: str = "memora-comment.yml", tests: list[str] | tuple = ()) -> str:
+    """Write the comment, or update the one that is there. Returns what it did, in a line for the log."""
+    if run.get("event") != "pull_request" or not run.get("head_repository"):
+        return "Nothing to do: that run was not for a pull request."
+    if run.get("conclusion") not in ("success", "failure", "timed_out", "startup_failure"):
+        return f"Nothing to do: that run ended as {run.get('conclusion')}."
+    pull = _same(api, repo, run)
+    if pull is None:
+        return "Nothing to do: no open pull request ends in that commit. A newer push has its own check."
+    number = int(pull["number"])
+    edits = any(CHECK_FILES.search(name) or name == run.get("path") or any(f"{name}/".startswith(f"{path.strip('/')}/") for path in tests) for file in api.pages(f"/repos/{repo}/pulls/{number}/files", 30)
+                for name in (file["filename"], file.get("previous_filename") or ""))
+    refused = report is None
+    report = failed("missing") if refused else report
+    if run["conclusion"] != "success" and report["state"] == "compared" and report["passes"]:
+        report = failed("missing")  # It says that it passed, and GitHub says that the job did not.
+    if refused:
+        report["reason"] = "refused"
+    hello = _first(api, repo, workflow)
+    body = render(report, hello=hello, lang=lang, commit=run["head_sha"], base=(pull.get("base") or {}).get("ref", ""), run_url=run["html_url"], edits=edits, link=link)
+    # Anybody can write our marker in a comment. Only the bot's own is ours to change.
+    mine = next((comment for comment in api.pages(f"/repos/{repo}/issues/{number}/comments", 30)
+                 if (comment["user"] or {}).get("login") == BOT and comment["body"].startswith(MARKER)), None)
+    if mine and mine["body"].strip() == body.strip():
+        return f"The comment on pull request {number} already says this."
+    if mine:
+        api("PATCH", f"/repos/{repo}/issues/comments/{int(mine['id'])}", {"body": body})
+        return f"Updated the comment on pull request {number}."
+    calm = report["state"] == "compared" and not any(report["counts"][name] for name in (*LOST, "improved"))
+    if calm and not hello and not edits and not always:
+        return "No comment: no question broke or got better. The green check says it. For a comment every time, add --always."
+    api("POST", f"/repos/{repo}/issues/{number}/comments", {"body": body})
+    return f"Commented on pull request {number}."
+
+
+# --- Command ----------------------------------------------------------------------------------------------------------
+
+
+def _save(args: argparse.Namespace) -> int:
+    fields = ranked._pairs(args.fields) if args.fields else {}
+    k = 1 if args.k is None and "hit" in fields else args.k
+    if len(args.files) != 2 or not k or k < 1:
+        raise ValueError("--save needs two result files and --k")
+    ways: dict[str, str] = {}
+    read_runs = lambda name: [_load(file, fields, args.way, ways) for file in ranked._files(name)]  # noqa: E731
+    before, after = map(read_runs, args.files)
+    control = read_runs(args.control) if args.control else None
+    try:
+        *pair, result, moved = _compared(before, control or after, k)
+        retested, more = {}, {}
+        if control:
+            _, last, other, moved = _compared(control, after, k)
+            retested = {case["id"]: (case, last[0][case["id"]]) for kind in ("worse", "mixed") for case in other[kind]}
+            gone = before[0].keys() - after[0].keys()
+            more = {"retested": retested, "accepted": moved | gone, "removed": len({ways.get(key, key) for key in gone})}
+            result["new"] = sorted(after[0].keys() - before[0].keys())
+    except ValueError as error:
+        if "names an expected source" not in str(error):
+            raise
+        write(args.save, failed("no-labels"))
+        return 2
+    tests = "doubt" if not control and (moved or result["new"] or result["gone"]) else "same"
+    report = summarize(pair[0][0], pair[1][0], result, numbers=args.numbers, max_lost=args.max_lost, strict=args.strict,
+                       tests=tests, relabeled=len({ways.get(key, key) for key in moved}), ways=ways, **more)
+    write(args.save, report)
+    print("\n".join(ranked._summary_lines(result)) if args.numbers else ranked.text(result))
+    return 2 if report["state"] == "failed" else int(not report["passes"])
+
+
+def _load(path: Path, fields: dict, way: str | None, ways: dict[str, str]) -> dict:
+    """A run as ranked.load reads it. With way, the same id may come once for each value of that field."""
+    if not way:
+        return ranked.load(path, fields)
+    rows = []
+    for number, row in ranked._document(path, fields)[0]:
+        if isinstance(row, dict) and row.get("event", "question") == "question":
+            question, value = ranked._at(row, fields.get("id", "id")), ranked._at(row, way)
+            if not isinstance(question, str) or not question or not isinstance(value, (str, int)):
+                raise ValueError(f"line {number} needs a text id and a value in {way}")
+            key = f"{question} ({value})"
+            ways[key] = question
+            rows.append({**row, "memora_way": key})
+    with tempfile.TemporaryDirectory() as folder:
+        one = Path(folder, "run.json")
+        one.write_text(json.dumps(rows), encoding="utf8")
+        return ranked.load(one, {**{name: at for name, at in fields.items() if name != "rows"}, "id": "memora_way"})
+
+
+def _compared(before: list[dict], after: list[dict], k: int) -> tuple[list[dict], list[dict], dict, set[str]]:
+    """The questions that both sides hold and expect the same from, and the ones that now expect another source."""
+    before, after, extra = ranked.shared(before, after)
+    moved = {key for key, row in before[0].items() if None not in (row[0], after[0][key][0]) and row[0] != after[0][key][0]}
+    before, after = ([{key: row for key, row in run.items() if key not in moved} for run in side] for side in (before, after))
+    if not before[0]:
+        raise ValueError("no question names an expected source that both sides share")
+    return before, after, {**ranked.compare_runs(before, after, k), **extra}, moved
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="memora-checks comment", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("files", nargs="+", metavar="REPORT", help="the report of memora-checks run --pr-comment")
+    parser.add_argument("--preview", action="store_true", help="print the comment and publish nothing")
+    parser.add_argument("--lang", choices=sorted(WORDS), default="en", help="language of the comment (default en)")
+    parser.add_argument("--no-link", action="store_true", help="leave out the line that names Memora Checks")
+    parser.add_argument("--always", action="store_true", help="comment also when no question broke or got better")
+    parser.add_argument("--save", metavar="REPORT", help="make a report from two result files instead")
+    parser.add_argument("--k", type=int, help="with --save: how many results reach your model")
+    parser.add_argument("--fields", help="with --save: names in your own files, as in memora-checks before after --fields")
+    parser.add_argument("--way", metavar="FIELD", help="with --save: the field that says how a question was asked, when the files ask each one in several ways, such as keyword and vector. Each question then counts once")
+    parser.add_argument("--control", metavar="FILE", help="with --save: the new code asked with the old tests, when the tests changed too")
+    parser.add_argument("--strict", action="store_true", help="with --save: fail also when many more questions get better than worse")
+    parser.add_argument("--tests", action="append", default=[], metavar="PATH", help="a file or folder of yours that is part of the tests; repeat it")
+    parser.add_argument("--max-lost", type=int, default=0, help="with --save: questions allowed to get worse (default 0)")
+    parser.add_argument("--numbers", action="store_true", help="with --save: Q1 and S1 instead of questions and sources")
+    args = parser.parse_args(argv)
+    try:
+        if args.save:
+            return _save(args)
+    except (ValueError, OSError) as error:
+        write(args.save, failed("crashed"))
+        print(f"Cannot compare: {error}", file=sys.stderr)
+        return 2
+    if len(args.files) != 1:
+        parser.error("name one report")
+    try:
+        report = read(args.files[0])
+    except (Refused, OSError) as error:
+        print(f"Not shown: {error}", file=sys.stderr)
+        report = None
+    if args.preview:
+        if report is None:
+            return 2
+        print(render(report, lang=args.lang, link=not args.no_link), end="")
+        return 0
+    token, place = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_EVENT_PATH")
+    if not token or not place or os.environ.get("GITHUB_EVENT_NAME") != "workflow_run":
+        parser.error("this publishes only from the memora-comment.yml workflow. To see the comment here, add --preview")
+    event = json.loads(Path(place).read_text(encoding="utf8"))
+    api = Api(token, os.environ.get("GITHUB_API_URL") or "https://api.github.com")
+    try:
+        print(publish(api, event["repository"]["full_name"], event["workflow_run"], report,
+                      lang=args.lang, link=not args.no_link, always=args.always, tests=args.tests,
+                      workflow=os.environ.get("GITHUB_WORKFLOW_REF", "").partition("@")[0].rpartition("/")[2] or "memora-comment.yml"))
+    except urllib.error.HTTPError as error:
+        why = "the workflow needs pull-requests: write" if error.code in (401, 403, 404) else "try the job again"
+        print(f"::error title=Memora Checks::GitHub answered {error.code} and the comment was not written: {why}.")
+        return 1
+    except urllib.error.URLError as error:
+        print(f"::error title=Memora Checks::GitHub could not be reached: {error.reason}")
+        return 1
+    return 0

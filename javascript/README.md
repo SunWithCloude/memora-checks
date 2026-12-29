@@ -6,6 +6,8 @@ You changed the embedding model, the chunking, the reranker or a document. The a
 
 Node.js 20 or newer, ES module with TypeScript declarations, no runtime dependencies, no account, no model key. Comparing saved results runs locally. Connecting your own search can call any service it uses.
 
+[**Try one question in your browser**](https://danielfullsite.github.io/memora-checks/try/#en) with anonymous IDs. Save the pair locally to check your next update.
+
 ## See it work
 
 ```sh

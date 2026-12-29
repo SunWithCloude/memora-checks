@@ -1,0 +1,4 @@
+# Frozen JSON inputs are checked against byte-level SHA-256 pins.
+lab/06-agent-handoff/trail.json text eol=lf
+research/rank-v4/*.json text eol=lf
+research/rank-v5/*.json text eol=lf

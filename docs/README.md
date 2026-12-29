@@ -4,7 +4,7 @@
 
 ## Get started
 
-**No setup.** [Compare two index changes](../examples/two-updates/README.md) in your browser. Spot a lost source behind a flat average, check the fix and save a private pair for your next change.
+**No setup.** [Compare two index changes](https://danielfullsite.github.io/memora-checks/try/#en) in your browser. Spot a lost source behind a flat average, check the fix and save a private pair for your next change.
 
 | Task | Page |
 | --- | --- |
@@ -35,6 +35,7 @@ With the defaults, expect HOLD in Claude or BLOCK in Dify. Select **Try a correc
 ## Continuous integration
 
 - [GitHub Actions](../examples/github-actions/README.md): compare both versions of a pull request, with no saved baseline
+- [GitLab CI](../examples/gitlab-ci/README.md): compare both versions of a merge request, with no saved baseline
 - [README badge](../examples/github-actions/README.md#put-the-result-in-your-readme)
 - [pytest fixtures](../python/README.md#inside-pytest)
 - [pre-commit hook](guide.md#make-the-check-part-of-your-next-release)

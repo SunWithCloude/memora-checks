@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Memora Checks
+description: One comment on the pull request that breaks your RAG or document search, before and now. No account.
+author: Memora
+branding:
+  icon: aperture
+  color: purple
+inputs:
+  search:
+    description: "Your own search function, as module:function. Not needed when your repository has a retrieval-check folder."
+    default: ""
+  ask:
+    description: Questions that people ask your app, one per line. Without them, the questions are drafted from the headings of your documents.
+    default: ""
+  install:
+    description: The commands that install your app. By default, read from uv.lock, poetry.lock, requirements.txt or pyproject.toml.
+    default: ""
+  build:
+    description: The command that builds your index, if your app needs one.
+    default: ""
+  k:
+    description: How many results reach your model (default 5).
+    default: ""
+  before:
+    description: A result file of the target branch, if your own tests already write one. Use it with after and k, and nothing of yours is run.
+    default: ""
+  after:
+    description: The result file of the pull request.
+    default: ""
+  tests:
+    description: Files or folders that only your tests use, one per line. A change there is not blamed on the search.
+    default: ""
+  report-only:
+    description: Set it to true to only tell. A question that breaks never fails the check.
+    default: "false"
+  numbers:
+    description: Set it to true to write Q1 and S1 in the comment instead of questions and sources. The page of the run still names them.
+    default: "false"
+  lang:
+    description: Language of the comment, en or es.
+    default: en
+  working-directory:
+    description: The folder of your app, if it is not the root of the repository.
+    default: .
+runs:
+  using: composite
+  steps:
+    - id: memora
+      shell: bash
+      run: python3 -I "$GITHUB_ACTION_PATH/scripts/action.py" start
+
+    # On a pull request: read permission is enough. The code of the pull request runs here and only here.
+    - if: steps.memora.outputs.checkout == 'true' && inputs.before == ''
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+    - id: check
+      if: steps.memora.outputs.mode == 'check'
+      shell: bash
+      env:
+        MEMORA_SEARCH: ${{ inputs.search }}
+        MEMORA_ASK: ${{ inputs.ask }}
+        MEMORA_INSTALL: ${{ inputs.install }}
+        MEMORA_BUILD: ${{ inputs.build }}
+        MEMORA_K: ${{ inputs.k }}
+        MEMORA_BEFORE: ${{ inputs.before }}
+        MEMORA_AFTER: ${{ inputs.after }}
+        MEMORA_TESTS: ${{ inputs.tests }}
+        MEMORA_REPORT_ONLY: ${{ inputs.report-only }}
+        MEMORA_NUMBERS: ${{ inputs.numbers }}
+        MEMORA_FOLDER: ${{ inputs.working-directory }}
+      run: python3 -I "$GITHUB_ACTION_PATH/scripts/action.py" check
+    - if: ${{ !cancelled() && steps.memora.outputs.mode == 'check' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: memora-comment
+        path: ${{ runner.temp }}/memora-comment.json
+        if-no-files-found: ignore
+        overwrite: true
+        retention-days: 5
+
+    # When that check ends, from the default branch: writes the comment. It never downloads or runs the code of the pull request.
+    - if: steps.memora.outputs.mode == 'comment'
+      continue-on-error: true # no result means that the check did not finish, and the comment says so
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: memora-comment
+        path: ${{ runner.temp }}/memora
+        run-id: ${{ github.event.workflow_run.id }}
+        github-token: ${{ github.token }}
+    - if: steps.memora.outputs.mode == 'comment'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        MEMORA_TESTS: ${{ inputs.tests }}
+        MEMORA_LANG: ${{ inputs.lang }}
+      run: python3 -I "$GITHUB_ACTION_PATH/scripts/action.py" comment

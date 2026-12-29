@@ -18,8 +18,32 @@ body:
       options: ["Yes", "No, zero regressions", "Could not run it"]
     validations:
       required: true
+  - type: dropdown
+    id: repeat
+    attributes:
+      label: When did you run it?
+      options:
+        - First change on my own project
+        - Another change I checked on my own
+        - Another change after a reminder or with help
+        - Automated run only
+        - Sample or practice run
+  - type: dropdown
+    id: decision
+    attributes:
+      label: Did the report change a release decision?
+      options:
+        - Investigated or fixed a problem
+        - Proceeded with the update
+        - Left the decision unchanged
+        - No decision yet
   - type: textarea
     id: friction
     attributes:
       label: What got in the way, or what was missing
       description: Aggregate counts only; please leave out private questions, documents and source IDs.
+  - type: input
+    id: project
+    attributes:
+      label: Link to your project, only if we may name it as a user
+      description: Optional. This issue is public. Leave it empty and we will not name you.

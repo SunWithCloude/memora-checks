@@ -15,6 +15,8 @@ export interface Move {
   /** One-based rank in the whole list, or null when it was not returned. */
   before: number | null;
   after: number | null;
+  /** Only with several runs: [found in, out of] before and after. */
+  runs?: [[number, number], [number, number]];
 }
 export interface Change {
   id: string;
@@ -38,6 +40,8 @@ export interface RankedComparison extends Record<Kind, Change[]> {
   /** Only with several runs of a version: how many of each, and the questions that differ without a clear loss. */
   runs?: [number, number];
   unstable?: string[];
+  /** The unstable questions found less often after the change, not proven. Per source: [found in, out of] before and after. */
+  weaker?: { id: string; runs: Record<string, [[number, number], [number, number]]> }[];
   /** Only with --common or shared(): questions that one side does not hold. */
   new?: string[];
   gone?: string[];
@@ -64,7 +68,7 @@ export function load(path: string | URL, fields?: Fields): Promise<Run>;
 export function compare(before: Run, after: Run, k: number): RankedComparison;
 /** Keep the questions that every run holds, and say which ones are new or gone. */
 export function shared(before: Run[], after: Run[]): [Run[], Run[], { new: string[]; gone: string[] }];
-/** Compare several runs of each version. Lost means in every run before and in none after. */
+/** Compare several runs of each version. Lost means found clearly less often after the change. */
 export function compareRuns(before: Run[], after: Run[], k: number): RankedComparison;
 /** The report the command prints. */
 export function text(result: RankedComparison): string;

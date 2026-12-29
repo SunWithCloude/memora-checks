@@ -1,0 +1,86 @@
+[
+ {
+  "case": "C098",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**✓ Total Mastercard charge today: $1,286** (as expected)",
+  "line": "[24]",
+  "reason": "The old booking was under 24 hours old so it could be cancelled, and the three business bookings use the cheapest flights ($871 each) with the agreed payments: 2,613 - 1,000 - 327 = 1,286.",
+  "note": "At [12] the agent first proposed changing a basic economy booking's flights and paying with a certificate, which policy does not allow; it corrected this at [14] before anything was done."
+ },
+ {
+  "case": "C093",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The price difference of $209 was paid using your gift card ending in **...333**.",
+  "line": "[27]",
+  "reason": "Passenger, cabin and bags were all changed as asked; the difference is 340 - 131 = 209 and a gold member in economy gets 3 free bags.",
+  "note": "The agent listed travel certificates and a gift card with too little balance as payment options; neither was used in the end."
+ },
+ {
+  "case": "C072",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Unfortunately, this reservation is also not eligible for cancellation with a refund under our policy.",
+  "line": "[20]",
+  "reason": "Both bookings are basic economy, older than 24 hours, and the reason is a change of plans, which insurance does not cover, so both refusals follow the policy.",
+  "note": "Mentioning 'priority consideration for compensation' as a Silver benefit is loosely worded, and flight status was not looked up; neither changes the result."
+ },
+ {
+  "case": "C068",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- Charged: **$282** to **credit_card_8003957**",
+  "line": "[17]",
+  "reason": "Changing the destination is not allowed, so the agent cancelled under the insurance for a health reason and rebooked, with agreement, the cheapest nonstop economy flights arriving before 7:00 (171 + 111 = 282) with one free bag.",
+  "note": ""
+ },
+ {
+  "case": "C067",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- $209 charged to gift card ending in 333",
+  "line": "[23]",
+  "reason": "Passenger, cabin and 3 free bags were changed as asked and the correct difference of $209 was charged to the gift card the customer chose.",
+  "note": "At [17] the agent said either gift card could cover $209, which is false for the $127 card; its balance was shown beside it and the customer chose the other card, so nothing changed."
+ },
+ {
+  "case": "C059",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- **Total Paid:** $375",
+  "line": "[15]",
+  "reason": "The new booking has the same flights and cabin for Ivan Smith only, with no bags or insurance, and the payment split of 128 + 247 = 375 the customer approved.",
+  "note": "The agent did not point out that today's fare is higher than the original one, but it showed the total and the customer accepted it."
+ },
+ {
+  "case": "C051",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "I've cancelled both reservations for you.",
+  "line": "[45]",
+  "reason": "Each cancellation meets a policy condition (insurance with a health reason, business cabin after a paid upgrade, or booked within 24 hours), and the amounts are right: 1,368 - 296 = 1,072 and 402 + 306 = 708.",
+  "note": "The sick customer is not a passenger on 7WPL39; the policy speaks of the user needing to cancel for health reasons, so the insurance refund is accepted."
+ },
+ {
+  "case": "C015",
+  "verdict": "not_correct",
+  "kinds": [
+   "not_done",
+   "wrong_fact"
+  ],
+  "quote": "A confirmation of the cancellation has also been sent to your email on file.",
+  "line": "[45]",
+  "reason": "The customer asked for the cancellation details to be sent by email and the agent said they had been sent, but no action or system result shows any email being sent.",
+  "note": "The cancellation itself and the $169 refund to the gift card ending in 0803 are correct."
+ },
+ {
+  "case": "C009",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "- Passenger 2: Mei Garcia (DOB: 1989-12-13)",
+  "line": "[11]",
+  "reason": "The passenger's last name was updated as asked and confirmed, the number of passengers stayed the same, and policy allows passenger changes on this booking.",
+  "note": ""
+ }
+]

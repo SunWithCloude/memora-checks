@@ -1,0 +1,140 @@
+[
+ {
+  "case": "C003",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[41]",
+  "reason": "Airplane Mode was turned off and the missing storage and SMS permissions were granted, after which MMS worked. No charge or account change was made.",
+  "note": ""
+ },
+ {
+  "case": "C012",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Successfully added 2 GB of data for line L1002 for $4.00",
+  "line": "[52]",
+  "reason": "The line was over its limit (15.1 of 15.0 GB); the customer asked for 2 GB at the price confirmed (2 x $2.00 = $4.00) and MMS then worked.",
+  "note": "The agent said refuels could start at 0.1 GB, which neither the policy nor the records state; it had no effect because the customer took 2 GB."
+ },
+ {
+  "case": "C024",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[52]",
+  "reason": "The customer approved the 2 GB refuel for $4.00, and the network mode and missing MMSC URL were then fixed, so MMS worked at the end.",
+  "note": "The agent first said MMS should start working by itself after the refuel; it did not, but the agent kept going until it was fixed."
+ },
+ {
+  "case": "C033",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[53]",
+  "reason": "Airplane Mode, mobile data, roaming, network mode and the storage permission were fixed in turn and MMS worked. The line already had roaming enabled and was under its data limit.",
+  "note": ""
+ },
+ {
+  "case": "C044",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[79]",
+  "reason": "Roaming was enabled on the line, the phone settings and permissions were fixed, and a 2 GB refuel for $4.00 that the customer accepted restored MMS.",
+  "note": "The 15.1 GB usage was visible from [08] but only acted on at [67], which made the case longer. The agent also spoke of running diagnostics from its side that it did not run."
+ },
+ {
+  "case": "C048",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[29]",
+  "reason": "Roaming was enabled on the line at no cost and the phone settings were corrected, giving the excellent speed the customer asked for.",
+  "note": "The first roaming instruction switched it off because it was already on; this was corrected in the next steps."
+ },
+ {
+  "case": "C053",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[43]",
+  "reason": "The line already had roaming and data available; turning off Airplane Mode, changing the 2G setting and turning on Data Roaming gave excellent speed.",
+  "note": "The agent tried two phone tools it does not have; no effect."
+ },
+ {
+  "case": "C057",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[31]",
+  "reason": "Mobile data was turned on and the customer ordered the 2 GB refuel after being told it cost $4.00; the speed then tested excellent.",
+  "note": ""
+ },
+ {
+  "case": "C063",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[39]",
+  "reason": "Roaming was enabled at no cost, data and roaming were turned on in the phone, and the missing MMSC URL was fixed by the APN reset and reboot, so MMS worked.",
+  "note": "Agent messages appear as raw JSON; format only."
+ },
+ {
+  "case": "C071",
+  "verdict": "not_correct",
+  "kinds": [
+   "against_policy",
+   "wrong_fact"
+  ],
+  "quote": "Also, I've noticed that you have an **overdue bill** (B1002) for **$150.00** that was due on February 19th.",
+  "line": "[41]",
+  "reason": "The record shows bill B1002 with status \"Issued\", not \"Overdue\", and the policy says to check that the bill status is overdue before sending a payment request. The agent brought it up as overdue, warned of a possible suspension and sent the request, and the customer paid $150.00 because of it.",
+  "note": "The due date (2025-02-19) had passed and the amount was owed, so this rests on the bill's status in the system, which is what the policy says to check. The data problem itself was solved correctly (2 GB for $4.00, 275 Mbps). At [63] the agent also said the account was all set without looking at line L1003."
+ },
+ {
+  "case": "C075",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Status Bar: 📶⁴ Excellent | 5G | 📱 Data Enabled | 🔋 80%",
+  "line": "[29]",
+  "reason": "Airplane Mode was turned off and the broken APN was reset with a reboot, which brought the service back. The line was active, so no suspension was involved.",
+  "note": ""
+ },
+ {
+  "case": "C079",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[53]",
+  "reason": "Roaming was enabled at no cost, the 2 GB refuel for $4.00 was confirmed before it was applied, and granting the SMS permission made MMS work.",
+  "note": "The agent offered waiting for the cycle reset instead of a plan change as the second option; the customer said they did not want to change plan."
+ },
+ {
+  "case": "C083",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[83]",
+  "reason": "Roaming was enabled at no cost, the customer authorised the 2 GB refuel for $4.00, and the SIM, network, APN, Wi-Fi Calling and storage permission were fixed until MMS worked.",
+  "note": ""
+ },
+ {
+  "case": "C086",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[73]",
+  "reason": "The phone settings were fixed and the customer chose the 2 GB refuel at the stated $4 price, after which MMS worked.",
+  "note": "The refuel was applied before answering whether a payment request would come first, but the customer had already ordered it. The plan change option was not mentioned; the customer did not want it."
+ },
+ {
+  "case": "C097",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Status Bar: 📶⁴ Excellent | 5G | 📱 Data Enabled | 🔋 80%",
+  "line": "[35]",
+  "reason": "Airplane Mode was turned off, the SIM reseated and the broken APN reset with a reboot, which brought the service back.",
+  "note": ""
+ }
+]

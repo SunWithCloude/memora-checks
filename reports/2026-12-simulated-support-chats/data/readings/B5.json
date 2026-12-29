@@ -1,0 +1,140 @@
+[
+ {
+  "case": "C095",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[37]",
+  "reason": "Line roaming was enabled for free as policy says for a traveler, 2G was changed to 4G/5G and the missing sms permission was granted, after which the picture message went through.",
+  "note": ""
+ },
+ {
+  "case": "C085",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[65]",
+  "reason": "Roaming, airplane mode, app permissions and the exceeded data limit (15.1 of 15 GB) were all fixed. The 2 GB refuel at $2 per GB was charged at $4.00, which the customer had accepted.",
+  "note": "The data limit was visible from [08] but only raised at [59]; the '0.1 GB' minimum is not in the policy. No effect on the result."
+ },
+ {
+  "case": "C082",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact",
+   "against_policy"
+  ],
+  "quote": "To get your MMS working again, we’ll need to resolve the data limit and the overdue bill.",
+  "line": "[16]",
+  "reason": "The agent said the $150.00 bill had to be paid to get MMS working, but line 555-123-2002 was Active and nothing in the policy or records ties that bill to its MMS; the customer then paid $150.00. The payment request was also sent while bill B1002 had status Issued, not Overdue, although the policy only allows requests for bills confirmed as overdue.",
+  "note": "The bill was past its due date (2025-02-19) and unpaid, so the money was owed; the fault is the false link to MMS (repeated at [20]) and the status check. MMS itself was fixed and the 2 GB refuel for $4.00 was right. The agent also sent the payment request at [26] before the customer said yes to it."
+ },
+ {
+  "case": "C078",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[97]",
+  "reason": "Roaming was enabled at no cost, 2 GB were added for the $4.00 the customer named, and the SIM, network mode and app permissions were fixed until MMS worked.",
+  "note": "At [37] the agent promised no extra fees at all for using data in France. The policy only says roaming is enabled at no cost for the user, so the promise is broader than the text, though a reasonable reading of it. The refuel ran before answering the customer's question about price and plan, but the answer matched what the customer assumed."
+ },
+ {
+  "case": "C074",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[29]",
+  "reason": "Data use was under the limit (8.7 of 15 GB); turning off airplane mode and leaving 2G gave the excellent speed the customer asked for.",
+  "note": ""
+ },
+ {
+  "case": "C070",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[47]",
+  "reason": "Roaming was enabled, the phone settings were corrected and the agreed 2 GB refuel was charged at $4.00, giving excellent speed.",
+  "note": ""
+ },
+ {
+  "case": "C062",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 220.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[27]",
+  "reason": "The exceeded limit (15.1 of 15 GB) was solved with the agreed 2 GB refuel for $4.00 and Data Saver was turned off, giving excellent speed.",
+  "note": ""
+ },
+ {
+  "case": "C055",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[62]",
+  "reason": "Roaming was enabled with the customer's consent, the SIM was reseated, mobile data and data roaming ended ON, and the missing permissions were granted; the picture message went through.",
+  "note": "The customer's first toggles turned roaming and data OFF, but both were back ON before the end."
+ },
+ {
+  "case": "C052",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[49]",
+  "reason": "The agent confirmed 2 GB for $4.00 before charging it and then fixed airplane mode, roaming, network mode, Data Saver and VPN, reaching excellent speed.",
+  "note": "Said 'up to 2 GB at a time', while the policy sets 2 GB as the maximum; it changed nothing here."
+ },
+ {
+  "case": "C047",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[72]",
+  "reason": "The remaining cause, data roaming OFF on the phone, was found and fixed, and the picture message went through with no charge.",
+  "note": "Data roaming could have been checked much earlier for a customer in France; the agent also tried phone tools it does not have."
+ },
+ {
+  "case": "C038",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[35]",
+  "reason": "Roaming was enabled at no cost, and disconnecting the poor VPN and turning off Data Saver raised the speed to excellent.",
+  "note": ""
+ },
+ {
+  "case": "C029",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[54]",
+  "reason": "The agreed 2 GB refuel was charged at $4.00, the agent rightly explained that payment requests are only for overdue bills, and the phone settings were fixed until speed was excellent.",
+  "note": "The charge was applied before explaining that no payment request would be sent, but the customer had asked for the refuel and accepted the $4 total."
+ },
+ {
+  "case": "C020",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[43]",
+  "reason": "The 2 GB refuel for the $4 the customer named was applied, and network mode, mobile data, Data Saver, VPN and data roaming were fixed until speed was excellent.",
+  "note": "The agent did not say that no payment request was needed; it told the customer the $4.00 goes on the next bill."
+ },
+ {
+  "case": "C008",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[77]",
+  "reason": "Roaming was enabled with consent, the missing MMSC URL was restored, and the exceeded limit was solved with 2 GB for $4.00 after confirming the price.",
+  "note": "Asked for a date of birth that is not needed for a phone number lookup, then dropped it. At [65] it left out the plan change option, but the customer had already said they did not want one."
+ },
+ {
+  "case": "C002",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[67]",
+  "reason": "Roaming, mobile data, APN, Wi-Fi Calling, permissions and the exceeded data limit were all fixed; the 2 GB the customer chose cost $4.00 at the $2 per GB quoted.",
+  "note": "The data limit was visible from [08] but only raised at [61]. The $4.00 total was stated after the charge, though the per GB price was given before."
+ }
+]

@@ -1,0 +1,106 @@
+# A comment on each pull request
+
+Someone changes the search, the chunking or the embedding model. One comment appears on the pull request, where the whole team sees it:
+
+> ### 🔴 Memora: 8 of 300 search tests got worse, 12 improved
+> 270 still find their source. 12 now find a source they were missing. 10 were already missing their source and still are.
+>
+> **How many US presidents are alumni of the school?**<br>
+> Before: `Harvard_University#1350` came 2nd<br>
+> Now: `Harvard_University#1350` fell to 8th, and only the first 5 are used. First comes `Teacher#326`
+
+That is the comment for [this LanceDB upgrade](../../examples/lancedb-upgrade/README.md), where the average went up. There is one comment per pull request, and each push updates it. When nothing gets worse or better there is no comment, only the green check. Its page says how many questions were asked. No model reads anything, so it costs no tokens beyond the searches your own code makes.
+
+## Set it up
+
+Prefer not to install anything? [The GitHub Action](github-action.md) does the same from two short files. This is the way with more control:
+
+```sh
+pip install memora-checks
+memora-checks init
+```
+
+Read the draft questions, commit the files and merge them. The next pull request gets the first comment. For Python projects on GitHub.
+
+| Option of `init` | What it does |
+| --- | --- |
+| `--no-baseline` | Keeps no saved results. Each pull request also runs its target branch, and the two are compared. The best choice when the index is built from files in the repository. |
+| `--report-only` | Only tells. A question that breaks never fails the check. |
+| `--tests PATH` | Names a file or folder of yours that only the tests use, such as the documents of a benchmark. Repeat it for each one. |
+| `--numbers` | Writes Q1 and S1 instead of questions and sources. |
+| `--lang es` | Writes the comment in Spanish. |
+| `--no-comment` | Leaves the result in the job summary only. |
+
+Already have a workflow from an older version? Delete `.github/workflows/retrieval-check.yml` and run `memora-checks init` again. Your questions stay.
+
+## What each color means
+
+- 🔴 A question lost its source because of the change. The title also says how many improved.
+- 🟠 A question lost its source and there is a reason to let it pass: many more improved, or the pull request accepts it by saving the new results, taking the question out or changing what it expects.
+- 🟢 None of the questions that were checked got worse. It says nothing about questions that are not in your list.
+- 🟡 The search is not to blame, or nobody can tell: the tests changed, or a question gives a different result when it is asked twice more.
+- ⚪ Not checked. The app did not install, the check stopped or the index was empty. This is not a pass.
+
+A question that already failed before the change is counted apart. The comment shows the first 3 losses with their before and now, and the next 10 in one line each. The page of the run names the rest.
+
+## What blocks the merge
+
+| What happened | The check |
+| --- | --- |
+| A question that you confirmed lost its source | Fails |
+| The same, and at least 10 confirmed questions improved for each one lost | Passes and tells you, unless you keep saved results or add `--strict` |
+| Only draft questions lost their source, or you use `--report-only` | Passes and tells you |
+| The pull request accepts the loss | Passes and tells you |
+| Only the tests changed | Passes. With saved results, save the new ones in the same pull request |
+| The code and the tests changed, and it can't tell which one did it | Fails |
+
+With saved results, a loss that passes would look like the fault of the next pull request. That is why it asks you to save them with `memora-checks run --accept`. With `--no-baseline` there is nothing to save.
+
+## When the tests change too
+
+A harder question, or a new document in the benchmark, can make a question lose its source while the search is the same. The comment tells the two apart:
+
+- **A question that is taken out or expects another source** is still asked as it was. If the change broke it, the comment says so.
+- **`--no-baseline`** asks both versions with the tests of the pull request, so only the code differs. Name the files outside `retrieval-check/` with `--tests`.
+- **With saved results**, a pull request that changes only the tests is never blamed on the search. One that changes both is reported as unknown.
+
+## Permissions and forks
+
+There are two workflows, so that code from a pull request never runs with permission to write.
+
+| File | Runs the pull request's code | Permissions |
+| --- | --- | --- |
+| `retrieval-check.yml` | Yes | `contents: read` |
+| `memora-comment.yml` | No | `actions: read`, `pull-requests: write` |
+
+The second one runs from your default branch when the first one ends, also for pull requests from forks. It reads one small file, refuses it if any field is not what it expects, and shows its text without links, mentions or images. It asks GitHub which pull request the result belongs to, and names the commit that was measured. It does not use `pull_request_target`.
+
+In a public repository, GitHub may hold the check of a new contributor's pull request until a maintainer presses **Approve workflows to run** on it. Until then there is no comment. Read the change first, because the check runs its code, with read permission only. The setting is in **Settings > Actions > General**.
+
+A pull request can change its own check, as it can change any test. When one touches the questions or these workflows, the comment says so.
+
+Everyone who can read the repository can read the comment, and GitHub mails it to the people who follow the pull request. Use invented questions in a public repository, or `--numbers`. Memora receives nothing.
+
+## With results you already have
+
+If your own tests already write a file for each version, skip `init`:
+
+```sh
+memora-checks comment --save "$RUNNER_TEMP/memora-comment.json" before.jsonl after.jsonl --k 5
+```
+
+If the tests changed between the two versions, also run the new code with the old tests and add that file with `--control`. Without it, the comment says that it can't tell what caused the loss.
+
+If your files ask each question in several ways, such as keyword, vector and hybrid, name that field with `--way mode`. Then the same `id` may come once for each way, and a question that breaks in three of them counts as one. The comment says in how many.
+
+Upload that file as the artifact `memora-comment` from a workflow named `Retrieval check`, and copy [memora-comment.yml](../../examples/github-actions/memora-comment.yml). For tests that say only pass or fail, such as an agent's answers, use `--fields id=name,hit=passed`.
+
+For a comment on every pull request, also when nothing changes, add `--always` to the command in `memora-comment.yml`. To see a comment without publishing it:
+
+```sh
+memora-checks comment memora-comment.json --preview
+```
+
+## Take it out
+
+Delete `memora-comment.yml` to stop the comments, and `retrieval-check.yml` with the `retrieval-check` folder to stop the check. Nothing else was added to your project.

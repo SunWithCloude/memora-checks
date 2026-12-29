@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "memora-checks"
-version = "0.1.17"
+version = "0.1.20"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-description = "RAG regression testing: find the questions that lost their source after a new embedding model, reindex or reranker"
+description = "Open source retrieval regression testing for RAG: find the questions that lost their source after a new embedding model, reindex or reranker"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []

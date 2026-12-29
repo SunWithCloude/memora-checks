@@ -6,10 +6,12 @@ You changed the embedding model, the chunking, the reranker or a document. The a
 
 Python 3.10 or newer, no runtime dependencies, no account, no model key. Your data stays on your machine.
 
+[**Try one question in your browser**](https://danielfullsite.github.io/memora-checks/try/#en) with anonymous IDs. Save the pair locally to check your next update.
+
 ## See it work
 
 ```sh
-python -m pip install memora-checks==0.1.17
+python -m pip install memora-checks==0.1.20
 memora-checks --demo
 ```
 
@@ -24,17 +26,18 @@ recall@2: 0.5 before, 0.5 after (2 questions)
 Run this once, from the folder where your app runs and in the same environment, so it can import your code:
 
 ```sh
-python -m pip install memora-checks==0.1.17
+python -m pip install memora-checks==0.1.20
 memora-checks init
 ```
 
-With uv: `uv run --with memora-checks==0.1.17 memora-checks init`
+With uv: `uv run --with memora-checks==0.1.20 memora-checks init`
 
-It reads your code without running it, lists the functions that look like your search and asks which one answers your users. Without a terminal it stops there: name it with `--search module:function`. Then it calls that function, up to 70 times for the default 12 questions, and writes four files. It never replaces one that exists:
+It reads your code without running it, lists the functions that look like your search and asks which one answers your users. Without a terminal it stops there: name it with `--search module:function`. Then it calls that function, up to 70 times for the default 12 questions, or more if your tests already label many (it says how many first), and writes five files. It never replaces one that exists:
 
 - `retrieval-check/search.py`: how the check calls your search. Yours to edit.
-- `retrieval-check/questions.json`: **draft** questions, from an evaluation file you already have, from the headings of your documents, or the ones you give with `--ask`. Nobody has checked them. Read each one and remove its `"draft"` line when it is right.
+- `retrieval-check/questions.json`: the questions your own tests already label, with their sources and the ones that should find nothing (`"expected": [], "abstain": true`). Without a test set, **draft** questions from the headings of your documents, or the ones you give with `--ask`. Nobody has checked those. Read each one and remove its `"draft"` line when it is right.
 - `retrieval-check/baseline.jsonl`: what your search finds today.
+- `.github/workflows/memora-comment.yml`: writes the result as [one comment on the pull request](../docs/guides/pr-comment.md). Leave it out with `--no-comment`.
 - `.github/workflows/retrieval-check.yml`: runs `memora-checks run` on every change. It is written only after the check works in a clean copy with nothing but the files that git keeps.
 
 From then on every pull request names the questions that lost their source. A draft is named and does not fail the check. A question you checked does. When the change is meant, save the new results with `memora-checks run --accept`.
@@ -57,6 +60,8 @@ questions = {
 }
 record("before.jsonl", questions, lambda q: [hit.id for hit in my_index.search(q, limit=10)])
 ```
+
+`record` also accepts an `async def` retriever: it awaits every question inside one event loop, and asks for a regular function when an event loop is already running.
 
 Make your change, save `after.jsonl` the same way, and compare. Set `--k` to the number of results that reach your model.
 
@@ -94,7 +99,7 @@ Put several runs of each version in two folders:
 memora-checks runs/before runs/after --k 5
 ```
 
-A question counts as worse only when every run before had its source and no run after does. What moves between runs of the same version is listed apart.
+A question counts as worse when its source is found clearly less often after the change: 6 of 6 runs before and 2 of 6 after counts, 3 of 3 and 1 of 3 does not. Drops that so few runs cannot prove are listed as `WEAKER` and do not fail the check. Record more runs of those questions to find out.
 
 ### Report without blocking
 
@@ -394,6 +399,6 @@ This standalone distribution is licensed under Apache-2.0; see LICENSE and NOTIC
 
 ## CLI privacy / Privacidad del CLI
 
-Checks 0.1.17 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
+Checks 0.1.20 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
 
-Checks 0.1.17 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.
+Checks 0.1.20 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.

@@ -6,10 +6,12 @@ Cambiaste el modelo de embeddings, el chunking, el reranker o un documento. El p
 
 Python 3.10 o superior, sin dependencias en tiempo de ejecución, sin cuenta ni clave de modelo. Tus datos permanecen en tu máquina.
 
+[**Prueba una pregunta en el navegador**](https://danielfullsite.github.io/memora-checks/try/#es) con alias anónimos. Guarda el par en tu dispositivo para revisar la próxima actualización.
+
 ## Pruébalo en funcionamiento
 
 ```sh
-python -m pip install memora-checks==0.1.17
+python -m pip install memora-checks==0.1.20
 memora-checks --demo
 ```
 
@@ -24,16 +26,16 @@ recall@2: 0.5 before, 0.5 after (2 questions)
 Ejecuta esto una vez, desde la carpeta donde se ejecuta tu aplicación y en el mismo entorno, para que pueda importar tu código:
 
 ```sh
-python -m pip install memora-checks==0.1.17
+python -m pip install memora-checks==0.1.20
 memora-checks init
 ```
 
-Con uv: `uv run --with memora-checks==0.1.17 memora-checks init`
+Con uv: `uv run --with memora-checks==0.1.20 memora-checks init`
 
 Lee tu código sin ejecutarlo, lista las funciones que parecen ser tu búsqueda y pregunta cuál responde a tus usuarios. Sin terminal se detiene ahí: nómbrala con `--search module:function`. Luego llama a esa función, hasta 70 veces para las 12 preguntas por defecto, y escribe cuatro archivos. Nunca reemplaza uno que ya exista:
 
 - `retrieval-check/search.py`: cómo la verificación llama a tu búsqueda. Puedes editarlo.
-- `retrieval-check/questions.json`: preguntas **borrador** (`draft`), tomadas de un archivo de evaluación que ya tengas, de los encabezados de tus documentos o de las que indiques con `--ask`. Nadie las ha revisado. Lee cada una y elimina su línea `"draft"` cuando sea correcta.
+- `retrieval-check/questions.json`: las preguntas que tus propias pruebas ya tienen etiquetadas, con sus fuentes y las que no deben encontrar nada (`"expected": [], "abstain": true`). Si no hay, preguntas **borrador** (`draft`) de los encabezados de tus documentos o de las que indiques con `--ask`. Ésas nadie las ha revisado. Lee cada una y elimina su línea `"draft"` cuando sea correcta.
 - `retrieval-check/baseline.jsonl`: lo que tu búsqueda encuentra hoy.
 - `.github/workflows/retrieval-check.yml`: ejecuta `memora-checks run` en cada cambio. Se escribe solo después de que la verificación funciona en una copia limpia con únicamente los archivos que git conserva.
 
@@ -94,7 +96,7 @@ Coloca varias ejecuciones de cada versión en dos carpetas:
 memora-checks runs/before runs/after --k 5
 ```
 
-Una pregunta cuenta como peor solo cuando todas las ejecuciones anteriores tenían su fuente y ninguna ejecución posterior la tiene. Lo que cambia entre ejecuciones de la misma versión se lista aparte.
+Una pregunta cuenta como peor cuando su fuente aparece claramente menos después del cambio: de 6 de 6 ejecuciones a 2 de 6 cuenta, de 3 de 3 a 1 de 3 no. Las bajas que tan pocas ejecuciones no alcanzan a probar salen como `WEAKER` y no detienen la revisión. Graba más ejecuciones de esas preguntas para saberlo.
 
 ### Informar sin bloquear
 
@@ -201,6 +203,6 @@ Esta distribución independiente está bajo licencia Apache-2.0; consulta LICENS
 
 ## Privacidad del CLI / CLI privacy
 
-Checks 0.1.17 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.
+Checks 0.1.20 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.
 
-Checks 0.1.17 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
+Checks 0.1.20 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.

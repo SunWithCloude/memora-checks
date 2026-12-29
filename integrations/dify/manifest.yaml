@@ -26,7 +26,7 @@ meta:
     version: '3.12'
     entrypoint: main
 repo: https://github.com/danielfullsite/memora-checks
-contact: daniel@fullsite.mx
+contact: daniel@memora.services
 privacy: PRIVACY.md
 verified: false
 tags:

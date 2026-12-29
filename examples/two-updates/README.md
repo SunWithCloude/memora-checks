@@ -4,7 +4,7 @@
 
 **Which change would you investigate?** Two booking questions should retrieve the current policy, one in English and one in Spanish. Both versions of the index score 60% on recall@3. Only one language still finds the policy.
 
-Download the raw HTML file, then open it locally in a modern browser. It includes the public Checks parser and comparison code, six synthetic questions and three saved runs. No install, account or network needed. Select **See the fix** to compare the second change. The page never calls a retriever or approves a release.
+[Open the example in your browser](https://danielfullsite.github.io/memora-checks/try/#en) or download the raw HTML file and open it locally. It includes the public Checks parser and comparison code, six synthetic questions and three saved runs. No install, account or network needed. Select **See the fix** to compare the second change. The page never calls a retriever or approves a release.
 
 | Question | Approved alias | Baseline | Index 1 | Index 2 |
 | --- | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ Maintainers with both runtimes can run `python3 examples/two-updates/check.py` t
 
 ## Dos cambios de índice
 
-Descarga el [HTML](review.html) y ábrelo en tu navegador. Selecciona **ES** y después **Ver la corrección**. Funciona sin instalar paquetes ni crear una cuenta. Todos los casos del ejemplo son sintéticos.
+[Abre el ejemplo en tu navegador](https://danielfullsite.github.io/memora-checks/try/#es) o descarga el [HTML](review.html) y ábrelo localmente. Selecciona **ES** y después **Ver la corrección**. Funciona sin instalar paquetes ni crear una cuenta. Todos los casos del ejemplo son sintéticos.
 
 1. **Primer cambio.** Investiga la reserva en español. La política anterior ocupa el primer lugar y la vigente cae del 1 al 4. Sólo llegan tres fuentes al agente. El acierto en horarios compensa esa pérdida y el promedio queda en 60 %. La reserva en inglés sirve como control.
 2. **Segundo cambio.** La política correcta vuelve al primer lugar y el promedio sube al 80 %. La factura ya faltaba en la referencia. El mapa sigue entre los tres primeros. Cinco preguntas tienen fuentes esperadas y la sexta exige abstención. La respuesta final del asistente requiere otra prueba.

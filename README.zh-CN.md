@@ -4,6 +4,8 @@
 
 你换了 embedding 模型、改了切块方式，或者更新了一篇文档。平均分看起来没变，但有些昨天还能答对的问题，现在检索不到它该引用的来源了。Memora Checks 逐个问题对比两次运行，直接点名哪些问题变差了。
 
+[**在浏览器中试一个问题**](https://danielfullsite.github.io/memora-checks/try/#en)（英语或西班牙语）。使用匿名 ID 比较更新前后的检索结果，保存后可在下次更新时复用。无需安装或注册。
+
 ```text
 recall@2: 0.5 before, 0.5 after (2 questions)
 1 worse, 1 better, 0 mixed, 0 lower

@@ -4,7 +4,7 @@
 
 ## Primeros pasos
 
-**Sin instalación.** [Compara dos cambios de índice](../examples/two-updates/README.md#dos-cambios-de-índice) en el navegador. Encuentra la fuente que se perdió aunque el promedio siga igual, comprueba la corrección y guarda un par privado para el próximo cambio.
+**Sin instalación.** [Compara dos cambios de índice](https://danielfullsite.github.io/memora-checks/try/#es) en el navegador. Encuentra la fuente que se perdió aunque el promedio siga igual, comprueba la corrección y guarda un par privado para el próximo cambio.
 
 **¿Usas Claude o Dify?** [Descarga First Check](https://github.com/danielfullsite/memora-checks/raw/refs/heads/main/docs/first-check.html) y abre el archivo localmente. La fuente aprobada es D2. Si antes aparecía D2 en primer lugar y ahora aparece D1, Claude debería mostrar HOLD y Dify, BLOCK. Pulsa **Try a corrected result** y vuelve a copiar los datos para comprobar que el resultado cambia a PASS.
 
@@ -17,6 +17,16 @@ Para repetir la prueba, [consulta el ejemplo en Jupyter](https://nbviewer.org/gi
 | Comparar archivos que ya tienes | [Indicar tus campos](../python/README.es.md#tu-propio-archivo-de-resultados) |
 | Decidir cuántas preguntas usar | [Estudio del tamaño de la muestra](../lab/02-smoke-tests/README.md) |
 | Revisar una reindexación | [Ejemplo](../examples/stale-rag/README.md) |
+
+## Guías según el cambio
+
+En inglés:
+
+- [Modelo de embeddings](guides/embedding-model-change.md)
+- [Índice o documentos](guides/reindex.md)
+- [Partición de textos](guides/chunking-change.md)
+- [Reranker](guides/reranker-change.md)
+- [Entorno de ejecución, máquina o cuantización](guides/runtime-change.md)
 
 ## Integraciones
 

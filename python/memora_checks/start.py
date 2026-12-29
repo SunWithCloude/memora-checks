@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ast
 import asyncio
+import gc
 import importlib.util
 import inspect
 import json
@@ -22,13 +23,15 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import warnings
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, ranked
+from . import __version__, comment, ranked
 
 FOLDER = "retrieval-check"
 WORKFLOW = ".github/workflows/retrieval-check.yml"
+POSTER = ".github/workflows/memora-comment.yml"
 SKIP = {"node_modules", "venv", ".venv", "env", "site-packages", "dist", "build", "__pycache__", ".git", FOLDER}
 ASIDE = {"test", "tests", "testing", "eval", "evals", "evaluation", "benchmark", "benchmarks", "examples", "migrations"}
 NOT_THE_APP = ASIDE | {"docs", "notebooks"}  # Folders whose code is not what answers people.
@@ -47,12 +50,22 @@ ELSEWHERE = re.compile(r"web|google|bing|tavily|serp|duckduckgo|brave|arxiv|pubm
 ORDINARY = re.compile(r"(HOME|PATH|USER|LOGNAME|SHELL|TERM|LANG|LC_.*|TMP|TEMP|TMPDIR|PWD|TZ|CI|EDITOR|DISPLAY|HOSTNAME"
                       r"|PYTHON.*|VIRTUAL_ENV|CONDA.*|XDG_.*|GITHUB_.*|RUNNER_.*|MEMORA_.*|UV_.*|PIP_.*|SSL_.*|.*_PROXY)")
 LOGS = re.compile(r"log|history|session|feedback|trace|transcript|conversation|user|customer|cache", re.I)
-GOLD = ("relevant", "relevant_ids", "relevant_docs", "relevant_doc_ids", "expected", "expected_sources", "expected_source",
-        "expected_ids", "gold", "gold_ids", "gold_sources", "sources", "source")
+GOLD = ("relevant", "relevant_ids", "relevant_docs", "relevant_doc_ids", "relevant_document_ids", "relevant_documents", "relevant_sources",
+        "relevant_chunks", "relevant_chunk_ids", "expected", "expect", "expected_sources", "expected_source", "expected_ids", "expected_id",
+        "expected_docs", "expected_doc_ids", "expected_documents", "expected_document_ids", "expected_files", "expected_file", "gold",
+        "gold_ids", "gold_sources", "gold_docs", "gold_doc_ids", "ground_truth", "ground_truth_ids", "supporting_docs", "evidence",
+        "sources", "source", "doc_id", "document_id", "documents", "document", "docs", "files", "file")
+TYPED = ("question", "query", "user_query", "search_query", "prompt", "q")
+MADE = re.compile(r"result|report|output|predict|answers|judg|metric|usage|baseline|snapshot|(^|[/_-])runs?([/_.-]|$)", re.I)  # Written by a run, not by a person.
+KEYS = ("id", "_id", "doc_id", "document_id", "item_id", "docid", "uid", "key", "record_id", "source", "path", "file", "name")
+BODIES = ("text", "content", "body", "page_content", "contents", "document", "passage", "chunk")
+OWN = 100  # Questions of the project's own tests that init takes.
+MANY = ("documents", "docs", "records", "corpus", "passages", "chunks", "items", "rows", "entries", "texts", "data")
+FILLS = re.compile(r"add|index|fit|build|load|ingest|upsert|insert|update|from_")
 PLAIN = {"str", "bool", "int", "float", "None", "bytes", "set", "Path"}  # What a search does not return.
 ASKED = {"query", "question", "q", "text", "prompt", "query_text", "search_query", "user_query", "query_str", "user_question"}
 LIMITS = ("k", "top_k", "topk", "top_n", "topn", "n_results", "limit", "num_results", "max_results", "n", "top", "size")
-LISTS = ("results", "hits", "matches", "documents", "docs", "source_documents", "sources", "chunks", "contexts", "nodes",
+LISTS = ("results", "hits", "matches", "records", "documents", "docs", "source_documents", "sources", "chunks", "contexts", "nodes",
          "points", "items", "passages", "citations", "data")
 INSIDE = ("metadata", "payload", "meta", "node", "document", "chunk", "passage", "entity", "_source")
 NAMES = ("source", "file_path", "filepath", "source_file", "path", "file_name", "filename", "file", "url", "source_url",
@@ -107,12 +120,14 @@ def _files(root: Path, links: bool = False) -> list[Path]:
 
 def _parsed(path: Path) -> ast.Module | None:
     try:
-        return ast.parse(path.read_text(encoding="utf8"))
-    except (SyntaxError, ValueError, OSError):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # About their code, which is not what they asked for.
+            return ast.parse(path.read_text(encoding="utf8"))
+    except (SyntaxError, ValueError, OSError, RecursionError):
         return None
 
 
-def _module(path: Path, root: Path, imported: Counter) -> tuple[str, Path]:
+def _module(path: Path, root: Path, imported: Counter, tops: set[str]) -> tuple[str, Path]:
     """How the repository itself imports this file, and the folder that has to be on the path for that."""
     parts = path.relative_to(root).with_suffix("").parts
     if parts[-1] == "__init__":
@@ -126,8 +141,7 @@ def _module(path: Path, root: Path, imported: Counter) -> tuple[str, Path]:
         while at and (root.joinpath(*parts[:at]) / "__init__.py").exists():
             at -= 1
         # Folders without __init__.py are imported from the first one that other files import from.
-        tops = [i for i in range(at) if any(name.split(".")[0] == parts[i] for name in imported)]
-        at = tops[0] if tops else at
+        at = next((i for i in range(at) if parts[i] in tops), at)
     while at < len(parts) - 1 and not all(part.isidentifier() for part in parts[at:]):
         at += 1
     return ".".join(parts[at:]), root.joinpath(*parts[:at])
@@ -145,6 +159,93 @@ def _signature(function: ast.FunctionDef | ast.AsyncFunctionDef, method: bool) -
     asked = next((name for name in names if name in ASKED), None)
     limit = next((name for name in names if name in LIMITS), None)
     return asked, [name for name in free if name not in (asked, limit)], limit
+
+
+def _default(function: ast.FunctionDef | ast.AsyncFunctionDef, name: str | None) -> int | None:
+    """How many results the search gives when nobody says: what its authors chose to use."""
+    spec = function.args
+    names = [arg.arg for arg in [*spec.posonlyargs, *spec.args]]
+    pairs = [*zip(names[len(names) - len(spec.defaults):], spec.defaults), *zip([arg.arg for arg in spec.kwonlyargs], spec.kw_defaults)]
+    value = getattr(dict(pairs).get(name), "value", None) if name else None
+    return value if type(value) is int and 0 < value <= 50 else None
+
+
+# --- Filling a search with the documents of the project's own test set ------------------------------------------------
+
+
+def _fields(owner: ast.ClassDef) -> tuple[list[str], list[str]]:
+    """What a class is made from: every name, and the ones without a default."""
+    start = next((item for item in owner.body if getattr(item, "name", "") == "__init__"), None)
+    if start is not None:
+        spec = start.args
+        names = [arg.arg for arg in [*spec.posonlyargs, *spec.args]][1:]
+        free = names[: len(names) - len(spec.defaults)] if len(spec.defaults) <= len(names) else []
+        return names + [arg.arg for arg in spec.kwonlyargs], free + [a.arg for a, d in zip(spec.kwonlyargs, spec.kw_defaults) if d is None]
+    typed = [item for item in owner.body if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name)
+             and "ClassVar" not in ast.unparse(item.annotation)]
+    return [item.target.id for item in typed], [item.target.id for item in typed if item.value is None]  # type: ignore[union-attr]
+
+
+def _slots(names: list[str], needed: list[str], corpus: dict) -> str | None:
+    """The arguments that a document of the test set gives, or None when one that is needed is not there."""
+    pairs = []
+    for name in names:
+        key = name if name in corpus["fields"] else None
+        if key is None and name in needed:
+            key = corpus["id"] if name in KEYS or name.endswith("_id") else corpus["body"] if name in BODIES else None
+            if key is None:
+                return None
+        if key is not None:
+            pairs.append((name, key))
+    if not {corpus["id"], corpus["body"]} <= {key for _, key in pairs}:
+        return None
+    if [name for name, _ in pairs] == [key for _, key in pairs] and {key for _, key in pairs} == corpus["all"]:
+        return "**document"
+    return ", ".join(f"{name}=document[{json.dumps(key)}]" for name, key in pairs)
+
+
+def _given(arg: ast.arg, corpus: dict, classes: dict[str, tuple]) -> tuple[str, tuple | None] | None:
+    """The code that turns the documents into what this argument takes, and the class it has to import for that."""
+    names = [getattr(node, "id", getattr(node, "attr", "")) for node in ast.walk(arg.annotation)] if arg.annotation else []
+    if isinstance(arg.annotation, ast.Constant) and isinstance(arg.annotation.value, str):
+        names = re.findall(r"\w+", arg.annotation.value)
+    known = next((name for name in names if name in classes), None)
+    if known:
+        slots = _slots(*_fields(classes[known][0]), corpus)
+        return (f"[{known}({slots}) for document in DOCUMENTS]", (known, classes[known][1])) if slots else None
+    if arg.arg in MANY and (not names or {"dict", "Dict", "Mapping"} & set(names)):
+        return "DOCUMENTS", None
+    return None
+
+
+def _feed(owner: ast.ClassDef, build: list[str], corpora: list[dict], classes: dict[str, tuple]) -> dict | None:
+    """How to build this class with the documents that the project's own questions are about."""
+    start = next((item for item in owner.body if getattr(item, "name", "") == "__init__"), None)
+    for corpus in corpora:
+        if len(build) == 1 and start is not None:
+            arg = next(arg for arg in [*start.args.posonlyargs, *start.args.args, *start.args.kwonlyargs] if arg.arg == build[0])
+            given = _given(arg, corpus, classes)
+            if given:
+                return {"corpus": corpus, "uses": given[1], "setup": f"searcher = {owner.name}({build[0]}={given[0]})\n"}
+        if build:
+            continue
+        for item in owner.body:  # An empty one, filled with a method of its own.
+            if not isinstance(item, ast.FunctionDef) or not FILLS.match(item.name) or item.decorator_list:
+                continue
+            args = [*item.args.posonlyargs, *item.args.args][1:]
+            free = args[: len(args) - len(item.args.defaults)] if len(item.args.defaults) <= len(args) else []
+            if len(free) == 1 and (given := _given(free[0], corpus, classes)):
+                return {"corpus": corpus, "uses": given[1], "setup": f"searcher = {owner.name}()\nsearcher.{item.name}({given[0]})\n"}
+            if slots := _slots([arg.arg for arg in args], [arg.arg for arg in free], corpus):
+                return {"corpus": corpus, "uses": None,
+                        "setup": f"searcher = {owner.name}()\nfor document in DOCUMENTS:\n    searcher.{item.name}({slots})\n"}
+    return None
+
+
+def _folder(name: str, root: Path) -> str | None:
+    """A folder of the repository that an argument names: rules_dir is rules/, when there is one."""
+    found = re.fullmatch(r"(\w+?)_(?:dir|directory|path|folder|root)", name)
+    return found[1] if found and not SKIP & {found[1]} and (root / found[1]).is_dir() else None
 
 
 def _is_sql(function: ast.AST, asked: str) -> bool:
@@ -204,18 +305,47 @@ def _made(tree: ast.Module, llama: bool, theirs: set[str]) -> list[tuple]:
     return found
 
 
-def find_searches(root: Path, files: list[Path]) -> list[dict]:
-    """Functions that look like a search, the best one first. Nothing is imported or run."""
-    trees = {path: tree for path in files if path.suffix == ".py" and path.stem.isidentifier() and (tree := _parsed(path))}
+def find_searches(root: Path, files: list[Path], named: str = "", sets: list[dict] | tuple = ()) -> list[dict]:
+    """Functions that look like a search, the best one first. Nothing is imported or run.
+
+    named: a function that the person asked for. It is found wherever it is and whatever it is called.
+    sets: the project's own questions. The code that reads them shows which function it tests, whatever its name.
+    """
+    code = [path for path in files if path.suffix == ".py" and path.stem.isidentifier()]
+    if len(code) > 1500:
+        print(f"Reading {len(code)} Python files. This can take a minute.", flush=True)
+    gc.disable()  # Millions of small objects that all stay: looking for garbage among them takes most of the time.
+    try:
+        return _find_searches(root, {path: tree for path in code if (tree := _parsed(path))}, named, sets)
+    finally:
+        gc.enable()
+
+
+def _find_searches(root: Path, trees: dict[Path, ast.Module], named: str, sets: list[dict] | tuple) -> list[dict]:
     imported: Counter = Counter()
-    for tree in trees.values():
+    calls: dict[Path, list[ast.Call]] = {}
+    for path, tree in trees.items():
+        calls[path] = []
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            if isinstance(node, ast.Call):
+                calls[path].append(node)
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
                 imported[node.module] += 1
                 imported.update(f"{node.module}.{name.name}" for name in node.names)
             elif isinstance(node, ast.Import):
                 imported.update(name.name for name in node.names)
+    tops = {name.partition(".")[0] for name in imported}
+    llama = any(name.startswith("llama_index") for name in tops)
+    classes = {node.name: (node, path) for path, tree in reversed(trees.items()) for node in tree.body if isinstance(node, ast.ClassDef)
+               and not NOT_THE_APP & {part.lower() for part in path.relative_to(root).parts[:-1]}}
     theirs = {node.name for tree in trees.values() for node in tree.body if isinstance(node, ast.ClassDef)}
+    corpora = [one["corpus"] for one in sets if one["corpus"]]
+    tested: set[str] = set()  # What the code that reads the project's own questions calls.
+    marks = {name for one in sets if one["labeled"] for name in one["marks"]}
+    for path in trees:
+        if marks and any(mark in path.read_text(encoding="utf8", errors="ignore") for mark in marks):
+            tested |= {node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+                       for node in calls[path] if node.args or node.keywords}
     called: dict[str, set] = {}  # Who calls each name, and where each class is built.
     built_at: dict[str, list[str]] = {}
     makers: dict[str, tuple] = {}
@@ -223,8 +353,8 @@ def find_searches(root: Path, files: list[Path]) -> list[dict]:
     for path, tree in trees.items():
         if NOT_THE_APP & {part.lower() for part in path.relative_to(root).parts[:-1]} or path.stem.startswith("test_"):
             continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and getattr(getattr(node.func, "value", None), "id", "") != "re":
+        for node in calls[path]:
+            if getattr(getattr(node.func, "value", None), "id", "") != "re":
                 name = getattr(node.func, "id", getattr(node.func, "attr", ""))
                 called.setdefault(name, set()).add(path)
                 if name[:1].isupper():
@@ -245,14 +375,14 @@ def find_searches(root: Path, files: list[Path]) -> list[dict]:
     found = []
     for path, tree in trees.items():
         place = path.relative_to(root)
-        if NOT_THE_APP & {part.lower() for part in place.parts[:-1]} or re.match(r"test_|conftest|setup$|.*_test$", path.stem):
+        if not named and (NOT_THE_APP & {part.lower() for part in place.parts[:-1]} or re.match(r"test_|conftest|setup$|.*_test$", path.stem)):
             continue
-        for name, call, (method, limit), line in _made(tree, any(key.startswith("llama_index") for key in imported), theirs):
-            module, base = _module(path, root, imported)
+        for name, call, (method, limit), line in _made(tree, llama, theirs):
+            module, base = _module(path, root, imported, tops)
             found.append({
                 "score": 8 + 2 * (method != "similarity_search") + ("ensemble" in name.lower() or "hybrid" in name.lower()),
                 "module": module, "base": base, "owner": None, "ready": None, "build": [], "name": name, "asked": "", "needs": [],
-                "limit": limit or None, "maker": None, "fills": [], "seen": [], "wait": False, "method": method, "call": call,
+                "limit": limit or None, "k": None, "feed": None, "maker": None, "fills": [], "seen": [], "wait": False, "method": method, "call": call,
                 "where": f"{place.as_posix()}:{line}",
             })
         built = {
@@ -267,15 +397,17 @@ def find_searches(root: Path, files: list[Path]) -> list[dict]:
                     continue
                 name = node.name.lower()
                 asked, needs, limit = _signature(node, owner is not None)
-                points = max((value for verb, value in VERBS if verb in name), default=0)
-                if not points or not asked or OTHER_JOBS.search(name) or name.startswith("__"):
+                points = max((value for verb, value in VERBS if verb in name), default=3 * (node.name in tested and asked not in ("text", "prompt")))
+                if not asked or name.startswith("__") or (node.name != named if named else not points or OTHER_JOBS.search(name)):
                     continue
-                if CHANGES.search(name) or _is_sql(node, asked):
+                if not named and (CHANGES.search(name) or _is_sql(node, asked)):
                     continue
                 gives = ast.unparse(node.returns).strip("'\"") if node.returns else ""
-                if gives in PLAIN or re.match(r"(list|set|dict|tuple|List|Set)\[str\b", gives) and "query" in name:
+                if named:
+                    pass
+                elif gives in PLAIN or re.match(r"(list|set|dict|tuple|List|Set)\[str\b", gives) and "query" in name:
                     continue
-                ready, build, maker, lives = None, [], None, path
+                ready, build, maker, lives, feed = None, [], None, path, None
                 if owner is not None and owner.name not in built_at:
                     # A base class nobody builds: the class that inherits it is the one the app uses.
                     heir = next((pair for pair in heirs.get(owner.name, []) if pair[0].name in built_at), None)
@@ -290,25 +422,32 @@ def find_searches(root: Path, files: list[Path]) -> list[dict]:
                         build += [first] if first and not start.args.defaults else []
                     maker = None if ready else makers.get(owner.name)
                     build = [] if maker else build
+                    feed = None if ready or maker or needs or isinstance(node, ast.AsyncFunctionDef) else _feed(owner, build, corpora, classes)
+                    build = [] if feed else build
+                    if build and all(_folder(one, root) for one in build):
+                        feed = {"corpus": None, "uses": None, "setup": f"searcher = {owner.name}("
+                                + ", ".join(f"{one}=ROOT / {json.dumps(_folder(one, root))}" for one in build) + ")\n"}
+                        build = []
                     if any(getattr(base, "id", getattr(base, "attr", "")) in ("ABC", "Protocol") for base in owner.bases):
                         continue
                 score = points + (3 if not needs else -2 * len(needs)) + (2 if not build else -2 * len(build))
                 score -= 2 * name.startswith("_") + 3 * bool(node.decorator_list)
                 score += any(re.search(r"rag|search|retriev", part.lower()) for part in place.parts)
-                score += 2 * bool(called.get(node.name, set()) - {path}) + 2 * bool(ready or maker)
-                score -= 2 * (owner is not None and not ready and not maker)  # An index somebody has to fill first.
+                score += 2 * bool(called.get(node.name, set()) - {path}) + 2 * bool(ready or maker or feed)
+                score += 4 * (node.name in tested and not name.startswith("_"))
+                score -= 2 * (owner is not None and not ready and not maker and not feed)  # An index somebody has to fill first.
                 # One part of a search, or a store of something else, rather than what answers people.
                 score -= 2 * bool(re.search(r"bm25|tf_?idf|sparse|dense|colpali|cache|keyword|parquet", f"{owner.name if owner else name}".lower()))
                 score -= 3 * (asked in ("text", "prompt"))
                 score -= 6 * bool(ELSEWHERE.search(f"{path.stem} {owner.name if owner else ''} {name}"))
                 score += "hybrid" in f"{place} {owner.name if owner else ''}".lower()
-                module, base = _module(lives, root, imported)
+                module, base = _module(lives, root, imported, tops)
                 found.append({
                     "score": score, "module": module, "base": base, "owner": owner.name if owner else None, "ready": ready,
-                    "build": build, "name": node.name, "asked": asked, "needs": needs, "limit": limit,
-                    "maker": maker and (_module(maker[0], root, imported)[0], maker[1]),
-                    "fills": [part.name for part in owner.body if isinstance(part, ast.FunctionDef) and re.match(
-                        r"add|index|fit|build|load|ingest|upsert|insert|update|from_", part.name)][:4] if owner else [],
+                    "build": build, "name": node.name, "asked": asked, "needs": needs, "limit": limit, "k": _default(node, limit),
+                    "feed": feed and {**feed, "uses": feed["uses"] and (_module(feed["uses"][1], root, imported, tops)[0], feed["uses"][0])},
+                    "maker": maker and (_module(maker[0], root, imported, tops)[0], maker[1]),
+                    "fills": [part.name for part in owner.body if isinstance(part, ast.FunctionDef) and FILLS.match(part.name)][:4] if owner else [],
                     "seen": built_at.get(owner.name, [])[:3] if owner else [],
                     "wait": isinstance(node, ast.AsyncFunctionDef), "where": f"{place.as_posix()}:{node.lineno}",
                 })
@@ -342,8 +481,11 @@ def _is_id(value: object) -> bool:
     return isinstance(value, (str, Path)) and bool(str(value).strip()) or type(value) is int
 
 
-def read_ids(found: object, varied: int = 3) -> tuple[str, str, str] | None:
-    """The code that turns this answer into IDs: the list, the ID of each hit, and what that ID is."""
+def read_ids(found: object, varied: int = 3, wanted: frozenset[str] | set[str] = frozenset()) -> tuple[str, str, str] | None:
+    """The code that turns this answer into IDs: the list, the ID of each hit, and what that ID is.
+
+    wanted: the sources that the project's own questions expect. The part of the result that holds them is the one to read.
+    """
     at, hits = "found", found
     if isinstance(hits, tuple) and len(hits) == 2 and isinstance(hits[0], list):
         at, hits = "found[0]", hits[0]
@@ -354,7 +496,7 @@ def read_ids(found: object, varied: int = 3) -> tuple[str, str, str] | None:
             both = [(name, _get(hits, name)) for name in ("metadatas", "ids")]  # Chroma: one list per question.
             for name, value in both:
                 if isinstance(value, list) and value and isinstance(value[0], list) and all(value[0]):
-                    reading = read_ids(value[0], varied)
+                    reading = read_ids(value[0], varied, wanted)
                     if reading and (name == "ids" or reading[2] != "id"):
                         return f'found["{name}"][0]', reading[1], "id" if name == "ids" else reading[2]
             inner = [(name, _get(hits, name)) for name in LISTS]
@@ -393,7 +535,8 @@ def read_ids(found: object, varied: int = 3) -> tuple[str, str, str] | None:
                     code = hit + (_step(pick[0], outer) if outer else "") + (_step(inner[0], deep) if deep else "")
                     code += _step(last[0], name)
                     rank = (NAMES.index(name), INSIDE.index(outer) if outer else -1)
-                    options.append((varied and len(set(map(str, values))) == 1 and len(values) >= varied, rank, code, values, name))
+                    alike = varied and len(set(map(str, values))) == 1 and len(values) >= varied
+                    options.append(((not wanted & set(map(str, values)), alike), rank, code, values, name))
     if options:
         _, _, code, values, name = min(options, key=lambda option: option[:2])
         return at, code if isinstance(values[0], str) else f"str({code})", name
@@ -414,6 +557,11 @@ def _shape(value: object, deep: int = 3) -> str:
     return type(value).__name__ + (f"({', '.join(names)})" if names else "")
 
 
+def _values(found: object, reading: tuple[str, str, str]) -> list:
+    hits = eval(reading[0], {"found": found})  # noqa: S307  Code from read_ids above, never from a file.
+    return [eval(reading[1], {"hit": hit}) for hit in hits]  # noqa: S307
+
+
 _seen: list = []
 
 
@@ -426,8 +574,7 @@ def read_sources(found: object) -> list[str]:
     if reading is None:
         raise ValueError(f"I could not tell which part names the source. It returned {_shape(found)}. Say it on the last line of search.py")
     _seen.append(found)
-    hits = eval(reading[0], {"found": found})  # noqa: S307  Code from read_ids above, never from a file.
-    return list(dict.fromkeys(eval(reading[1], {"hit": hit}) for hit in hits))  # noqa: S307
+    return list(dict.fromkeys(_values(found, reading)))
 
 
 def _reads(part: object) -> bool:
@@ -471,6 +618,16 @@ def adapter(item: dict, root: Path, k: int, reading: tuple[str, str, str] | None
     elif item["maker"]:
         imports, target = f"from {item['maker'][0]} import {item['maker'][1]}", f"searcher.{name}"
         setup = f"searcher = {item['maker'][1]}()\n"
+    elif item["feed"]:
+        feed = item["feed"]
+        imports, target = f"from {item['module']} import {owner}", f"searcher.{name}"
+        if feed["uses"]:
+            imports += (f", {feed['uses'][1]}" if feed["uses"][0] == item["module"] else "\nfrom {} import {}".format(*feed["uses"])) * (feed["uses"][1] != owner)
+        place, key = (feed["corpus"]["place"], feed["corpus"]["key"]) if feed["corpus"] else ("", "")
+        reads = f"(ROOT / {json.dumps(place)}).read_text(encoding=\"utf8\")"
+        lines = f"[json.loads(line) for line in {reads}.split('\\n') if line.strip()]"
+        setup = feed["setup"] if not feed["corpus"] else ("# The documents of your own test set. Point this at your real ones when you want to check those.\nDOCUMENTS = "
+                 + (lines if feed["corpus"]["lines"] else f"json.loads({reads})" + (f"[{json.dumps(key)}]" if key else "")) + f"\n{feed['setup']}")
     else:
         imports, target = f"from {item['module']} import {owner}", f"searcher.{name}"
         setup = f"searcher = {owner}({slots(item['build'])[2:]})\n"
@@ -479,7 +636,7 @@ def adapter(item: dict, root: Path, k: int, reading: tuple[str, str, str] | None
     limit = f", {item['limit']}=max(K, 10)" if item["limit"] else ""
     asked = f"{item['asked']}=" if item["asked"] else ""
     call = f"{target}({asked}question{limit}{slots(item['needs'])})"
-    extra = ""
+    extra = "import json\n" if item.get("feed") and item["feed"]["corpus"] else ""
     if item["wait"]:
         extra, call = "import asyncio\n", f"asyncio.run({call})"
     if reading:
@@ -599,32 +756,102 @@ def drafts_from_docs(root: Path, files: list[Path], ask, wanted: int) -> list[di
     return questions
 
 
-def questions_in_data(files: list[Path], root: Path) -> list[tuple[str, str, list[str]]]:
-    """Questions that already sit in a JSON or JSON Lines file, such as an evaluation set, with their sources if named."""
-    for path in files:
-        if path.suffix not in (".json", ".jsonl") or path.stat().st_size > 2_000_000 or path.name.startswith("package") or LOGS.search(
-                path.relative_to(root).as_posix()):  # What people really typed is not ours to copy.
-            continue
+def _tables(path: Path) -> list[tuple[str, list[dict], bool]]:
+    """Every list of objects in a JSON or JSON Lines file: the key that holds it, its rows, and whether it is one object per line."""
+    try:
+        if path.stat().st_size > 5_000_000:
+            return []
+        text = path.read_text(encoding="utf8")
         try:
-            rows = ranked._document(path, {})[0]
-        except (ValueError, OSError):
-            try:
-                whole = json.loads(path.read_text(encoding="utf8"))
-            except (ValueError, OSError):
+            whole, lines = json.loads(text), False
+        except ValueError:
+            whole, lines = [json.loads(line) for line in text.split("\n") if line.strip()], True
+    except (ValueError, OSError, RecursionError):
+        return []
+    held = whole.items() if isinstance(whole, dict) else [("", whole)]
+    return [(key, rows, lines) for key, rows in held if isinstance(rows, list) and rows and all(isinstance(row, dict) for row in rows)]
+
+
+def _asked(row: dict) -> str | None:
+    text = next((row[name] for name in TYPED if isinstance(row.get(name), str)), None)
+    return " ".join(text.split()) if text and 5 < len(text) < 300 else None
+
+
+def _gold(value: object) -> list[str] | None:
+    """The sources that a label names. None when it is not a label that names sources."""
+    many = list(value) if isinstance(value, dict) else value if isinstance(value, list) else [value]
+    many = [next((one[key] for key in KEYS[2:4] + KEYS if one.get(key)), None) if isinstance(one, dict) else one for one in many]
+    return list(dict.fromkeys(str(one) for one in many)) if all(map(_is_id, many)) and all(len(str(one)) < 200 for one in many) else None
+
+
+def _corpus(place: str, key: str, rows: list[dict], lines: bool) -> dict | None:
+    """The documents that a test set searches in, if that is what this list is."""
+    common = set.intersection(*(set(row) for row in rows))
+    name = next((one for one in KEYS if one in common and all(_is_id(row[one]) for row in rows) and len({str(row[one]) for row in rows}) == len(rows)), None)
+    body = next((one for one in BODIES if one in common and one != name and all(isinstance(row[one], str) for row in rows)), None)
+    if not name or not body or any(map(_asked, rows[:3])):
+        return None
+    return {"place": place, "key": key, "lines": lines, "id": name, "body": body, "fields": common, "all": set.union(*(set(row) for row in rows)),
+            "ids": {str(row[name]) for row in rows}}
+
+
+def own_questions(files: list[Path], root: Path) -> list[dict]:
+    """The questions that the project already keeps for its own tests, the best set first.
+
+    labeled: each one says which source it should find, or that it should find nothing. corpus: the documents they are
+    about, when those are in the repository too: the list whose ids are the ones that the questions name.
+    """
+    sets, corpora = [], []
+    for path in files:
+        place = path.relative_to(root).as_posix()
+        # What people really typed is not ours to copy.
+        if path.suffix not in (".json", ".jsonl") or path.name.startswith(("package", "tsconfig")) or LOGS.search(place):
+            continue
+        for key, rows, lines in _tables(path):
+            corpus = _corpus(place, key, rows, lines)
+            if corpus:
+                corpora.append(corpus)
                 continue
-            rows = next(([(0, row) for row in value] for value in whole.values() if isinstance(value, list)), []) if isinstance(whole, dict) else []
-        if len(rows) == 1 and isinstance(rows[0][1], dict):
-            rows = next(([(0, row) for row in value] for value in rows[0][1].values() if isinstance(value, list)), rows)
-        found: dict[str, list[str]] = {}
-        for _, row in rows:
-            text = (row.get("question") or row.get("query")) if isinstance(row, dict) else None
-            if isinstance(text, str) and 5 < len(text) < 300 and text not in found:
-                gold = next((row[name] for name in GOLD if row.get(name)), [])
-                gold = gold if isinstance(gold, list) else [gold]
-                found[" ".join(text.split())] = [str(value) for value in gold] if all(map(_is_id, gold)) else []
-        if len(found) >= 3:
-            return [(text, path.relative_to(root).as_posix(), gold) for text, gold in found.items()]
+            asked = {text: row for row in reversed(rows) if (text := _asked(row))}
+            if len(asked) < 3:
+                continue
+            asked = dict(reversed(asked.items()))
+            made = bool(MADE.search(place))
+            labels = [name for name in GOLD if any(row.get(name) for row in asked.values())]
+            for name in labels:
+                gold = {text: _gold(row[name]) for text, row in asked.items() if row.get(name) is not None}
+                if None not in gold.values() and sum(map(bool, gold.values())) >= 3:
+                    sets.append({"place": place, "rows": list(gold.items()), "labeled": True, "made": made, "corpus": None, "marks": {path.name}})
+            sets.append({"place": place, "rows": [(text, []) for text in asked], "labeled": False, "made": made, "corpus": None, "marks": set()})
+    for one in sets:
+        names = {name for _, gold in one["rows"] for name in gold}
+        near = sorted((corpus for corpus in corpora if one["labeled"] and len(names & corpus["ids"]) >= 0.9 * len(names)),
+                      key=lambda corpus: (corpus["place"] != one["place"], Path(corpus["place"]).parent != Path(one["place"]).parent, len(corpus["ids"])))
+        one["corpus"] = near[0] if near else None
+    return sorted(sets, key=lambda one: (not one["labeled"], not one["corpus"], one["made"], one["corpus"]["place"] != one["place"] if one["corpus"] else True,
+                                         -len(one["rows"]), one["place"].count("/")))
+
+
+def _own_labels(labeled: list[dict], ask, most: int, k: int) -> list[dict]:
+    """The questions of the project's own tests, with the sources they name. Only when the search names things the same way."""
+    for one in labeled:
+        tries = [(text, gold) for text, gold in one["rows"][:most] if gold][:8]
+        if sum(bool(set(ask(text)[:k]) & set(gold)) for text, gold in tries) * 2 < len(tries):
+            continue
+        rows = one["rows"][:most]
+        empty = sum(not gold for _, gold in rows)
+        print(f"  your own questions: {len(rows)} from {one['place']}, with the sources they name" + (f". {empty} should find nothing" if empty else ""))
+        if len(one["rows"]) > most:
+            print(f"  that file has {len(one['rows'])}. For more of them: init --count {len(one['rows'])}")
+        # A set that a program wrote is not something that a person checked.
+        return [{"question": text, "expected": gold, **({} if gold else {"abstain": True}), **({"draft": True} if one["made"] else {}),
+                 "from": one["place"]} for text, gold in rows]
     return []
+
+
+def _documents(path: Path) -> list[str]:
+    """The files of the project's own test set that search.py reads its documents from."""
+    return re.findall(r"^DOCUMENTS = .*?\(ROOT / \"([^\"\\]+)\"\)\.read_text", path.read_text(encoding="utf8"), flags=re.M)
 
 
 NOTE = ("Drafts by memora-checks init. Nobody has checked them. Read each one: is it something people ask, and is that the "
@@ -649,7 +876,7 @@ def _rows(module, questions: list[dict], known: dict[str, list[str]] | None = No
     known = known or {}
     return [
         {"id": item["question"], "relevant": item["expected"], "retrieved": known.get(item["question"]) or _ask(module, item["question"]),
-         **({"group": "draft"} if item.get("draft") else {})}
+         **({"abstain": True} if item.get("abstain") else {}), **({"group": "draft"} if item.get("draft") else {})}
         for item in questions
     ]
 
@@ -658,18 +885,24 @@ def _lines(rows: list[dict]) -> str:
     return "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
 
 
+def _fine(item: dict) -> bool:
+    """A question with its sources, or one that should find nothing: "expected": [] and "abstain": true."""
+    return isinstance(item["question"], str) and bool(item["question"]) and isinstance(item["expected"], list) and (
+        bool(item["expected"]) != (item.get("abstain") is True))
+
+
 def _questions(folder: Path) -> list[dict]:
     path = folder / "questions.json"
     try:
         items = json.loads(path.read_text(encoding="utf8"))["questions"]
-        good = isinstance(items, list) and items and all(
-            isinstance(item[name], kind) and item[name] for item in items for name, kind in (("question", str), ("expected", list)))
+        good = isinstance(items, list) and items and all(_fine(item) for item in items)
         if not good:
             raise ValueError
     except FileNotFoundError:
         raise Stop(f"There is no {FOLDER}/questions.json here. Run memora-checks init first, from the same folder.") from None
     except (ValueError, KeyError, TypeError):
-        raise Stop(f'{FOLDER}/questions.json needs a list of {{"question": "...", "expected": ["source"]}}.') from None
+        raise Stop(f'{FOLDER}/questions.json needs a list of {{"question": "...", "expected": ["source"]}}. For a question that '
+                   'should find nothing: "expected": [], "abstain": true.') from None
     return items
 
 
@@ -741,7 +974,46 @@ def _main_branch(top: Path) -> str:
         _git(top, "symbolic-ref", "--short", "HEAD") or "main").strip()
 
 
-def workflow(root: Path, top: Path, build: str | None, secrets: list[str]) -> str:
+def poster(lang: str = "en", tests: list[str] | tuple = ()) -> str:
+    """The workflow that writes the comment. It has the permission to write, so it never runs code of the pull request."""
+    more = ("" if lang == "en" else f" --lang {lang}") + "".join(f" --tests {shlex.quote(path)}" for path in tests)
+    return f"""# Written by memora-checks init. It writes the result of "Retrieval check" on the pull request, in one comment.
+# It never downloads or runs the code of the pull request. It works for forks too, once it is on the default branch.
+name: Memora comment
+
+on:
+  workflow_run:
+    workflows: [Retrieval check]
+    types: [completed]
+
+permissions: {{}}
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read  # to read the result of the check
+      pull-requests: write  # to write one comment and update it
+    concurrency:
+      group: memora-comment-${{{{ github.event.workflow_run.head_repository.id }}}}-${{{{ github.event.workflow_run.head_branch }}}}
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true  # no result means that the check did not finish, and the comment says so
+        with:
+          name: memora-comment
+          path: ${{{{ runner.temp }}}}/memora
+          run-id: ${{{{ github.event.workflow_run.id }}}}
+          github-token: ${{{{ github.token }}}}
+      - run: pipx run --spec memora-checks=={__version__} memora-checks comment "$RUNNER_TEMP/memora/memora-comment.json"{more}
+        env:
+          GITHUB_TOKEN: ${{{{ github.token }}}}
+"""
+
+
+def workflow(root: Path, top: Path, build: str | None, secrets: list[str], pr_comment: bool = False, numbers: bool = False, both: bool = False,
+             report_only: bool = False, tests: list[str] | tuple = ()) -> str:
     install, run, source = _install(root, top)
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
     folder = root.relative_to(top).as_posix()
@@ -751,14 +1023,41 @@ def workflow(root: Path, top: Path, build: str | None, secrets: list[str]) -> st
     steps = "\n".join(f"          {line}" for line in install.splitlines())
     if build and run and re.search(r"[&|;<>$`]", build):
         build = f"sh -c {shlex.quote(build)}"
+    depth = "\n          fetch-depth: 2  # to have the target branch too" if pr_comment or both else ""
+    save = ' --pr-comment "$RUNNER_TEMP/memora-comment.json"' + " --numbers" * numbers if pr_comment else ""
+    keep = f"""
+      - name: Keep the result for {POSTER.rpartition("/")[2]}
+        if: ${{{{ !cancelled() && github.event_name == 'pull_request' }}}}
+        uses: actions/upload-artifact@v7
+        with:
+          name: memora-comment
+          path: ${{{{ runner.temp }}}}/memora-comment.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 5
+""" if pr_comment else ""
     index = f"\n      - name: Build the index\n        run: |\n          {run}{build}" if build else ""
+    first = ""
+    if both:
+        # The target branch in a folder of its own, with its own packages, asked the same questions in the same way.
+        inside = f'"$RUNNER_TEMP/before/{folder}"' if folder != "." else '"$RUNNER_TEMP/before"'
+        own = [] if run else ['python -m venv "$RUNNER_TEMP/venv"', '. "$RUNNER_TEMP/venv/bin/activate"']
+        lines = ['git worktree add --quiet --detach "$RUNNER_TEMP/before" HEAD^1', f"mkdir -p {inside}", f"rm -rf {inside}/{FOLDER}",
+                 f"cp -R {FOLDER} {inside}/",
+                 *(line for path in map(shlex.quote, tests) for line in (
+                     f"rm -rf {inside}/{path}", f'mkdir -p {inside}/"$(dirname {path})"', f'cp -R {path} {inside}/"$(dirname {path})"/')),
+                 f"cd {inside}", *own, *install.splitlines(), *([run + build] if build else []),
+                 f'{run}memora-checks run --record "$RUNNER_TEMP/before.jsonl"']
+        first = "\n      - name: Ask the target branch the same questions\n        if: github.event_name == 'pull_request'\n        run: |" + "".join(
+            f"\n          {line}" for line in lines)
+        save += ' --against "$RUNNER_TEMP/before.jsonl"'
+    save += " --report-only" * report_only + "".join(f" --tests {shlex.quote(path)}" for path in tests) * pr_comment
+    when = "" if both else f"\n  push:\n    branches: [{json.dumps(_main_branch(top))}]"
     return f"""# Written by memora-checks init. It asks your questions on every change and names the ones that lost their source.
 name: Retrieval check
 
 on:
-  pull_request:
-  push:
-    branches: [{json.dumps(_main_branch(top))}]
+  pull_request:{when}
 
 permissions:
   contents: read
@@ -770,15 +1069,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          persist-credentials: false
+          persist-credentials: false{depth}
       - uses: actions/setup-python@v6
         with:
           python-version: "{version}"
-      - name: Install the app{f" from {source}" if source else ""}
+{first.lstrip(chr(10)) + chr(10) if first else ""}      - name: Install the app{f" from {source}" if source else ""}
         run: |
 {steps}{index}
       - name: Name the questions that lost their source
-        run: {run}memora-checks run --github-summary
+        run: {run}memora-checks run --github-summary{save}{keep.rstrip()}
 """
 
 
@@ -843,9 +1142,13 @@ def _can_prompt() -> bool:
     return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(ctypes.c_ulong())))
 
 
+def _is_called(item: dict, wanted: str) -> bool:
+    return wanted in (_label(item), item["name"], _label(item).partition(":")[2], item["where"])
+
+
 def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int) -> dict:
     if wanted:
-        exact = [item for item in found if wanted in (_label(item), item["name"], _label(item).partition(":")[2], item["where"])]
+        exact = [item for item in found if _is_called(item, wanted)]
         if exact:
             return exact[0]
         known = "\n".join(f"  {_label(item)}   {item['where']}" for item in found[:8])
@@ -868,7 +1171,7 @@ def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int) 
     return good[int(answer) - 1]
 
 
-def _probe(item: dict, root: Path, k: int, asks: list[str]) -> tuple[str, str, str] | None:
+def _probe(item: dict, root: Path, k: int, asks: list[str], wanted: set[str]) -> tuple[str, str, str] | None:
     """Call the search with a few questions until one answer shows where the source is."""
     code = adapter(item, root, k, ("found", "hit", ""))
     code = re.sub(r"return list\(dict.*", "return found", code)
@@ -877,15 +1180,19 @@ def _probe(item: dict, root: Path, k: int, asks: list[str]) -> tuple[str, str, s
         exec(compile(code, str(root / FOLDER / "search.py"), "exec"), place)
     except (Exception, SystemExit) as error:
         raise Stop(_failure(f"{_label(item)} could not be loaded", error)) from error
-    last = None
+    last = best = None
     for question in asks:
         try:
             last = place["search"](question)
         except (Exception, SystemExit) as error:
             raise Stop(_failure(f"{_label(item)} failed on {question!r}", error)) from error
-        reading = read_ids(last)
-        if reading:
+        reading = read_ids(last, wanted=wanted)
+        if reading and not wanted & {str(value) for value in _values(last, reading)}:
+            best = best or reading  # It names something, but not what the project's own questions expect.
+        elif reading:
             return reading
+    if best:
+        return best
     if hasattr(last, "__len__") and not len(last):
         raise Stop(f"{_label(item)} found nothing for {len(asks)} questions. Is your index built? Try a question you know "
                    "it answers: memora-checks init --ask \"...\"\nNothing was written.")
@@ -901,10 +1208,15 @@ def init(args: argparse.Namespace) -> int:
     asks = list(args.ask or [])
     if args.questions:
         asks += [line.strip() for line in Path(args.questions).read_text(encoding="utf8").splitlines() if line.strip()]
-    data = questions_in_data(files, root)
+    sets = own_questions(files, root)
+    labeled, other = [one for one in sets if one["labeled"]][:5], next((one for one in sets if not one["labeled"]), None)
+    count, most = args.count or 12, args.count or OWN
     if not (folder / "search.py").exists():
-        item = _choose(find_searches(root, files), args.search, _calls(root, files), 10 + 5 * args.count)
-        k = args.k or 5
+        found = find_searches(root, files, sets=sets)
+        if args.search and not any(_is_called(item, args.search) for item in found):
+            found = find_searches(root, files, re.split(r"[:.]", args.search)[-1], sets) or found
+        item = _choose(found, args.search, _calls(root, files), 10 + 5 * max([count, *(min(most, len(one["rows"])) for one in labeled[:1])]))
+        k = args.k or item.get("k") or 5
         if item["needs"] or item["build"]:
             missing = [*item["build"], *item["needs"]]
             _write(folder / "search.py", adapter(item, root, k, None), root)
@@ -916,7 +1228,9 @@ def init(args: argparse.Namespace) -> int:
         sys.path.insert(0, str(root))
         heads = [title for path in files if path.suffix.lower() in (".md", ".mdx") for title in _headings(path)[1][:1]]
         try:
-            reading = _probe(item, root, k, [*asks, *(text for text, _, _ in data[:3]), *heads[:6], "How do I get started?"])
+            reading = _probe(item, root, k, [
+                *asks, *(text for one in labeled[:3] for text, gold in one["rows"][:4] if gold), *(text for text, _ in (other or {"rows": []})["rows"][:3]),
+                *heads[:6], "How do I get started?"], {name for one in labeled for _, gold in one["rows"] for name in gold})
         except Stop as stop:
             if item["owner"] and not item["ready"] and not item["maker"]:
                 print(f"  {str(stop).splitlines()[0]}")
@@ -953,15 +1267,10 @@ def init(args: argparse.Namespace) -> int:
             return seen[question]
 
         said = [(question, "you typed it") for question in asks]
-        docs = [] if said else drafts_from_docs(root, files, ask, args.count)
-        if not said and data:
-            found = [{"question": text, "expected": gold, "draft": True, "from": f"{place}, sources included"}
-                     for text, place, gold in data[: args.count] if gold]
-            # Only when that file and the search name things the same way.
-            if len(found) >= 3 and sum(bool(set(ask(row["question"])) & set(row["expected"])) for row in found) * 2 >= len(found):
-                docs = found
-            elif len(docs) < 3:
-                said = [(text, f"a question in {place}") for text, place, _ in data[: args.count]]
+        own = None if said else _own_labels(labeled, ask, most, module.K)
+        docs = own if own else [] if said else drafts_from_docs(root, files, ask, count)
+        if not said and other and len(docs) < 3:
+            said = [(text, f"a question in {other['place']}") for text, _ in other["rows"][:count]]
         if not said and len(docs) < 3 and _can_prompt():
             print("\nType a few questions people ask your app, one per line. An empty line ends.")
             while line := input("  > ").strip():
@@ -978,7 +1287,11 @@ def init(args: argparse.Namespace) -> int:
                        'its files.\nGive a few yourself: memora-checks init --ask "How do refunds work?" --ask "..."')
         _write(folder / "questions.json", json.dumps({"note": NOTE, "questions": items}, ensure_ascii=False, indent=2) + "\n", root)
     questions = _questions(folder)
-    if not (folder / "baseline.jsonl").exists():
+    # The documents of the test set are part of the test: a pull request that changes only those does not break the search.
+    used = [path for path in _documents(folder / "search.py") if path not in args.tests]
+    args.tests = [*args.tests, *used]
+    new_baseline = not (folder / "baseline.jsonl").exists()
+    if new_baseline:
         first, again = _rows(module, questions, seen), _rows(module, questions)
         moved = [a["id"] for a, b in zip(first, again) if a["retrieved"][: module.K] != b["retrieved"][: module.K]]
         _write(folder / "baseline.jsonl", _lines(first), root)
@@ -1017,62 +1330,187 @@ def init(args: argparse.Namespace) -> int:
               "it. Point the check at a small hosted copy, or start the service in the workflow.\n"
               "On this machine the check already works: memora-checks run")
         return 1
+    if secrets and args.no_baseline:
+        print(f"\nYour search uses {', '.join(secrets)}. If that is an index outside this repository, both versions would read the same one "
+              "and nothing would ever look different.\nRun memora-checks init again without --no-baseline.")
+        return 1
+    told = False
     if _git(root, "rev-parse", "--show-toplevel") is None:
         print("This folder is not a git repository, so there is no workflow. In your own build, run: memora-checks run")
     else:
-        wrote = _write(top / WORKFLOW, workflow(root, top, args.build, secrets), top)
+        wrote = _write(top / WORKFLOW, workflow(root, top, args.build, secrets, not args.no_comment, args.numbers, args.no_baseline,
+                                                  args.report_only, args.tests), top)
+        if wrote and args.no_baseline and new_baseline:
+            (folder / "baseline.jsonl").unlink()
+            print(f"  removed {FOLDER}/baseline.jsonl (each pull request is compared with its target branch)")
         if not wrote and "memora-checks run" not in (top / WORKFLOW).read_text(encoding="utf8", errors="ignore"):
             print("  that workflow is yours and does not run this check. Add a step to it: memora-checks run")
+        elif not args.no_comment and "--pr-comment" in (top / WORKFLOW).read_text(encoding="utf8", errors="ignore"):
+            _write(top / POSTER, poster(args.lang, [(root / path).relative_to(top).as_posix() for path in args.tests]), top)
+            told = True
+        elif not args.no_comment:
+            print("  that workflow does not keep its result for a comment. Delete it and run memora-checks init again to get one")
     drafts = [item for item in questions if item.get("draft")]
-    print(f"\n{len(questions)} questions, {len(drafts)} of them drafts that nobody has checked:")
+    print(f"\n{len(questions)} questions, " + (f"{len(drafts)} of them drafts that nobody has checked:" if drafts else "none of them a draft:"))
     for item in questions[:5]:
-        print(f"  {_safe(item['question'])}  ->  {_safe(item['expected'][0])}")
-    print(f"\nNext:\n  1. Read {FOLDER}/questions.json. Fix or delete each draft and remove its \"draft\" line.\n"
+        print(f"  {_safe(item['question'])}  ->  {_safe(item['expected'][0]) if item['expected'] else 'nothing'}")
+    print(f"\nNext:\n  1. Read {FOLDER}/questions.json. " + ("Fix or delete each draft and remove its \"draft\" line.\n" if drafts else
+          "One that loses its source fails the check. To be told and never stopped: init --report-only\n") +
           "  2. Commit these files. Every pull request then names the questions that lost their source.\n"
-          "  3. When a change is meant: memora-checks run --accept saves the new results.\n"
+          + ("" if args.no_baseline else "  3. When a change is meant: memora-checks run --accept saves the new results.\n") +
           f"  {FOLDER}/ holds your questions and the names of your sources. In a public repository anyone can read them.")
+    if told:
+        print("  Once this is on your default branch, a pull request that breaks a question gets one comment that says which. Whoever\n"
+              "  can read the repository can read it" + (", with numbers instead of names." if args.numbers else ". For numbers instead of names: init --numbers"))
     if secrets:
         print(f"  Before that, add these as repository secrets: {', '.join(secrets)}. Pull requests from forks do not get them.")
     return 0
 
 
-def run(args: argparse.Namespace) -> int:
-    folder = Path.cwd() / FOLDER
-    sys.path.insert(0, str(Path.cwd()))
-    module = _load(folder)
-    questions, k = _questions(folder), args.k or getattr(module, "K", 5)
-    rows = _rows(module, questions)
-    baseline = folder / "baseline.jsonl"
-    if args.accept:
-        baseline.write_text(_lines(rows), encoding="utf8")
-        print(f"Saved what your search finds today for {len(rows)} questions in {FOLDER}/baseline.jsonl")
-        return 0
-    if not baseline.exists():
-        raise Stop(f"There is no {FOLDER}/baseline.jsonl to compare with. Save one: memora-checks run --accept")
-    # The questions file decides what is expected and what is a draft, also for the saved run.
+def _target() -> str | None:
+    """In the test merge of a pull request, the results that the target branch has saved."""
+    here = Path.cwd()
+    if not os.environ.get("GITHUB_BASE_REF") or _git(here, "rev-parse", "--verify", "--quiet", "HEAD^2") is None:
+        return None
+    return _git(here, "show", f"HEAD^1:./{FOLDER}/baseline.jsonl")
+
+
+def _old_questions(at: str) -> list[dict]:
+    """In a pull request, the questions of the target branch: one that is taken out or relabeled is still asked."""
+    here = Path.cwd()
+    if not os.environ.get("GITHUB_BASE_REF") or at != "HEAD" and _git(here, "rev-parse", "--verify", "--quiet", "HEAD^2") is None:
+        return []
+    try:
+        items = json.loads(_git(here, "show", f"{at}:./{FOLDER}/questions.json") or "{}")["questions"]
+        return [item for item in items if _fine(item)]
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def _what_changed(tests: list[str]) -> str:
+    """Whether the pull request changes how the check asks, or its documents: "no", "too" next to other files, or "only"."""
+    here = Path.cwd()
+    if not os.environ.get("GITHUB_BASE_REF") or _git(here, "rev-parse", "--verify", "--quiet", "HEAD^2") is None:
+        return "no"
+    names = lambda *paths: set((_git(here, "diff", "--name-only", "-z", "HEAD^1", "HEAD", *paths) or "").split("\0")) - {""}  # noqa: E731
+    # A new question or new saved results change nothing for the other questions.
+    aside = names("--", f"{FOLDER}/questions.json", f"{FOLDER}/baseline.jsonl")
+    ours = names("--", FOLDER, *tests) - aside
+    return "no" if not ours else "too" if names() - ours - aside else "only"
+
+
+def _saved(text: str, rows: list[dict]) -> list[dict]:
+    """Saved results, with the expected sources and the drafts that questions.json says today."""
     labels = {row["id"]: row for row in rows}
-    saved = [json.loads(line) for line in baseline.read_text(encoding="utf8").splitlines() if line.strip()]
-    saved = [{**row, **{name: labels[row["id"]].get(name) for name in ("relevant", "group")}} if row["id"] in labels else row for row in saved]
+    saved = [json.loads(line) for line in text.splitlines() if line.strip()]
+    return [{**row, **{name: labels[row["id"]].get(name) for name in ("relevant", "group")}, "abstain": bool(labels[row["id"]].get("abstain"))}
+            if row["id"] in labels else row for row in saved]
+
+
+def _against(saved: list[dict], rows: list[dict], k: int) -> tuple[dict, dict, dict]:
     with tempfile.TemporaryDirectory() as place:
         pair = Path(place) / "before.jsonl", Path(place) / "after.jsonl"
         for path, side in zip(pair, (saved, rows)):
             path.write_text(_lines(side), encoding="utf8")
         before, after, extra = ranked.shared(*([ranked.load(path)] for path in pair))
-    result = {**ranked.compare_runs(before, after, k), **extra}
+    return before[0], after[0], {**ranked.compare_runs(before, after, k), **extra}
+
+
+def _shaky(module, result: dict, k: int, most: int = 20) -> set[str]:
+    """Questions that lost a source and find it again when they are asked twice more: the search itself changes."""
+    found = set()
+    for case in [case for kind in ("worse", "mixed") for case in result[kind]][:most]:
+        lost = {item["source"] for item in case["lost"]}
+        again = [set(_ask(module, case["id"])[:k]) for _ in range(2)]
+        if not all(again) if case.get("abstain") else all(any(source in top for top in again) for source in lost):
+            found.add(case["id"])
+    return found
+
+
+def run(args: argparse.Namespace) -> int:
+    if not args.pr_comment:
+        return _run(args)
+    # Whatever stops the check, the comment must not keep saying what an older push said.
+    comment.write(args.pr_comment, comment.failed("crashed"))
+    return _run(args)
+
+
+def _run(args: argparse.Namespace) -> int:
+    folder = Path.cwd() / FOLDER
+    sys.path.insert(0, str(Path.cwd()))
+    module = _load(folder)
+    questions, k = _questions(folder), args.k or getattr(module, "K", 5)
+    rows = _rows(module, questions)
+    baseline = Path(args.against) if args.against else folder / "baseline.jsonl"
+    today = {item["question"]: set(item["expected"]) for item in questions}
+    # What is recorded is the target branch in a folder of its own. What is compared is the test merge, and the target is its first parent.
+    old = _old_questions("HEAD" if args.record else "HEAD^1") if args.record or args.pr_comment else []
+    old = [item for item in old if set(item["expected"]) != today.get(item["question"])]
+    if args.record:
+        rows += _rows(module, [item for item in old if item["question"] not in today])
+        Path(args.record).write_text(_lines(rows), encoding="utf8")
+        print(f"Saved what the search finds for {len(rows)} questions")
+        return 0
+    if args.accept:
+        baseline.write_text(_lines(rows), encoding="utf8")
+        print(f"Saved what your search finds today for {len(rows)} questions in {FOLDER}/baseline.jsonl")
+        return 0
+    if not baseline.exists():
+        if args.pr_comment:
+            comment.write(args.pr_comment, comment.failed("no-baseline"))
+        raise Stop(f"There is no {FOLDER}/baseline.jsonl to compare with. Save one: memora-checks run --accept")
+    before, after, result = _against(_saved(baseline.read_text(encoding="utf8"), rows), rows, k)
+    shaky = _shaky(module, result, k) if args.pr_comment else set()
     lost = [case for kind in ("worse", "mixed") for case in result[kind]]
     drafts = [case for case in lost if case["group"] == "draft"]
     report = ranked.text(result)
+    if shaky:
+        report += f"\n{len(shaky)} found their source again when asked twice more, so they are not counted as a failure: {', '.join(sorted(shaky)[:10])}"
     if drafts:
         report += f"\n{len(drafts)} of the questions that got worse are drafts nobody has checked: named, not counted as a failure"
     print(report)
-    if args.github_summary and os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
-            summary.write(f"## Questions that lost their source\n\n````text\n{report}\n````\n")
-    if os.environ.get("GITHUB_ACTIONS") and lost:
-        names = "; ".join(case["id"] for case in lost[:5]).replace("%", "%25").replace("\n", " ")
-        print(f"::{'warning' if len(drafts) == len(lost) else 'error'}::Lost their source: {names}")
+    summary = f"## Questions that lost their source\n\n````text\n{report}\n````\n"
+    lost_now = [case for case in lost if case["id"] not in shaky]
     strict = os.environ.get("MEMORA_STRICT")
-    return int(len(lost) > (0 if strict else args.max_lost + len(drafts)))
+    counted = [case for case in lost if case not in drafts and case["id"] not in shaky]
+    code = int(len(lost) > 0) if strict else int(len(counted) > args.max_lost and not args.report_only)
+    if args.pr_comment:
+        # Against the target branch and with its questions, so that new saved results or questions do not hide what changes.
+        text = None if args.against else _target()
+        gone = [item for item in old if item["question"] not in today]
+        labels = {item["question"]: item["expected"] for item in old}
+        asked = [{**row, "relevant": labels.get(row["id"], row["relevant"]), "abstain": not labels.get(row["id"], row["relevant"])}
+                 for row in rows] + _rows(module, gone)
+        still = {case["id"] for case in lost}
+        if text is not None or old:
+            before, after, result = _against(_saved(baseline.read_text(encoding="utf8") if text is None else text, asked), asked, k)
+            shaky |= _shaky(module, {kind: [case for case in result[kind] if case["id"] not in shaky] for kind in ("worse", "mixed")}, k)
+        accepted = set(labels) | (set() if text is None else {case["id"] for kind in ("worse", "mixed") for case in result[kind]} - still)
+        tests, retested = {"no": "same", "too": "both" if args.against else "doubt", "only": "both" if args.against else "only"}[_what_changed(args.tests)], {}
+        if tests == "only":
+            cases = [case for kind in ("worse", "mixed") for case in result[kind] if case["id"] not in shaky | set(labels)]
+            retested = {case["id"]: (case, after[case["id"]]) for case in cases}
+            result = {**result, **{kind: [case for case in result[kind] if case["id"] not in retested] for kind in ("worse", "mixed")}}
+        report = comment.summarize(before, after, result, shaky=shaky, numbers=args.numbers, saved=not args.against, accepted=accepted,
+                                   retested=retested, tests=tests, resave=any(case["group"] != "draft" and case["id"] in still for case, _ in retested.values()),
+                                   removed=len(gone) + len(result["gone"]),
+                                   relabeled=len(old) - len(gone), max_lost=args.max_lost, strict=args.strict, report_only=args.report_only)
+        comment.write(args.pr_comment, report)
+        if report["state"] == "failed":
+            print(comment.WORDS["en"]["reasons"][report["reason"]], file=sys.stderr)
+        code = code or 2 if report["state"] == "failed" else int(not report["passes"])
+        # The green check is silent on the pull request. Its page says what was asked.
+        said = comment.render(report, link=False, most=comment.NAMED).removeprefix(comment.MARKER).strip()
+        summary = f"{said}\n\n<details><summary>Every number</summary>\n\n{summary}\n</details>\n"
+        if os.environ.get("GITHUB_ACTIONS") and not lost_now and not code:
+            print(f"::notice title={said.partition(chr(10))[0].removeprefix('### ')}::{report['counts']['total']} questions were asked before and after this change")
+    if args.github_summary and os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as file:
+            file.write(summary)
+    if os.environ.get("GITHUB_ACTIONS") and lost_now:
+        names = "; ".join(case["id"] for case in lost_now[:5]).replace("%", "%25").replace("\n", " ")
+        print(f"::{'error' if code else 'warning'}::Lost their source: {names}")
+    return code
 
 
 def seed(args: argparse.Namespace) -> int:
@@ -1102,12 +1540,26 @@ def main(argv: list[str]) -> int:
     one.add_argument("--questions", metavar="FILE", help="a text file with one question per line")
     one.add_argument("--build", metavar="COMMAND", help="the command that builds your index on a new machine")
     one.add_argument("--k", type=int, help="how many results reach your model (default 5)")
-    one.add_argument("--count", type=int, default=12, help="how many questions to draft (default 12)")
+    one.add_argument("--no-baseline", action="store_true",
+                     help="keep no saved results: each pull request runs its target branch too and compares both")
+    one.add_argument("--no-comment", action="store_true", help="do not write a comment on each pull request")
+    one.add_argument("--report-only", action="store_true", help="only tell: a question that breaks never fails the check")
+    one.add_argument("--tests", action="append", default=[], metavar="PATH", help="documents or files of yours that only the tests use; repeat it")
+    one.add_argument("--numbers", action="store_true", help="in the comment, Q1 and S1 instead of questions and sources")
+    one.add_argument("--lang", choices=sorted(comment.WORDS), default="en", help="language of the comment (default en)")
+    one.add_argument("--count", type=int, help=f"how many questions to draft (default 12, or up to {OWN} that your own tests already label)")
     two = commands.add_parser("run", help="ask the questions again and name the ones that lost their source")
     two.add_argument("--accept", action="store_true", help="save the results of now as the ones to compare with")
     two.add_argument("--k", type=int, help="look at this many results instead of K in search.py")
     two.add_argument("--max-lost", type=int, default=0, help="checked questions allowed to lose their source (default 0)")
+    two.add_argument("--report-only", action="store_true", help="name what got worse and never fail")
     two.add_argument("--github-summary", action="store_true", help="also write the report to the job summary")
+    two.add_argument("--record", metavar="FILE", help="only save what the search finds, to compare with later")
+    two.add_argument("--against", metavar="FILE", help="compare with this file instead of baseline.jsonl")
+    two.add_argument("--pr-comment", metavar="FILE", help="also save the result for memora-checks comment")
+    two.add_argument("--strict", action="store_true", help="with --pr-comment: fail also when many more questions get better than worse")
+    two.add_argument("--tests", action="append", default=[], metavar="PATH", help="documents or files of yours that only the tests use; repeat it")
+    two.add_argument("--numbers", action="store_true", help="with --pr-comment: Q1 and S1 instead of questions and sources")
     three = commands.add_parser("seed", help="pick the questions to check from a log of what people asked")
     three.add_argument("log", help="JSON Lines, a JSON list, CSV with a header, or one question per line")
     three.add_argument("--count", type=int, default=10, help="how many questions to pick (default 10)")

@@ -4,11 +4,15 @@
 </h1>
 
 <p align="center">
-  <strong>Regression testing for RAG and document search.</strong>
+  <strong>Open source retrieval regression testing for RAG and document search, on your machine and in CI.</strong>
 </p>
 
 <p align="center">
   For developers whose app looks up documents before an AI answers. After you change the embedding model, chunking, reranker or index, Memora Checks compares both versions question by question and names the ones that lost their source.
+</p>
+
+<p align="center">
+  <a href="https://danielfullsite.github.io/memora-checks/try/#en"><strong>Try one question</strong></a> · No install or account. Compare two rankings with anonymous IDs and save the pair for your next update.
 </p>
 
 <p align="center">
@@ -54,6 +58,63 @@
 - **Text, JSON, CSV or HTML.** The HTML report is a single file you can open and share.
 - **Runs on your machine.** No dependencies, no account and no API key.
 
+## A comment on each pull request
+
+> ### 🔴 Memora: 2 of 10 search tests got worse
+> 8 still find their source.
+>
+> **Do you ship to Canada?**<br>
+> Before: `shipping.md` came 1st<br>
+> Now: nothing is found
+
+One comment per pull request, updated on each push, also for pull requests from forks. When nothing gets worse or better, only the green check. ([See it on a made-up shop](https://github.com/danielfullsite/memora-demo/pull/1))
+
+**From the GitHub website, with nothing to install.** For Python projects. Add these two files, and change `my_app.search:search` to your own search function.
+
+```yaml
+# .github/workflows/retrieval-check.yml
+name: Retrieval check
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: danielfullsite/memora-checks@v0.1.20
+        with:
+          search: my_app.search:search
+```
+
+```yaml
+# .github/workflows/memora-comment.yml
+name: Memora comment
+on:
+  workflow_run:
+    workflows: [Retrieval check]
+    types: [completed]
+permissions:
+  actions: read
+  pull-requests: write
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: danielfullsite/memora-checks@v0.1.20
+```
+
+It drafts the questions from the headings of your documents and compares each pull request with its target branch. Drafts never block a merge. [Options, permissions and limits](docs/guides/github-action.md)
+
+**From your computer**, if your search needs a client, a key or an index, or if you want to choose the questions first:
+
+```sh
+pip install memora-checks
+memora-checks init
+```
+
+It finds your search, drafts the questions and writes the workflows. [How it works](docs/guides/pr-comment.md)
+
 ## Installation
 
 ```sh
@@ -64,6 +125,8 @@ npm install --save-dev memora-checks       # Node.js 20 or later
 If `pip` answers `externally-managed-environment`, create a virtual environment first: `python3 -m venv .venv && . .venv/bin/activate`.
 
 Can't add a package to your CI? [Copy one Python file](docs/guides/copy-one-file.md) into your repository instead.
+
+Working with a coding agent? [AGENTS.md](AGENTS.md) has the steps and what it should ask you first.
 
 To try it on a small made-up example before you add it to a project:
 
@@ -144,6 +207,11 @@ npx memora-checks before.jsonl after.jsonl --k 5
 
 Already have result files? [Map your own JSON or JSONL fields](python/README.md#your-own-result-file) instead of recording again.
 
+```sh
+memora-checks before.json after.json --k 5 \
+  --fields rows=results,id=query_id,relevant=gold,retrieved=ids
+```
+
 ## Continuous integration
 
 Commit `before.jsonl` and compare it with every pull request. The job fails when a question loses its source. Use a test index that the job can build or reach.
@@ -200,7 +268,7 @@ Three changes that raised the total number of hits, and what happened to individ
 
 The first row uses SQuAD questions and the other two use five BEIR datasets. Each study includes its data, code and limitations. [All studies](lab/README.md)
 
-**Correction, December 26, 2026:** in one of the five datasets, ArguAna, most queries retrieve their own text, which takes one of the three places. Without it, the reranker loses **182** of 1,500 hits and gains 386, and the embedding change loses **323** of 1,799 and gains 376. Thanks to John6666, who [found it](https://discuss.huggingface.co/t/a-reranker-left-recall-10-identical-and-214-of-1-388-queries-lost-their-evidence/194610/4). [Details](research/rank-v4/README.md#correction-december-26-2026)
+**Correction, December 26, 2026:** in one of the five datasets, ArguAna, most queries retrieve their own text. Without it, the reranker loses **182** hits and the embedding change loses **323**. Thanks to John6666, who [found it](https://discuss.huggingface.co/t/a-reranker-left-recall-10-identical-and-214-of-1-388-queries-lost-their-evidence/194610/4). [Details](research/rank-v4/README.md#correction-december-26-2026)
 
 ## Limitations
 
@@ -209,16 +277,12 @@ The first row uses SQuAD questions and the other two use five BEIR datasets. Eac
 - Source IDs must stay the same between runs. Map them first if rebuilding the index changes them.
 - A small sample can miss a regression. [See how many questions you need](lab/02-smoke-tests/README.md).
 
-## Documentation
-
-- [Documentation index](docs/README.md)
-- Guides by change: [embedding model](docs/guides/embedding-model-change.md), [index](docs/guides/reindex.md), [chunking](docs/guides/chunking-change.md), [reranker](docs/guides/reranker-change.md), [runtime](docs/guides/runtime-change.md)
-- Reference: [Python](python/README.md), [Node.js](javascript/README.md)
-
 ## Contributing
 
 Bug reports, adapters and examples are welcome. Start with the [contributing guide](CONTRIBUTING.md) or a [good first issue](https://github.com/danielfullsite/memora-checks/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). For help, use [Discussions](https://github.com/danielfullsite/memora-checks/discussions). Report vulnerabilities through the [security policy](SECURITY.md).
 
+Ran it on your own project? [Tell us what it found](https://github.com/danielfullsite/memora-checks/issues/new?template=tried-it.yml), also when it found nothing or did not run. To hear about new versions, choose **Watch → Custom → Releases** at the top of this page. Each version is in the [changelog](CHANGELOG.md), and [what comes next](CONTRIBUTING.md#what-comes-next) is in the contributing guide.
+
 ## License
 
-[Apache-2.0](LICENSE). The separate [Memora Core reference implementation](https://github.com/danielfullsite/memora-core) is also available under Apache-2.0. Checks runs locally without a Memora Cloud account. Hosted services and private modules are outside this distribution.
+[Apache-2.0](LICENSE). Made by [Memora](https://memora.services). The separate [Memora Core reference implementation](https://github.com/danielfullsite/memora-core) is also available under Apache-2.0. Checks runs locally without a Memora Cloud account. Hosted services and private modules are outside this distribution.

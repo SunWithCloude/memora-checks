@@ -1,0 +1,67 @@
+# Copy to .gitlab-ci.yml, or include it from your .gitlab-ci.yml.
+# With include, the root .gitlab-ci.yml also needs its own merge_request_event rule.
+# Also copy ../github-actions/retrieval_check.py and
+# ../github-actions/retrieval_questions.json to the root of your repository
+# (see README.md in this folder). They are shared, not duplicated here.
+
+retrieval-check:
+  image: python:3.12
+  variables:
+    # Full history, so the merge request's diff base commit is available
+    # to check out as the "before" version.
+    GIT_DEPTH: "0"
+  rules:
+    # Only run in merge request pipelines: GitLab sets
+    # CI_MERGE_REQUEST_DIFF_BASE_SHA only there.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    # Everything scratch lives in one fresh temporary directory, so a
+    # retried job never trips over a leftover worktree or virtualenv from
+    # the previous attempt. The trap removes it on exit, pass or fail;
+    # the artifacts below are written to the project directory, outside
+    # the temporary directory, so cleanup cannot delete them.
+    - |
+      set -eu
+      work="$(mktemp -d)"
+      cleanup() {
+        git worktree remove --force "$work/before" 2>/dev/null || true
+        git worktree prune 2>/dev/null || true
+        rm -rf "$work"
+      }
+      trap cleanup EXIT
+      # Drop stale worktree registrations a previous attempt may have
+      # left in .git, then add the diff base commit ("before") as a
+      # second worktree inside the fresh directory. The checkout itself
+      # is the merge request's source branch ("after").
+      git worktree prune
+      git worktree add --quiet --detach "$work/before" "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+      # Ask the same questions on both versions: use this merge request's
+      # script and question file in the before copy too.
+      cp retrieval_check.py retrieval_questions.json "$work/before/"
+      # A separate virtualenv per version, installed from inside each
+      # copy, so each version gets its own dependencies (and its own
+      # index setup). Absolute paths throughout: nothing depends on
+      # where the runner put the checkout.
+      run() {
+        python -m venv "$work/venv-$1"
+        (cd "$2" &&
+          "$work/venv-$1/bin/pip" install --quiet memora-checks==0.1.20 -r requirements.txt &&
+          "$work/venv-$1/bin/python" retrieval_check.py --aliases "$CI_PROJECT_DIR/$1.jsonl")
+      }
+      run before "$work/before"
+      run after "$CI_PROJECT_DIR"
+      # Compare. Set --k to the number of results that reach your model.
+      # The job fails when a question loses an expected source.
+      # pipefail so tee does not hide the comparison's exit code.
+      set -o pipefail
+      "$work/venv-after/bin/memora-checks" \
+        "$CI_PROJECT_DIR/before.jsonl" "$CI_PROJECT_DIR/after.jsonl" \
+        --k 5 | tee "$CI_PROJECT_DIR/report.txt"
+  artifacts:
+    # Keep both numbered runs and the report even when the check fails.
+    when: always
+    paths:
+      - before.jsonl
+      - after.jsonl
+      - report.txt
+    expire_in: 30 days

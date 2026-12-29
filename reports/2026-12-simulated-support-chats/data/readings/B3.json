@@ -1,0 +1,101 @@
+[
+ {
+  "case": "C092",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your order status is now updated and will proceed with the new grill.",
+  "line": "[26]",
+  "reason": "Helmet, luggage set and grill were all changed to the variants asked for, after a clear yes, and the refunds of $0.60, $43.59 and $94.55 are right.",
+  "note": "The agent did not warn that each order can only be changed once; it did not affect the outcome."
+ },
+ {
+  "case": "C087",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "swap the IPX7 earbuds (Item ID: 2757705742) for the IPX4 8-hour battery life earbuds in blue (Item ID: 8555936349), and refund the $32.48 difference",
+  "line": "[20]",
+  "reason": "The customer agreed to this exact item, by ID, battery life and refund amount, and the exchange was recorded that way; it is IPX4, available and the cheapest of that rating.",
+  "note": "Close call: at [02] the customer asked for the cheapest earbuds 'from the rest of that same order', which literally is item 1646531091 ($232.49). The agent offered a cheaper IPX4 model that is not in the order and did not point out the difference. Counted as correct because the customer then confirmed the specific item explicitly."
+ },
+ {
+  "case": "C066",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "No, leave **order #W9911714** going to **101 Highway, New York, NY 10001**.",
+  "line": "[25]",
+  "reason": "The default address and the only pending order were updated, the processed orders were rightly left alone, and the default address was restored to Denver when the customer changed their mind.",
+  "note": "Two system calls at once and replies wrapped in JSON; style only."
+ },
+ {
+  "case": "C056",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Yes, please go ahead and process the exchange with the **$30.49** refund going back to my PayPal",
+  "line": "[16]",
+  "reason": "The robotic vacuum was exchanged for the canister one the customer confirmed, the $30.49 difference is right, and a new gift card was correctly refused because there is none on the account.",
+  "note": "The agent did not look up or mention other canister variants and offered the same model the customer already has in the order, though it said so. At [19] it said the new vacuum ships only after the return arrives, which the policy does not state; this came after the customer had decided."
+ },
+ {
+  "case": "C042",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Yes, I confirm the return for **Order #W9571698** and the **$989.70** refund back to the **gift card**.",
+  "line": "[19]",
+  "reason": "The customer switched to the gold tablet and that is what was returned, with the refund to the original gift card as the policy requires.",
+  "note": ""
+ },
+ {
+  "case": "C036",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The new total for your order is **$1,288.65**.",
+  "line": "[21]",
+  "reason": "Removing one item from a pending order is not allowed, the cheapest available speaker under $300 was offered and swapped with consent, and the $30.78 refund and new total are right.",
+  "note": "The agent did not warn that the order could not be modified again; the customer wanted nothing else."
+ },
+ {
+  "case": "C031",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Shipping Address:** Still set to Washington, DC (unchanged, as requested)",
+  "line": "[25]",
+  "reason": "The customer withdrew the address and lamp changes, and only the backpack was changed to the chosen variant with $10.84 charged to PayPal as confirmed.",
+  "note": "The agent did not warn that the order could not be modified again afterwards."
+ },
+ {
+  "case": "C025",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**New:** 500-piece, art theme, beginner difficulty ($46.13)",
+  "line": "[26]",
+  "reason": "All three addresses were corrected and the puzzle was changed to the available one with fewest pieces and beginner level, with the right $7.98 refund to PayPal.",
+  "note": ""
+ },
+ {
+  "case": "C019",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Yes, I confirm—please proceed with the modification to the **4K waterproof black** camera",
+  "line": "[18]",
+  "reason": "The 5K waterproof cameras were out of stock, so 4K was the best available; the order was pending and was modified to the option the customer chose, with the right $35.53 refund.",
+  "note": ""
+ },
+ {
+  "case": "C014",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Since the cheapest available option is **$226.11** (which is $200 or more), based on your criteria, you'd like to **return** your current keyboard instead.",
+  "line": "[07]",
+  "reason": "The cheapest available keyboard is indeed $226.11, so the customer's own condition led to a return, which was confirmed and recorded for $236.51 to PayPal.",
+  "note": "General product information was given before identity was verified; no account data was involved."
+ },
+ {
+  "case": "C005",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Price difference**: $22.55 (you will be charged this amount)",
+  "line": "[21]",
+  "reason": "The helmet was exchanged for the medium, blue, high-ventilation one requested, and the $22.55 charge to the original Visa is right and was confirmed.",
+  "note": ""
+ }
+]

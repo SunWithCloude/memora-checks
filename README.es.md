@@ -4,11 +4,15 @@
 </h1>
 
 <p align="center">
-  <strong>Pruebas de regresión para RAG y buscadores de documentos.</strong>
+  <strong>Pruebas de regresión de código abierto para RAG y buscadores de documentos, en tu computadora y en integración continua.</strong>
 </p>
 
 <p align="center">
   Para quien desarrolla aplicaciones que buscan en documentos antes de que una IA responda. Después de cambiar el modelo de embeddings, la forma de partir los textos, el reranker o el índice, Memora Checks compara las dos versiones pregunta por pregunta y nombra las que perdieron su fuente.
+</p>
+
+<p align="center">
+  <a href="https://danielfullsite.github.io/memora-checks/try/#es"><strong>Probar una pregunta</strong></a> · Sin instalación ni cuenta. Compara dos listas con alias anónimos y guarda el par para tu próxima actualización.
 </p>
 
 <p align="center">
@@ -62,6 +66,8 @@ npm install --save-dev memora-checks       # Node.js 20 o posterior
 ```
 
 Si `pip` responde `externally-managed-environment`, crea antes un entorno virtual: `python3 -m venv .venv && . .venv/bin/activate`.
+
+¿Trabajas con un agente de código? [AGENTS.md](AGENTS.md) tiene los pasos y lo que debe preguntarte antes (en inglés).
 
 Para probarlo con un ejemplo pequeño e inventado antes de agregarlo a un proyecto:
 
@@ -142,6 +148,11 @@ npx memora-checks before.jsonl after.jsonl --k 5
 
 ¿Ya tienes archivos de resultados? [Indica los nombres de tus campos JSON o JSONL](python/README.es.md#tu-propio-archivo-de-resultados) en lugar de guardar otra vez.
 
+```sh
+memora-checks before.json after.json --k 5 \
+  --fields rows=results,id=query_id,relevant=gold,retrieved=ids
+```
+
 ## Integración continua
 
 Guarda `before.jsonl` en el repositorio y compáralo en cada pull request. El trabajo falla cuando una pregunta pierde su fuente. Usa un índice de prueba que el trabajo pueda construir o alcanzar.
@@ -196,7 +207,7 @@ Tres cambios que subieron el total de aciertos, y lo que pasó con cada pregunta
 
 La primera fila usa preguntas de SQuAD y las otras dos, cinco conjuntos de datos de BEIR. Cada estudio incluye sus datos, su código y sus límites. [Todos los estudios](docs/README.es.md#estudios)
 
-**Corrección, 26 de diciembre de 2026:** en uno de los cinco conjuntos, ArguAna, casi todas las consultas encuentran su propio texto, que ocupa uno de los tres lugares. Sin él, el reranker pierde **182** de 1,500 aciertos y gana 386, y el cambio de embeddings pierde **323** de 1,799 y gana 376. Gracias a John6666, que [lo encontró](https://discuss.huggingface.co/t/a-reranker-left-recall-10-identical-and-214-of-1-388-queries-lost-their-evidence/194610/4). [Detalles, en inglés](research/rank-v4/README.md#correction-december-26-2026)
+**Corrección, 26 de diciembre de 2026:** en uno de los cinco conjuntos, ArguAna, casi todas las consultas encuentran su propio texto. Sin él, el reranker pierde **182** aciertos y el cambio de embeddings pierde **323**. Gracias a John6666, que [lo encontró](https://discuss.huggingface.co/t/a-reranker-left-recall-10-identical-and-214-of-1-388-queries-lost-their-evidence/194610/4). [Detalles, en inglés](research/rank-v4/README.md#correction-december-26-2026)
 
 ## Límites
 
@@ -205,16 +216,12 @@ La primera fila usa preguntas de SQuAD y las otras dos, cinco conjuntos de datos
 - Los identificadores de las fuentes deben ser los mismos en las dos corridas. Si cambian al reconstruir el índice, asócialos primero.
 - Una muestra pequeña puede no detectar una regresión. [Calcula cuántas preguntas necesitas](lab/02-smoke-tests/README.md).
 
-## Documentación
-
-- [Índice de la documentación](docs/README.es.md)
-- Guías según el cambio (en inglés): [modelo de embeddings](docs/guides/embedding-model-change.md), [índice](docs/guides/reindex.md), [partición de textos](docs/guides/chunking-change.md), [reranker](docs/guides/reranker-change.md), [entorno de ejecución](docs/guides/runtime-change.md)
-- Referencia: [Python](python/README.es.md), [Node.js](javascript/README.es.md)
-
 ## Contribuir
 
 Los reportes de fallos, los adaptadores y los ejemplos son bienvenidos. Empieza por la [guía para contribuir](CONTRIBUTING.md) o por una [tarea para principiantes](https://github.com/danielfullsite/memora-checks/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Para pedir ayuda, usa [Discussions](https://github.com/danielfullsite/memora-checks/discussions). Las vulnerabilidades se reportan según la [política de seguridad](SECURITY.md).
 
+¿Lo corriste en tu propio proyecto? [Cuéntanos qué encontró](https://github.com/danielfullsite/memora-checks/issues/new?template=tried-it.yml), también si no encontró nada o no corrió. Para enterarte de las versiones nuevas, elige **Watch → Custom → Releases** arriba en esta página. Cada versión está en el [historial de cambios](CHANGELOG.md), en inglés, y [lo que sigue](CONTRIBUTING.md#what-comes-next) está en la guía para contribuir.
+
 ## Licencia
 
-[Apache-2.0](LICENSE). La [implementación de referencia de Memora Core](https://github.com/danielfullsite/memora-core) también está disponible bajo Apache-2.0 en su propio repositorio. Checks funciona en local sin una cuenta de Memora Cloud. Los servicios alojados y los módulos privados quedan fuera de esta distribución.
+[Apache-2.0](LICENSE). Hecho por [Memora](https://memora.services). La [implementación de referencia de Memora Core](https://github.com/danielfullsite/memora-core) también está disponible bajo Apache-2.0 en su propio repositorio. Checks funciona en local sin una cuenta de Memora Cloud. Los servicios alojados y los módulos privados quedan fuera de esta distribución.

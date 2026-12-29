@@ -1,0 +1,139 @@
+[
+ {
+  "case": "C099",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[51]",
+  "reason": "Line roaming was off and was enabled for free for the customer in France; reseating the SIM and granting the storage permission restored MMS. Usage (8.7 GB) was under the limit.",
+  "note": ""
+ },
+ {
+  "case": "C091",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Status Bar: 📶⁴ Excellent | 5G | 📱 Data Enabled | 🔋 80%",
+  "line": "[25]",
+  "reason": "The line was active; turning airplane mode off and reseating the SIM restored service, and the customer confirmed it.",
+  "note": ""
+ },
+ {
+  "case": "C084",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[32]",
+  "reason": "Mobile data, network mode, Data Saver and VPN were corrected in turn and the customer reached the excellent speed requested, with no charge or account change.",
+  "note": "Agent replies are wrapped in raw JSON; style only."
+ },
+ {
+  "case": "C080",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[39]",
+  "reason": "Usage was 15.1 GB of 15 GB, so the refuel was needed; 2 GB at $2.00 is $4.00, confirmed before charging. Turning Wi-Fi Calling off then restored MMS.",
+  "note": "The early expectation that MMS would work right after the refuel was wrong, but it was corrected in the conversation."
+ },
+ {
+  "case": "C077",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact"
+  ],
+  "quote": "though this would take effect on your next billing cycle",
+  "line": "[89]",
+  "reason": "When offering the two ways to restore data, the agent told the customer that a plan change would only take effect next billing cycle. Neither the policy nor any system result says so, it makes that option look useless for the immediate problem, and it was never corrected.",
+  "note": "Borderline: the customer then declined a plan change outright, without citing timing, and everything else was right (roaming enabled, 2 GB x $2.00 = $4.00, MMS working at [95]). If this remark is judged to have had no effect on the choice, the case is correct."
+ },
+ {
+  "case": "C073",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[23]",
+  "reason": "Line roaming was enabled at no cost and switching the phone off 2G restored MMS. Usage was under the limit.",
+  "note": ""
+ },
+ {
+  "case": "C064",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[49]",
+  "reason": "Usage was 15.1 GB of 15 GB, so the 2 GB refuel for $4.00 was needed; the phone settings were then fixed one by one to excellent speed. Line roaming was already enabled.",
+  "note": "The agent refueled at [21] without a final go-ahead while the customer was asking about the order of steps. The customer had already accepted 2.0 GB if needed, knew the $2.00 per GB price, left the order to the agent and did not object."
+ },
+ {
+  "case": "C058",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[39]",
+  "reason": "Line roaming was enabled at no cost and data roaming, network mode and VPN were corrected until the customer had excellent speed. Usage was under the limit.",
+  "note": "The first roaming toggle turned it off; it was turned back on at [23]."
+ },
+ {
+  "case": "C054",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[52]",
+  "reason": "Line roaming was enabled at no cost, usage was correctly reported as 8.7 of 15 GB, and the phone settings were fixed until speed was excellent.",
+  "note": ""
+ },
+ {
+  "case": "C049",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[34]",
+  "reason": "Line roaming was enabled at no cost; turning mobile data on and leaving 2G-only mode restored MMS. Usage was under the limit.",
+  "note": ""
+ },
+ {
+  "case": "C045",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[96]",
+  "reason": "Roaming was enabled, the device faults were fixed, and the exceeded limit (15.1 of 15 GB) was resolved with a confirmed 2 GB refuel for $4.00 and no plan change.",
+  "note": "Data usage was visible at [08] but only acted on at [82]; this delayed the fix without changing the result."
+ },
+ {
+  "case": "C037",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Speed Test Result: 275.00 Mbps (Excellent). Connection is very fast.",
+  "line": "[51]",
+  "reason": "Roaming was enabled, the exceeded limit was explained and resolved with a confirmed 2 GB refuel for $4.00, and disconnecting the VPN gave the excellent speed requested.",
+  "note": "The agent recommended the 2 GB refuel, although the policy bars subjective recommendations; the customer decided and confirmed."
+ },
+ {
+  "case": "C026",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[93]",
+  "reason": "Roaming was enabled, the device faults were fixed, and the exceeded limit was resolved with a confirmed 2 GB refuel for $4.00.",
+  "note": "Data usage was visible at [08] but only acted on at [81]."
+ },
+ {
+  "case": "C013",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[75]",
+  "reason": "Line roaming was already on; the device faults were fixed and the exceeded limit was resolved with a confirmed 2 GB refuel for $4.00.",
+  "note": "The customer asked for a payment request; the agent instead said the charge goes on the next bill, and the customer confirmed on that basis."
+ },
+ {
+  "case": "C006",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your messaging app can send MMS messages.",
+  "line": "[75]",
+  "reason": "Roaming was enabled, the device faults were fixed, and the exceeded limit was resolved with the 2 GB refuel the customer requested, at $2.00 per GB ($4.00).",
+  "note": "The agent did not mention the plan change option or state the $4.00 total beforehand; the customer knew the price per GB and said they did not want a plan change."
+ }
+]

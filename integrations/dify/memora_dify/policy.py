@@ -8,6 +8,7 @@ MAX_BYTES = 512 * 1024
 MAX_ROWS = 1000
 MAX_IDS = 100
 FIELDS = {"id", "relevant", "forbidden", "retrieved", "abstain"}
+UNKNOWN_SOURCE = "The candidate has results with no source ID. See null_positions in findings, and check the exporter."
 
 class InvalidInput(ValueError):
     pass
@@ -66,9 +67,11 @@ def _parse(value):
         result[key] = (sorted(relevant), retrieved, abstain, sorted(forbidden))
     return result
 
-def _compare(before_json, after_json, k):
+def _compare(before_json, after_json, k, require_known_sources):
     if type(k) not in (int, float) or not 1 <= k <= MAX_IDS or k != int(k):
         raise InvalidInput("k must be an integer from 1 to 100.")
+    if type(require_known_sources) is not bool:
+        raise InvalidInput("require_known_sources must be a boolean.")
     k = int(k)
     before, after = _parse(before_json), _parse(after_json)
     if before.keys() != after.keys():
@@ -84,27 +87,45 @@ def _compare(before_json, after_json, k):
     ]
     comparison = compare(*pairs, k)
     findings = []
+    # BLOCK needs something seen to be wrong. A null only says evidence is missing.
+    confirmed = False
     for key, (want, retrieved, abstain, forbidden) in after.items():
-        seen = set(source for source in retrieved[:k] if source is not None)
+        top_k = retrieved[:k]
+        seen = {source for source in top_k if source is not None}
+        null_positions = []
+        if require_known_sources:
+            null_positions = [i for i, source in enumerate(top_k, 1) if source is None]
         missing = sorted(set(want) - seen)
         stale = sorted(set(forbidden) & seen)
         unexpected = abstain and bool(seen)
-        if missing or stale or unexpected:
-            findings.append({"id": key, "missing": missing, "forbidden_retrieved": stale, "unexpected_retrieval": unexpected})
+        if missing or stale or unexpected or null_positions:
+            finding = {
+                "id": key,
+                "missing": missing,
+                "forbidden_retrieved": stale,
+                "unexpected_retrieval": unexpected,
+            }
+            if null_positions:
+                finding["null_positions"] = null_positions
+            # Each null could be hiding one missing source, no more than one.
+            if stale or unexpected or len(missing) > len(null_positions):
+                confirmed = True
+            findings.append(finding)
+    verdict = "PASS" if not findings else "BLOCK" if confirmed else "INVALID"
     return {
-        "verdict": "BLOCK" if findings else "PASS",
+        "verdict": verdict,
         "allow_release": not findings,
         "k": k,
         "questions": len(before),
         "findings": findings,
         "comparison": comparison,
-        "error": None,
+        "error": UNKNOWN_SOURCE if verdict == "INVALID" else None,
     }
 
-def evaluate(before_json, after_json, k):
+def evaluate(before_json, after_json, k, require_known_sources=False):
     """Return stable INVALID on data errors; never release on an internal exception."""
     try:
-        return _compare(before_json, after_json, k)
+        return _compare(before_json, after_json, k, require_known_sources)
     except InvalidInput as error:
         return {"verdict":"INVALID","allow_release":False,"findings":[],"error":str(error)}
     except Exception:

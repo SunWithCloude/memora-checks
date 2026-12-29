@@ -1,0 +1,112 @@
+[
+ {
+  "case": "C100",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The modification for your Fleece Jacket in order #W2466703 is complete. You will receive a refund of $6.74 to your original payment method",
+  "line": "[21]",
+  "reason": "The jacket was in a pending order, so it was modified to the available large red half-zip version the customer asked for and confirmed. The refund is right: 159.92 - 153.18 = 6.74.",
+  "note": ""
+ },
+ {
+  "case": "C090",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_action"
+  ],
+  "quote": "Perfect! I found your pending order #W6247578 with a t-shirt. However, I notice the current item is:",
+  "line": "[11]",
+  "reason": "The customer asked to change a pending order for a small v-neck t-shirt, keeping size and style, but the agent stopped at the first t-shirt order it opened (black, XXL, crew neck), called it the customer's order and modified it. It never opened the other four orders to look for the small v-neck one, so an order that does not match the description was changed.",
+  "note": "The agent did show the mismatch (Black XXL Cotton Crew neck) and the customer confirmed the change, but was never told that four orders had not been checked. The records shown do not include those orders. The t-shirt count (12 variants, 10 available) is right."
+ },
+ {
+  "case": "C081",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Your gift card balance is now: $314.52**",
+  "line": "[27]",
+  "reason": "The laptop order now ships to the New York address on file and has the only i5 / 256GB / space grey laptop, and the watch has a black dial with the leather strap, all confirmed by the customer. Refunds of 181.37 and 77.15 added to 56.00 give 314.52.",
+  "note": "The agent did not remind the customer that items can only be modified once per order."
+ },
+ {
+  "case": "C065",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**New Delivery Address:** 123 Elm Street, Suite 641, Austin, TX 78712, USA",
+  "line": "[13]",
+  "reason": "Identity was checked by name and ZIP, the order was pending, and the suite was changed from 640 to 641 after confirmation.",
+  "note": ""
+ },
+ {
+  "case": "C050",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The **Air Purifier** has been changed to the **Large Room / Night Mode / HEPA** model. The price difference of **$11.58** has been charged to your credit card ending in **1065**.",
+  "line": "[25]",
+  "reason": "The New York address, the metal/white watch (refund 121.20) and the large HEPA night mode purifier (charge 11.58) were all done on the right orders after confirmation, and the speaker was left unchanged.",
+  "note": "The agent did not remind the customer that items can only be modified once per order."
+ },
+ {
+  "case": "C041",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Price difference of $74.12 refunded to your gift card (gift_card_9368765)",
+  "line": "[23]",
+  "reason": "Cancelling a single item is not possible, so the purifier was switched to the cheapest available variant (473.43) and the 74.12 difference went to the gift card, as the customer asked. The agent correctly said it has no delivery date information.",
+  "note": ""
+ },
+ {
+  "case": "C035",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "I have requested returns for all items in the following delivered orders.",
+  "line": "[31]",
+  "reason": "Both pending orders were cancelled with a valid reason and every item in both delivered orders was put in for return, with refunds to the original gift card. The agent gave no invented deadline and named the right account email.",
+  "note": ""
+ },
+ {
+  "case": "C030",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "OK, I've updated your default profile address to:",
+  "line": "[21]",
+  "reason": "The agent correctly said a pending order cannot be partly cancelled, gave the right total for the three office items (235.13 + 346.97 + 511.24 = 1093.34), and updated the default address to the Seattle one after confirmation.",
+  "note": ""
+ },
+ {
+  "case": "C023",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The price difference of **$6.74** has been refunded to your PayPal account.",
+  "line": "[21]",
+  "reason": "The jacket was changed to the red, size L, half-zip version and the default address was set to the Washington, DC address from a past order, both confirmed by the customer. The 6.74 refund is right.",
+  "note": "The agent did not remind the customer that items can only be modified once per order."
+ },
+ {
+  "case": "C018",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Both changes have been successfully made to **Order #W4860251**:",
+  "line": "[40]",
+  "reason": "Both delivered bookshelves, the delivered puzzle and the backpack were put in for return to the original card (463.04 + 46.99 + 451.01 = 961.04, and 200.38), and the luggage colour and address were changed as confirmed (17.86 charged). The tracking number given for the cancelled order matches the record.",
+  "note": "The agent gave 5-7 business days for return refunds; the policy states that time for cancellations and payment changes, not for returns."
+ },
+ {
+  "case": "C011",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Once the items are received and processed, your refund of $346.93 will be issued to your PayPal account.",
+  "line": "[17]",
+  "reason": "The e-reader, puzzle and t-shirt were put in for return and the tablet was kept, as asked. The total is right (244.02 + 52.03 + 50.88 = 346.93) and the refund goes to the original PayPal account.",
+  "note": "The agent also offered the Mastercard for the refund, which the policy does not allow, but the customer chose the original PayPal, so nothing changed."
+ },
+ {
+  "case": "C004",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Excellent! Both orders have been successfully cancelled:",
+  "line": "[22]",
+  "reason": "Both pending orders, and only those, were cancelled with a valid reason after confirmation. The refund is right: 243.62 + 1074.31 = 1317.93.",
+  "note": ""
+ }
+]

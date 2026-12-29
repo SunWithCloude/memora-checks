@@ -31,9 +31,12 @@ def main():
     start = html.index("// BEGIN bundled sources")
     end = html.index("// END bundled sources") + len("// END bundled sources")
     output = html[:start] + bundle() + html[end:]
+    public_page = ROOT / "docs" / "try" / "index.html"
     if sys.argv[1:] == ["--sync"]:
+        public_page.parent.mkdir(parents=True, exist_ok=True)
+        public_page.write_text(output, encoding="utf-8")
         page.write_text(output, encoding="utf-8")
-    elif output != html:
+    elif output != html or not public_page.exists() or public_page.read_text(encoding="utf-8") != html:
         raise SystemExit("Run python3 check.py --sync and review the diff")
     for a, b, metrics, ids in [
         (0, 1, [0.6, 0.6], [["booking-es"], ["hours"], ["location"]]),

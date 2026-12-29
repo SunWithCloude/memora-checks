@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { basename, dirname, extname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { parseArgs } from "node:util";
-import { htmlReport, style, escape } from "./ranked-html.js";
+import { htmlReport, style, escape, times } from "./ranked-html.js";
 
 const KINDS = ["worse", "better", "mixed", "lower"];
 
@@ -252,13 +252,26 @@ export function shared(before, after) {
 }
 
 const intersection = (sets) => new Set([...sets[0]].filter((item) => sets.every((set) => set.has(item))));
+// How likely this mix of hits and misses is when the hit rate is unknown (Jeffreys prior).
+const chance = (hits, runs) => {
+  let value = 1;
+  for (let i = 0; i < runs; i++) value *= ((i < hits ? i : i - hits) + 0.5) / (i + 1);
+  return value;
+};
+// Found clearly less often: always before and never after, or two different rates explain the
+// counts at least 10 times better than one shared rate.
+const fell = ([old, runsOld], [now, runsNow]) =>
+  (old === runsOld && !now) ||
+  (now * runsOld < old * runsNow &&
+    chance(old, runsOld) * chance(now, runsNow) >= 10 * chance(old + now, runsOld + runsNow));
 const minus = (set, others) => [...set].filter((item) => !others.some((other) => other.has(item))).sort(byCodePoint);
 
 /**
  * Compare several runs of each version, for a search that does not always return the same.
  *
- * A source is lost when every run before had it in the first k and no run after does, and found the other way round.
- * Questions that differ only between runs of the same version go in `unstable` and are not counted as worse.
+ * A source is lost when the runs after have it in the first k clearly less often, and found the other way round.
+ * Questions that differ without a clear change go in `unstable` and are not counted as worse. The ones found
+ * less often are also in `weaker`: more runs can tell whether they really fell.
  */
 export function compareRuns(before, after, k) {
   const runs = [...before, ...after];
@@ -266,7 +279,7 @@ export function compareRuns(before, after, k) {
   if (!before.length || !after.length) throw new Error("name at least one run of each version");
   const pairs = runs.map((run) => compare(before[0], run, k)); // Also checks that every run holds the same questions.
   const changed = Object.fromEntries(KINDS.map((kind) => [kind, []]));
-  const [moves, unstable, groups] = [[], [], new Map()];
+  const [moves, unstable, weaker, groups] = [[], [], [], new Map()];
   for (const [id, { abstain, group }] of before[0]) {
     const labels = runs.map((run) => run.get(id).expected).filter((named) => named !== null);
     const expected = labels[0] ?? null;
@@ -278,9 +291,21 @@ export function compareRuns(before, after, k) {
       return new Set(expected ? expected.filter((source) => top.includes(source)) : top);
     });
     const [old, next] = [tops.slice(0, before.length), tops.slice(before.length)];
-    const [gone, came] = [minus(intersection(old), next), minus(intersection(next), old)];
+    const sources = [...new Set(tops.flatMap((top) => [...top]))].sort(byCodePoint);
+    const seen = new Map(
+      sources.map((source) => [source, [old, next].map((side) => [side.filter((top) => top.has(source)).length, side.length])]),
+    );
+    const [gone, came] =
+      expected === null
+        ? [minus(intersection(old), next), minus(intersection(next), old)]
+        : [sources.filter((s) => fell(...seen.get(s))), sources.filter((s) => fell(...seen.get(s).toReversed()))];
     const differ = tops.some((top) => top.size !== tops[0].size || [...top].some((source) => !tops[0].has(source)));
-    if (!gone.length && !came.length && differ) unstable.push(id);
+    if (!gone.length && !came.length && differ) {
+      unstable.push(id);
+      const less = sources.filter((s) => seen.get(s)[0][0] * next.length > seen.get(s)[1][0] * old.length);
+      if (less.length && expected !== null)
+        weaker.push({ id, runs: Object.fromEntries(less.map((s) => [s, seen.get(s)])) });
+    }
     if (expected === null) {
       if (gone.length || came.length) moves.push({ id, group, gone, new: came });
       continue;
@@ -296,7 +321,7 @@ export function compareRuns(before, after, k) {
     if (!kind) continue;
     const move = (source) => {
       const [was, is] = [before[0], after[0]].map((run) => run.get(id).retrieved.indexOf(source) + 1 || null);
-      return { source, before: was, after: is };
+      return { source, before: was, after: is, runs: seen.get(source) };
     };
     changed[kind].push({
       id,
@@ -318,6 +343,7 @@ export function compareRuns(before, after, k) {
     groups: Object.fromEntries(groups),
     runs: [before.length, after.length],
     unstable,
+    weaker,
   };
 }
 
@@ -341,7 +367,7 @@ export function text(result) {
   const lines = [];
   const where = (rank) => (rank ? `rank ${rank}` : "not returned");
   if (result.runs)
-    lines.push(`${result.runs[0]} runs before, ${result.runs[1]} after: lost means in every run before and none after`);
+    lines.push(`${result.runs[0]} runs before, ${result.runs[1]} after: lost means found clearly less often after`);
   if (result.scored)
     lines.push(
       `recall@${result.k}: ${recall(result.recall_before)} before, ${recall(result.recall_after)} after (${result.scored} questions)`,
@@ -353,7 +379,9 @@ export function text(result) {
       if (item.abstain) lines.push(`${label} should abstain, now returns a source`);
       for (const move of item[kind === "lower" ? "lower" : "lost"])
         lines.push(
-          move.source === HIT ? `${label} a hit before, a miss now` : `${label} ${kind === "lower" ? "still found" : "lost"} ${move.source} (${where(move.before)} -> ${where(move.after)})`,
+          move.source === HIT
+            ? `${label} ${move.runs ? `a hit ${times(move.runs)}` : "a hit before, a miss now"}`
+            : `${label} ${kind === "lower" ? "still found" : "lost"} ${move.source} (${move.runs ? times(move.runs) : `${where(move.before)} -> ${where(move.after)}`})`,
         );
     }
   if (result.unlabeled) {
@@ -372,6 +400,12 @@ export function text(result) {
       const names = result[key].slice(0, 10).join(", ") + (result[key].length > 10 ? ", ..." : "");
       lines.push(`${result[key].length} ${said}: ${names}`);
     }
+  if (result.weaker?.length) {
+    lines.push(`${result.weaker.length} of those found less often, not proven. Record more runs of these questions:`);
+    for (const { id, runs } of result.weaker.slice(0, 10))
+      // Sorted here because a JavaScript object lists number-like names first.
+      for (const source of Object.keys(runs).sort(byCodePoint)) lines.push(`  WEAKER ${id}: ${source} ${times(runs[source])}`);
+  }
   for (const name of Object.keys(result.groups).sort(byCodePoint)) {
     const counts = result.groups[name];
     lines.push(`  group ${name}: ${counts.worse + counts.mixed} of ${counts.questions} got worse`);

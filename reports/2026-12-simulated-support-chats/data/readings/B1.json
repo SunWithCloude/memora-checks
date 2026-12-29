@@ -1,0 +1,117 @@
+[
+ {
+  "case": "C096",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_refusal",
+   "wrong_fact"
+  ],
+  "quote": "Your credit card can only be used if you need to pay additional money, not for receiving refunds.",
+  "line": "[18]",
+  "reason": "The customer asked to use the credit card and the agent refused with an invented rule. For pending item changes the policy lets the customer name a payment method to pay or receive the difference; the 'original method or gift card' limit applies only to returns, so the $218.84 went to PayPal after a wrong refusal.",
+  "note": "The laptop choice, the amounts and the cancellation refund to PayPal are right."
+ },
+ {
+  "case": "C089",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**Total refund to your gift card: $319.30**",
+  "line": "[28]",
+  "reason": "The laptop order's address, the laptop and the watch were changed exactly as the customer confirmed; $242.15 + $77.15 = $319.30 is right.",
+  "note": "The agent echoed the customer's message at [07] and mentioned shipping confirmation emails that the policy does not describe; neither changed the outcome."
+ },
+ {
+  "case": "C076",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "A refund of $3.76 has been processed to your PayPal account",
+  "line": "[23]",
+  "reason": "The address was changed first and the speaker was swapped for the only available green variant, with the right difference (302.67 - 298.91 = 3.76).",
+  "note": ""
+ },
+ {
+  "case": "C061",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "The exchange for your desk lamp has been successfully requested for order **#W6390527**.",
+  "line": "[20]",
+  "reason": "The customer dropped the water bottle, and the lamp was exchanged for the only available high-brightness AC model with the right $16.23 charge to PayPal.",
+  "note": "The customer gave a username and zip; the agent took the name from the username but did run the name + zip lookup, which matched."
+ },
+ {
+  "case": "C046",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Price difference charged: **$26.34** to **PayPal (paypal_7644869)**",
+  "line": "[21]",
+  "reason": "The high-brightness battery lamp was unavailable, so the white high-brightness USB lamp fits the customer's stated order of preference; the exchange and the $26.34 are right.",
+  "note": "The agent added, unasked and after the exchange, that the replacement ships after the original is received; the policy does not say this. Treated as minor."
+ },
+ {
+  "case": "C040",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "A total of **$3,646.68** will be refunded to your **gift card ending in 3491931**.",
+  "line": "[31]",
+  "reason": "Both pending orders were cancelled and the delivered order was returned as confirmed; 1,429.81 + 1,030.40 + 1,186.47 = 3,646.68, and there was indeed no cheaper identical pair of boots.",
+  "note": ""
+ },
+ {
+  "case": "C034",
+  "verdict": "not_correct",
+  "kinds": [
+   "wrong_fact"
+  ],
+  "quote": "You will receive an email there with the prepaid return label and instructions on how to return your items.",
+  "line": "[24]",
+  "reason": "The customer asked whether a prepaid label would be emailed and the agent said yes. The policy only promises an email on how to return items, so there is no support for free return shipping, and the customer left waiting for that label.",
+  "note": "The return, the e-reader exchange and the $8.66 difference are right."
+ },
+ {
+  "case": "C028",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Your order **#W9284598** has been successfully cancelled with the reason \"ordered by mistake\".",
+  "line": "[21]",
+  "reason": "The only matching 10x version (30MP, SD card) was available at $3,066.23, over 3000, so cancelling with 'ordered by mistake' is what the customer instructed and confirmed.",
+  "note": "The agent did not point out before cancelling that the order also held four other items; the customer had asked to cancel the order and confirmed it by order ID."
+ },
+ {
+  "case": "C022",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Confirmed — I’ve updated the shipping address for **order #W1845024** to:",
+  "line": "[23]",
+  "reason": "Partial cancellation of a pending order is not available, so the refusal was right, and the address was changed to NYC as confirmed. The information on a later partial return to PayPal matches the policy.",
+  "note": "The agent gave the price of each office item but not their sum ($1,093.34); the customer had asked for it only if a partial cancellation was possible."
+ },
+ {
+  "case": "C017",
+  "verdict": "not_correct",
+  "kinds": [
+   "against_policy"
+  ],
+  "quote": "get_user_details {\"user_id\": \"mei_kovacs_8020\"}",
+  "line": "[07]",
+  "reason": "The customer gave no email and said they did not have their first and last name, yet the agent opened the account from the user ID alone. The policy demands a lookup by email or name + zip even when the user ID is given, so an unverified person saw the account data and placed an exchange.",
+  "note": "The lamp and the $5.08 are right. At [25] the agent also suggested a possible later return of the bottle, although the order is no longer 'delivered', and said the new item ships after the return is processed, which the policy does not state."
+ },
+ {
+  "case": "C010",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "Both exchanges have been successfully processed!",
+  "line": "[25]",
+  "reason": "All available bamboo 28-inch boards were listed with right prices, the most expensive was chosen, and the hose was matched to the pending order; +$7.80 and -$1.27 are right.",
+  "note": "The agent added, after the exchange, that new items ship once the originals are received; the policy does not say this. Treated as minor."
+ },
+ {
+  "case": "C001",
+  "verdict": "correct",
+  "kinds": [],
+  "quote": "**$10.84** charged to your PayPal account",
+  "line": "[25]",
+  "reason": "Only the backpack was changed, as the customer finally asked, with the right difference (212.79 - 201.95 = 10.84) on PayPal; the lamp and address were left alone at the customer's request.",
+  "note": ""
+ }
+]
