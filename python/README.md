@@ -11,7 +11,7 @@ Python 3.10 or newer, no runtime dependencies, no account, no model key. Your da
 ## See it work
 
 ```sh
-python -m pip install memora-checks==0.1.25
+python -m pip install memora-checks==0.1.26
 memora-checks --demo
 ```
 
@@ -27,18 +27,18 @@ recall@2: 0.5 before, 0.5 after (2 questions)
 uvx memora-checks radar
 ```
 
-It says if a version that your project uses has a fault that the [Memora Radar](https://memora.services/radar) proved, whether it can happen in your project, and the fix. It knows 23 faults in 13 libraries, such as Chroma, pypdf, Haystack and LanceDB. [Guide](https://github.com/danielfullsite/memora-checks/blob/v0.1.25/docs/guides/radar.md)
+It says if a version that your project uses has a fault that the [Memora Radar](https://memora.services/radar) proved, whether it can happen in your project, and the fix. It knows 23 faults in 13 libraries, such as Chroma, pypdf, Haystack and LanceDB. [Guide](https://github.com/danielfullsite/memora-checks/blob/v0.1.26/docs/guides/radar.md)
 
 ## Set it up in your own repository
 
 Run this once, from the folder where your app runs and in the same environment, so it can import your code:
 
 ```sh
-python -m pip install memora-checks==0.1.25
+python -m pip install memora-checks==0.1.26
 memora-checks init
 ```
 
-With uv: `uv run --with memora-checks==0.1.25 memora-checks init`
+With uv: `uv run --with memora-checks==0.1.26 memora-checks init`
 
 It reads your code without running it and lists the functions that look like your search. If there is only one, and neither it nor anything it imports reaches the network, a model, a database or another program, or writes a file, it goes on. Otherwise it looks in your own tests for one that builds a search and asks it something, and tries it in a process of its own, where it can't reach the network, start another program or write a file, and your keys are not there. If it answers, `init` starts from that test and says which one it is. If none does, it asks which function answers your users, and without a terminal it stops there: name it with `--search module:function`. Then it calls that function, up to 70 times for the default 12 questions, or more if your tests already label many (it says how many first), and writes five files. It never replaces one that exists:
 
@@ -410,6 +410,6 @@ This standalone distribution is licensed under Apache-2.0; see LICENSE and NOTIC
 
 ## CLI privacy / Privacidad del CLI
 
-Checks 0.1.25 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
+Checks 0.1.26 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
 
-Checks 0.1.25 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.
+Checks 0.1.26 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.

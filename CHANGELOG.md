@@ -13,6 +13,12 @@ On `main`, not yet in a package.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
 
+## 0.1.26 (2026-12-31)
+
+Python only. The GitHub Action and npm (0.1.17) do the same as before.
+
+- **Python:** `memora-checks init` no longer stops on a project with fewer than ten documents when its search refuses to return more results than it has documents, as BM25S does. It asks for the most that the search accepts, says so, and writes that number in `retrieval-check/search.py`, for you to raise when you have more documents. When the search fails for another reason, the error is the same as before. Projects already set up keep working the same.
+
 ## 0.1.25 (2026-12-30)
 
 Python only. The GitHub Action and npm (0.1.17) do the same as before.

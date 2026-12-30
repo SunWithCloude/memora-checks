@@ -45,7 +45,7 @@ retrieval-check:
       run() {
         python -m venv "$work/venv-$1"
         (cd "$2" &&
-          "$work/venv-$1/bin/pip" install --quiet memora-checks==0.1.25 -r requirements.txt &&
+          "$work/venv-$1/bin/pip" install --quiet memora-checks==0.1.26 -r requirements.txt &&
           "$work/venv-$1/bin/python" retrieval_check.py --aliases "$CI_PROJECT_DIR/$1.jsonl")
       }
       run before "$work/before"

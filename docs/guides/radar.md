@@ -71,7 +71,7 @@ jobs:
   radar:
     runs-on: ubuntu-latest
     steps:
-      - uses: danielfullsite/memora-checks/radar@v0.1.25
+      - uses: danielfullsite/memora-checks/radar@v0.1.26
 ```
 
 - **On each pull request,** the check fails only when that change brings a proved fault that needs a step from you, such as an upgrade that Dependabot proposes. After you merge it, the next pull requests are green again. To be told and never stopped, add `with: report-only: true`.

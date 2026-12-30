@@ -27,6 +27,6 @@ jobs:
           path: ${{ runner.temp }}/memora
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
-      - run: pipx run --spec memora-checks==0.1.25 memora-checks comment "$RUNNER_TEMP/memora/memora-comment.json"
+      - run: pipx run --spec memora-checks==0.1.26 memora-checks comment "$RUNNER_TEMP/memora/memora-comment.json"
         env:
           GITHUB_TOKEN: ${{ github.token }}
