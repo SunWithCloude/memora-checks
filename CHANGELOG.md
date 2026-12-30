@@ -8,6 +8,8 @@ Changes that can stop a command you already use are marked **Check this**.
 
 On `main`, not yet in a package.
 
+- **Python and the GitHub Action:** `memora-checks radar` knows 21 more faults, in Chroma, pypdf, Haystack, Trafilatura, Unstructured, Docling, the LlamaIndex Notion reader, LangChain text splitters, MarkItDown, rank-bm25, Qdrant, Cognee and LanceDB. A version alone is not enough: it reads your Python code and answers `CHECK` only when it uses the part that fails, with the options that make it fail. [The list](docs/guides/radar.md#the-faults-it-knows)
+- **Check this, GitHub Action:** a pull request that brings one of those faults now fails the radar check, as it already did for LanceDB. `report-only: true` still only tells. On Mondays, the new ones share one issue.
 - **npm:** the two changes of Python 0.1.18 that npm shares: a question now counts as worse when its source is found clearly less often in several runs, and `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
 - **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.

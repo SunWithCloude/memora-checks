@@ -71,6 +71,8 @@ class Versions(unittest.TestCase):
             ("requirements.txt", "numpy\nlancedb[embeddings]>=0.30,<0.40  # search\n", ">=0.30,<0.40"),
             ("requirements.txt", "lancedb==0.41.0 ; python_version > '3.9' \\\n    --hash=sha256:1\n", "==0.41.0"),
             ("requirements.txt", "lancedb\n", ""),
+            ("requirements.txt", "lancedb==0.41.0 --hash=sha256:1\n", "==0.41.0"),
+            ("environment.yml", "  - lancedb=0.41.0=pypi_0\n", "==0.41.0"),
             ("pyproject.toml", TOML % ">=0.30", ">=0.30"),
             ("pyproject.toml", '[tool.poetry.dependencies]\nlancedb = "^0.30"\n', "^0.30"),
             ("pyproject.toml", '[tool.poetry.dependencies]\nlancedb = { version = "^0.30", optional = true }\n', "^0.30"),
@@ -82,6 +84,7 @@ class Versions(unittest.TestCase):
             package = "npm:@lancedb/lancedb" if name == "package.json" else "pypi:lancedb"
             self.assertEqual(radar.versions_in(name, text, package), [(spec, False)], name)
         self.assertEqual(radar.versions_in("pyproject.toml", '"llama-index-vector-stores-lancedb>=1",\n# "lancedb>=1",\n', "pypi:lancedb"), [])
+        self.assertEqual(radar.versions_in("pyproject.toml", '[project.entry-points."x"]\nlancedb = "ours.store:LanceStore"\n', "pypi:lancedb"), [])
         self.assertEqual(radar.versions_in("requirements.txt", "langchain-lancedb==1.0\nlancedb-x==2\n", "pypi:lancedb"), [])
 
     def test_what_a_range_allows(self):
@@ -199,6 +202,147 @@ class States(Project):
         self.assertFalse(self.states("main")[OLD]["new"])
         self.save(**{"b/uv.lock": LOCK % "0.42.1"})
         self.assertTrue(self.states("main")[OLD]["new"])
+
+
+class More(Project):
+    """The faults that are found by what the code calls."""
+
+    def more(self, since=""):
+        return {x["id"]: x for x in radar.look(self.at, KNOWN, since)["results"] if x.get("more")}
+
+    def said(self, wanted, *cases, **files):
+        for code, state in cases:
+            self.save(code=code, **files)
+            self.assertEqual(self.more()[wanted]["state"], state, code)
+
+    def test_the_list_is_whole(self):
+        raw = json.loads(radar.LIST.read_text(encoding="utf8"))["more"]["faults"]
+        self.assertEqual([x["id"] for x in raw], [x["id"] for x in KNOWN["more"]["faults"]])  # None was left out for being written wrong.
+        self.assertEqual(len({x["id"] for x in [*raw, *KNOWN["faults"]]}), len(raw) + len(KNOWN["faults"]))
+
+    def test_the_part_that_fails_has_to_be_used(self):
+        self.said("haystack-word-review",
+                  ("from haystack.components.converters import DOCXToDocument\nc = DOCXToDocument()\n", "check"),
+                  ("from haystack.components import converters as c\nBY_TYPE = {'.docx': c.DOCXToDocument}\n", "check"),
+                  ("from haystack.components.converters import DOCXToDocument\n", "fine"),
+                  ("from haystack.components.converters import DOCXToDocument\ndef f(x: DOCXToDocument): return isinstance(x, DOCXToDocument)\n", "fine"),
+                  ("from ours import DOCXToDocument\nimport haystack\nc = DOCXToDocument()\n", "fine"),
+                  ("import haystack\n# c = DOCXToDocument()\ntext = 'DOCXToDocument()'\n", "fine"),
+                  toml='dependencies = ["haystack-ai==2.9.0"]\n')
+
+    def test_the_version_has_to_be_one_with_the_fault(self):
+        code = "from haystack.components.converters import DOCXToDocument\nc = DOCXToDocument()\n"
+        for spec, review, blocks in [("==2.9.0", "check", "check"), (">=2.0", "fine", "check"), (">=2.0,<3", "check", "check"), ("==2.2.0", "fine", "fine"), ("==3.5.0", "fine", "check")]:
+            self.save(toml=f'dependencies = ["haystack-ai{spec}"]\n', code=code)
+            found = self.more()
+            self.assertEqual((found["haystack-word-review"]["state"], found["haystack-word-blocks"]["state"]), (review, blocks), spec)
+
+    def test_options(self):
+        call = "from trafilatura import extract\n"
+        self.said("trafilatura-headings",
+                  (call + "extract(x, include_links=True)\n", "check"),
+                  (call + "extract(x, include_links=False)\n", "fine"),
+                  (call + "extract(x)\n", "fine"),
+                  (call + "LINKS = True\nextract(x, include_links=LINKS)\n", "check"),
+                  (call + "OPTIONS = {'include_links': True}\nextract(x, **OPTIONS)\n", "check"),
+                  (call + "OPTIONS = dict(include_tables=True)\nextract(x, **OPTIONS)\n", "fine"),
+                  (call + "def get(x, links=True): return extract(x, include_links=links)\n", "check"),
+                  (call + "def get(x, links=False): return extract(x, include_links=links)\n", "unknown"),
+                  (call + "def get(x, **more): return extract(x, **more)\n", "unknown"),
+                  toml='dependencies = ["trafilatura==2.3.1"]\n')
+
+    def test_the_kind_of_file(self):
+        self.said("markitdown-csv", ("from markitdown import MarkItDown\nTYPES = ['.csv', '.pdf']\nmd = MarkItDown()\n", "unknown"), toml='dependencies = ["markitdown==0.1.5"]\n')
+        self.said("docling-tables",
+                  ("from docling.document_converter import DocumentConverter\nc = DocumentConverter(allowed_formats=[InputFormat.PDF])\n", "unknown"),
+                  ("from docling.document_converter import DocumentConverter\nc = DocumentConverter(allowed_formats=[InputFormat.PDF, InputFormat.DOCX])\n", "check"),
+                  toml='dependencies = ["docling==2.100.0"]\n')
+        self.said("pypdf-old-value",
+                  ("from pypdf import PdfReader\ntext = PdfReader(x).pages[0].extract_text()\n", "check"),
+                  ("from pypdf import PdfReader\nassert len(PdfReader(x).pages) == 4\n", "fine"),
+                  toml='dependencies = ["pypdf==6.9.2"]\n')
+
+    def test_chroma(self):
+        self.said("chroma-recall",
+                  ("import chromadb\nc = chromadb.PersistentClient(path='x')\n", "check"),
+                  ("import chromadb\nc = chromadb.PersistentClient(path='x').create_collection('a', metadata={'hnsw:search_ef': 100})\n", "fine"),
+                  ("import chromadb\nc = chromadb.HttpClient()\n", "unknown"),
+                  ("import chromadb\nc = chromadb.Client(chromadb.Settings(chroma_api_impl='rest', chroma_server_host='x'))\n", "unknown"),
+                  toml='dependencies = ["chromadb==0.5.23"]\n')
+
+    def test_small_ones_never_fail_and_need_no_version(self):
+        self.save(readme="x", code="from langchain_text_splitters import MarkdownHeaderTextSplitter\ns = MarkdownHeaderTextSplitter([])\n")
+        found = radar.look(self.at, KNOWN)
+        self.assertEqual([(x["id"], x["state"]) for x in found["results"] if x["state"] != "fine"], [("langchain-tabs", "note")])
+        self.assertIn("every published version", radar.report(found, KNOWN))
+        self.assertIn("no file here says which version", radar.report(found, KNOWN))
+        self.save(code="from langchain_text_splitters import TokenTextSplitter\ns = TokenTextSplitter()\n")
+        self.assertNotIn("langchain-letters", {k for k, x in self.more().items() if x["state"] != "fine"})
+        self.save(code="from langchain_text_splitters import TokenTextSplitter\ns = TokenTextSplitter()\n# " + "返品は三十日以内にご連絡ください。" * 3)
+        self.assertEqual(self.more()["langchain-letters"]["state"], "note")
+
+    def test_lancedb_text_rank(self):
+        self.save(lock=LOCK % "0.24.3", toml=TOML % ">=0.20", code=KEEPS % "")
+        self.assertEqual(self.more()["lancedb-text-rank"]["state"], "check")
+        for tantivy, state in [("True", "fine"), ("self.tantivy", "fine"), ("False", "check")]:
+            self.save(code=KEEPS % f", use_tantivy={tantivy}")
+            self.assertEqual(self.more()["lancedb-text-rank"]["state"], state, tantivy)
+        self.save(lock=LOCK % "0.25.3", code=KEEPS % "")
+        self.assertEqual(self.more()["lancedb-text-rank"]["state"], "fine")
+
+    def test_the_library_itself_and_its_copies(self):
+        inside = {"haystack/__init__.py": "", "haystack/components/converters/multi.py": "from haystack.components.converters import DOCXToDocument\nc = DOCXToDocument()\n"}
+        self.save(toml='[project]\nname = "x"\ndependencies = ["haystack-ai==2.9.0"]\n', **inside)
+        self.assertEqual(self.more()["haystack-word-review"]["state"], "fine")
+        self.save(**{"app/__init__.py": "", "app/haystack/__init__.py": "", "app/haystack/read.py": inside["haystack/components/converters/multi.py"]})
+        self.assertEqual(self.more()["haystack-word-review"]["state"], "check")
+
+    def test_each_file_with_the_version_of_its_folder(self):
+        code = "import chromadb\nc = chromadb.PersistentClient(path='x')\n"
+        self.save(**{"a/requirements.txt": "chromadb==0.5.23\n", "b/requirements.txt": "chromadb==1.5.0\n", "b/store.py": code})
+        self.assertEqual(self.more()["chroma-recall"]["state"], "fine")
+        self.save(**{"a/store.py": code})
+        self.assertIn("a/store.py:2", self.more()["chroma-recall"]["why"])
+
+    def test_only_what_a_change_brings(self):
+        code = "from haystack.components.converters import DOCXToDocument\nc = DOCXToDocument()\n"
+        self.save(toml='dependencies = ["haystack-ai==2.9.0"]\n', code=code)
+        self.git("checkout", "-q", "-b", "other")
+        self.save(readme="x")
+        item = self.more("main")["haystack-word-review"]
+        self.assertEqual((item["state"], item["new"]), ("check", False))
+        self.git("checkout", "-q", "--orphan", "start")
+        self.save(toml='dependencies = ["haystack-ai==2.9.0"]\n', code="import haystack\n")
+        self.git("checkout", "-q", "-b", "uses")
+        self.save(code=code)
+        self.assertTrue(self.more("start")["haystack-word-review"]["new"])
+        self.git("checkout", "-q", "--orphan", "good")
+        self.save(toml='dependencies = ["chromadb==0.6.3"]\n', code="import chromadb\nc = chromadb.PersistentClient()\n")
+        self.git("checkout", "-q", "-b", "back")
+        self.save(toml='dependencies = ["chromadb==0.6.2"]\n')
+        self.assertTrue(self.more("good")["chroma-recall"]["new"])
+
+    def test_what_people_read(self):
+        self.save(toml='dependencies = ["haystack-ai==2.9.0"]\n', code="from haystack.components.converters import DOCXToDocument\nc = DOCXToDocument()\n")
+        found = radar.look(self.at, KNOWN)
+        text = radar.report(found, KNOWN)
+        self.assertIn("CHECK  Haystack: Word files lose what was added in review", text)
+        self.assertIn("store.py:2 uses DOCXToDocument, and haystack-ai 2.9.0 has this fault.", text)
+        self.assertNotIn("CSVDocumentCleaner", text)
+        self.assertIn("more known faults of these libraries", text)
+        self.assertIn("**Haystack: Word files lose", radar.markdown(found, KNOWN))
+
+    def test_a_list_that_grows_stops_nobody(self):
+        data = json.loads(radar.LIST.read_text(encoding="utf8"))
+        many = len(data["more"]["faults"])
+        data["more"]["faults"][0]["kind_of_tomorrow"] = 1
+        data["more"]["faults"][1]["what"] = "<img src=x>"
+        data["more"]["faults"][2]["calls"] = {"os.system": []}
+        self.assertEqual(len(radar.read_list(json.dumps(data))["more"]["faults"]), many - 3)
+        data["more"] = "x"
+        self.assertEqual(radar.read_list(json.dumps(data))["more"]["faults"], [])
+        del data["more"]
+        self.assertEqual(radar.read_list(json.dumps(data))["more"]["faults"], [])
 
 
 class Command(Project):
@@ -320,6 +464,22 @@ class Action(Project):
         self.served["faults"].append({**self.served["faults"][0], "id": "made-up-fault", "title": "A made-up fault since {since}"})
         self.assertEqual(self.run_it("schedule")[0], 0)
         self.assertEqual([x["title"] for x in self.issues][1:], ["Memora Radar: a made-up fault since 0.38.0"])
+
+    def test_several_on_the_same_day_share_one_issue(self):
+        self.save(toml='dependencies = ["haystack-ai==2.9.0"]\n', code="from haystack.components.converters import DOCXToDocument\nc = DOCXToDocument()\n")
+        self.assertEqual(self.run_it("schedule")[0], 0)
+        self.assertEqual([x["title"] for x in self.issues], ["Memora Radar: 2 known faults to check"])
+        self.assertIn("<!-- memora-radar:haystack-word-review -->", self.issues[0]["body"])
+        self.assertEqual(self.run_it("schedule")[0], 0)
+        self.assertEqual(len(self.issues), 1)
+
+    def test_a_pull_request_that_starts_to_use_the_part_that_fails(self):
+        self.save(toml='dependencies = ["trafilatura==2.3.1"]\n', code="from trafilatura import extract\nt = extract(x)\n")
+        self.pull(code="from trafilatura import extract\nt = extract(x, include_links=True)\n")
+        code, out, summary = self.run_it("pull_request")
+        self.assertEqual(code, 1, out)
+        self.assertIn("::error file=pyproject.toml,title=Memora Radar::Trafilatura: web pages lose their headings", out)
+        self.assertIn("This change brings it.", summary)
 
     def test_when_it_cannot_write_or_download(self):
         self.save(lock=LOCK % "0.37.1", toml=TOML % ">=0.30", code=KEEPS % "")

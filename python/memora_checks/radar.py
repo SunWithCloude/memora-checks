@@ -81,7 +81,36 @@ def read_list(raw: str) -> dict:
                 and fault["packages"] and all(package(k) and version(v["since"]) and re.fullmatch(r"\d{4}-\d\d-\d\d", v["out"]) and version(v.get("fixed", v["since"])) and version(v.get("saved_from", v["since"]))
                                               for k, v in fault["packages"].items())):
             raise ValueError("The Memora Radar list has a fault that this version cannot read.")
+    data["more"] = _read_more(data.get("more"), names, version, package)
     return data
+
+
+def _read_more(more: object, names, version, package) -> dict:
+    """The faults that are found by what the code calls. They travel apart, because versions before this one would misread them.
+
+    One that is written in a way that this version does not know is left out, so that the list can grow without stopping anybody."""
+    out = {"releases": {}, "faults": []}
+    if not isinstance(more, dict) or not isinstance(more.get("releases"), dict) or not isinstance(more.get("faults"), list):
+        return out
+    out["releases"] = {k: v for k, v in more["releases"].items() if package(k) and names(v) and all(map(version, v))}
+    known = {"id", "level", "title", "what", "part", "packages", "fix", "proof", "calls", "given", "needs", "apart", "otherwise", "unless", "unsure", "index"}
+    call = lambda x: isinstance(x, str) and bool(re.fullmatch(r"\w{1,60}:\w{1,60}", x))
+    for fault in more["faults"][:300]:
+        try:
+            good = (set(fault) <= known and re.fullmatch(r"[a-z0-9-]{3,60}", fault["id"]) and fault["level"] in ("check", "note")
+                    and all(_plain(fault[name]) for name in ("title", "what", "part")) and re.fullmatch(r"https://github\.com/[\w./#-]*", fault["proof"])
+                    and fault["packages"] and all(package(k) and k in out["releases"] and version(v["since"]) and version(v.get("fixed", v["since"])) and _plain(fault["fix"][k.partition(":")[0]])
+                                                  for k, v in fault["packages"].items())
+                    and ("index" in fault) != ("calls" in fault) and all(names(fault["index"][x]) for x in (("uses", "asks", "makes", "avoid") if "index" in fault else ()))
+                    and all(call(k) and (v is None or names(v)) for k, v in fault.get("calls", {}).items())
+                    and all(re.fullmatch(r"\w{1,60}", k) and names(v) for k, v in fault.get("given", {}).items())
+                    and all(names(x) for x in fault.get("needs", [])) and names(fault.get("unless", [])) and names(fault.get("apart", []))
+                    and fault.get("otherwise", FINE) == FINE and all(map(call, fault.get("unsure", []))))
+        except (KeyError, TypeError, AttributeError):
+            good = False
+        if good:
+            out["faults"].append({**fault, **fault["index"], "saved": False, "off": [], "language": {}, "words": []} if "index" in fault else fault)
+    return out
 
 
 # --- Versions -----------------------------------------------------------------------------------------------------------
@@ -144,6 +173,7 @@ def versions_in(name: str, text: str, package: str) -> list[tuple[str, bool]]:
             found = re.findall(rf"^[ \t]*{word}{extra}[ \t]*((?:[<>=~!][^#;\\\n]*)?)[ \t]*(?:[#;\\].*)?$", text, re.I | re.M)
         elif file.startswith("environment"):
             found = re.findall(rf"^\s*-\s*['\"]?{word}{extra}\s*([<>=~!][^#'\"\n]*)?['\"]?\s*(?:#.*)?$", text, re.I | re.M)
+            found = [re.sub(r"^=([\d.]+)=\w+$", r"==\1", x) for x in found]  # conda also writes the build.
         elif file.startswith("Dockerfile"):
             found = re.findall(rf"(?<![\w./-]){word}{extra}(==[\d.]+)", text, re.I)
         elif file in ("pyproject.toml", "setup.py", "setup.cfg", "Pipfile"):
@@ -167,6 +197,7 @@ def versions_in(name: str, text: str, package: str) -> list[tuple[str, bool]]:
         if file not in ("package.json", "pnpm-workspace.yaml"):
             return []
         found = [x for x in re.findall(rf"""^\s*['"]?{word}['"]?\s*:\s*['"]?([^'"\n,#]+)""", text, re.M) if not x.startswith(("catalog:", "workspace:"))]
+    found = [x.partition(" --")[0] for x in found if not re.fullmatch(r"[A-Za-z_][\w.]*:[\w.]+", x)]  # Without the hashes of pip, nor an entry point with the name of the library.
     return [(re.sub(r"\s+", " ", x).strip(" ,"), False) for x in dict.fromkeys(found)]
 
 
@@ -191,7 +222,7 @@ class Tree:
     """The files of the folder as they are now, or as they were in a commit."""
 
     def __init__(self, root: Path, commit: str = "") -> None:
-        self.root, self.commit, self._texts = root, commit, {}
+        self.root, self.commit, self._texts, self.modules, self._python, self._asked, self._naming = root, commit, {}, {}, None, None, {}
         if commit:
             names = (git(root, "ls-tree", "-r", "--name-only", commit, ".") or "").splitlines()
         else:
@@ -203,6 +234,7 @@ class Tree:
                     if len(names) > MOST_FILES * 5:
                         break
         self.names = [x for x in dict.fromkeys(names) if _wanted(x)]
+        self.all = set(self.names)
 
     def text(self, name: str) -> str:
         if name not in self._texts:
@@ -219,11 +251,33 @@ class Tree:
             self._texts[name] = text.replace("\r\n", "\n")
         return self._texts[name]
 
+    def asked(self) -> list[tuple[str, str]]:
+        """The files that say which versions the project uses, with their text in lower case."""
+        if self._asked is None:
+            self._asked = [(x, self.text(x).lower()) for x in self.names if LOCKS.search(x) or ASKS.search(x)]
+        return self._asked
+
+    def naming(self, words: list[str]) -> set[str]:
+        """The files that have one of these words. In a commit git finds them, because reading each file there is slow."""
+        if not self.commit:
+            return self.all
+        key = tuple(sorted(words))
+        if key not in self._naming:
+            found = git(self.root, "grep", "-l", "-i", "-F", *[y for x in key for y in ("-e", x)], self.commit, "--", ".") or ""
+            self._naming[key] = {x.partition(":")[2] for x in found.splitlines()}
+        return self._naming[key]
+
+    def python(self) -> list[str]:
+        """The Python files that run, without tests, examples and documents."""
+        if self._python is None:
+            self._python = [x for x in self.names if x.endswith(".py") and not ASIDE.search(x)][:MOST_FILES]
+        return self._python
+
     def versions(self, package: str) -> list[dict]:
         """Where the project says which version it uses. A lock file wins over the ranges next to it or under it."""
-        found = []
-        for name in self.names:
-            if LOCKS.search(name) or ASKS.search(name):
+        found, words = [], package.partition(":")[2].split("-")
+        for name, small in self.asked():
+            if all(x in small for x in words):  # Most files don't name it, and this is much faster than reading them.
                 found += [{"file": name, "version": spec, "exact": lock or bool(re.fullmatch(r"={2,3}\s*[\d.]+", spec))}
                           for spec, lock in versions_in(name, self.text(name), package)]
         main = [x for x in found if not ASIDE.search(x["file"])] or found
@@ -303,9 +357,10 @@ def usage(tree: Tree, fault: dict, engine: str) -> dict:
     """Where the code of the project makes or asks the kind of index that the fault is about."""
     makes, asks, seen = [], [], 0
     hint = [x.rpartition(".")[2] for x in (*fault["uses"], *fault["makes"])]
+    naming = tree.naming([*hint, engine]) if tree.commit else tree.all
     spoken = re.compile(r"""(query_type|queryType)['"]?\s*[=:]\s*['"](%s)['"]""" % "|".join(map(re.escape, fault["asks"] or ["-"])))
     for name in tree.names:
-        if not name.endswith(CODE) or ASIDE.search(name) or seen >= MOST_FILES:
+        if not name.endswith(CODE) or ASIDE.search(name) or seen >= MOST_FILES or name not in naming or "avoid" in fault and _own(tree, name):
             continue
         seen += 1
         text = tree.text(name)
@@ -329,7 +384,7 @@ def usage(tree: Tree, fault: dict, engine: str) -> dict:
             near = text if not whole and not around else text[max(0, at - 1500):at]  # Options written apart from the call that uses them.
             guarded = re.search(r"list_indices|listIndices|list_indexes|(has_\w*index|has\w*Index|index_exists|[iI]ndexExists|probe\w*[iI]ndex)\s*\(", near)
             language = re.search(r"\blanguage['\"]?\s*[=:]\s*['\"](\w+)['\"]", given)
-            makes.append({"file": name, "line": line, "off": _set(fault["off"], given) or (loose and _set(fault["off"], text)),
+            makes.append({"file": name, "line": line, "off": _set(fault["off"], given) or (loose and _set(fault["off"], text)) or any(re.search(rf"\b{re.escape(x)}\s*=\s*(?!False\b)", given) for x in fault.get("avoid", [])),
                           "again": bool(remakes and not guarded), "language": language[1] if language else "",
                           "on": any(re.search(rf"\b{re.escape(x)}['\"]?\s*[=:]\s*(True|true)", given) for x in fault["off"]),
                           "loose": bool(loose or re.search(r"\blanguage['\"]?\s*[=:]\s*[^'\"\s]", given))})
@@ -342,6 +397,222 @@ def usage(tree: Tree, fault: dict, engine: str) -> dict:
                 if line not in quoted and not re.match(r"\s*(#|//|/?\*|>>>)", before):
                     asks.append({"file": name, "line": line})
     return {"makes": makes, "asks": asks, "files": seen}
+
+
+# --- What the code calls -------------------------------------------------------------------------------------------------
+
+LETTERS = re.compile("[\u3040-\u30ff\u4e00-\u9fff\u0900-\u097f]")  # Japanese, Chinese and Hindi, the ones that the Radar measured.
+
+
+LIBRARIES = {"chromadb", "docling", "haystack", "langchain", "langchain_chroma", "langchain_community", "langchain_text_splitters", "llama_index", "markitdown",
+             "pypdf", "qdrant_client", "rank_bm25", "trafilatura", "unstructured", "cognee"}
+
+
+def _own(tree: Tree, name: str) -> bool:
+    """Whether a file belongs to one of these libraries, because the repository is the library or keeps a copy of it."""
+    parts = PurePosixPath(name).parts[:-1]
+    for i, part in enumerate(parts):
+        if part in LIBRARIES and "/".join([*parts[:i], "__init__.py"]) not in tree.all and (len(parts) > i + 2 or "/".join([*parts[:i + 1], "__init__.py"]) in tree.all):
+            return True
+    return False
+
+
+class Module:
+    """A Python file, to know which library each name comes from. Nothing in it is run."""
+
+    def __init__(self, text: str) -> None:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            self.tree = ast.parse(text)
+        self.names, self.values, self.inside, named = {}, {}, {}, []
+        rest = [(self.tree, None, None)]  # What to read, the function that it is in, and the call whose function it is.
+        while rest:
+            node, around, call = rest.pop()
+            if isinstance(node, ast.Import):
+                self.names |= {x.asname or x.name.partition(".")[0]: x.name if x.asname else x.name.partition(".")[0] for x in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                self.names |= {x.asname or x.name: f"{node.module}.{x.name}" for x in node.names}
+            elif isinstance(node, (ast.Name, ast.Attribute)):
+                self.inside[id(node)] = around
+                named.append((node, call))
+                while isinstance(node, ast.Attribute):
+                    node = node.value
+                if not isinstance(node, ast.Name):
+                    rest.append((node, around, None))
+                continue
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value:
+                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                    if isinstance(target, ast.Name):
+                        self.values.setdefault(target.id, []).append(node.value)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                around = node
+            told = isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("isinstance", "issubclass")
+            for field, value in ast.iter_fields(node):
+                if field in ("annotation", "returns") or told:
+                    continue  # A type is not a use.
+                rest += [(x, around, node if field == "func" else None) for x in (value if isinstance(value, list) else [value]) if isinstance(x, ast.AST)]
+        self.uses = sorted(((origin, node, call) for node, call in named if isinstance(node.ctx, ast.Load) and (origin := self.origin(node))),
+                           key=lambda x: (x[1].lineno, x[1].col_offset))
+
+    def origin(self, node: ast.AST) -> str:
+        """haystack.components.converters.DOCXToDocument is haystack:DOCXToDocument, whatever this file calls it."""
+        parts = []
+        while isinstance(node, ast.Attribute):
+            parts.append(node.attr)
+            node = node.value
+        if not isinstance(node, ast.Name) or node.id not in self.names:
+            return ""
+        whole = ".".join([self.names[node.id], *reversed(parts)])
+        return f"{whole.partition('.')[0]}:{whole.rpartition('.')[2]}" if "." in whole else ""
+
+    def says(self, node: ast.AST, wanted: list[str], deep: int = 0) -> bool | None:
+        """Whether a value is one of these. None when the file does not say it."""
+        if isinstance(node, ast.Constant):
+            return repr(node.value) in wanted
+        if isinstance(node, ast.IfExp):
+            both = [self.says(node.body, wanted, deep), self.says(node.orelse, wanted, deep)]
+            return True if True in both else None if None in both else False
+        if isinstance(node, ast.Attribute) and node.attr.isupper():
+            return node.attr in wanted
+        if not isinstance(node, ast.Name) or deep > 3:
+            return None
+        around = self.inside.get(id(node))
+        if around:
+            given = around.args
+            told = dict(zip([x.arg for x in (*given.posonlyargs, *given.args)][::-1], given.defaults[::-1]))
+            told |= {x.arg: value for x, value in zip(given.kwonlyargs, given.kw_defaults) if value}
+            if node.id in {x.arg for x in (*given.posonlyargs, *given.args, *given.kwonlyargs)}:
+                return self.says(told[node.id], wanted, deep + 1) or None if node.id in told else None  # Another value can come from who calls it.
+        values = self.values.get(node.id, [])
+        return self.says(values[0], wanted, deep + 1) if len(values) == 1 else None
+
+    def gives(self, call: ast.Call, given: dict) -> bool | None:
+        """Whether the call sets one of these arguments to one of these values."""
+        answers, open_ended = [], False
+        for part in call.keywords:
+            if part.arg in given:
+                answers.append(self.says(part.value, given[part.arg]))
+            elif part.arg is None:
+                values = self.values.get(part.value.id, []) if isinstance(part.value, ast.Name) else [part.value]
+                inside = [y for x in values for y in self._pairs(x)] if values else []
+                answers += [self.says(value, given[name]) for name, value in inside if name in given]
+                open_ended = open_ended or not inside
+        return True if True in answers else None if None in answers or open_ended else False
+
+    @staticmethod
+    def _pairs(node: ast.AST) -> list[tuple[str, ast.AST]]:
+        if isinstance(node, ast.Dict):
+            return [(key.value, value) for key, value in zip(node.keys, node.values) if isinstance(key, ast.Constant)]
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict":
+            return [(x.arg, x.value) for x in node.keywords if x.arg]
+        return []
+
+
+def calls(tree: Tree, fault: dict) -> dict:
+    """Where the code uses the part of the library that fails: sure, or maybe when the code does not say how."""
+    out = {"sure": [], "maybe": [], "other": [], "files": 0, "why": ""}
+    wanted = {**fault["calls"], **{x: [] for x in fault.get("unsure", [])}}
+    pairs, count = [x.split(":") for x in wanted], ["@letters"] in fault.get("needs", [])
+    libraries = {library for library, _ in pairs}
+    letters, out["files"] = 0, len(tree.python())
+    naming = tree.naming([*libraries, *fault.get("unless", [])])
+    for name in tree.python():
+        if name not in naming:
+            continue
+        text = tree.text(name)
+        if not any(library in text for library in libraries) and not count:
+            continue
+        if any(x in text for x in fault.get("unless", [])):
+            return {**out, "sure": [], "maybe": [], "other": [], "why": f"{name} already sets what avoids it"}
+        letters += count and len(LETTERS.findall(text)) >= 20
+        if not any(library in text and part in text for library, part in pairs) or _own(tree, name):
+            continue
+        if name not in tree.modules:
+            try:
+                tree.modules[name] = Module(text)
+            except (SyntaxError, ValueError, RecursionError, MemoryError):
+                tree.modules[name] = None
+        module = tree.modules[name]
+        for origin, node, call in module.uses if module else []:
+            if origin not in wanted:
+                continue
+            spot = {"file": name, "line": node.end_lineno, "name": origin.partition(":")[2], "root": origin.partition(":")[0]}
+            if origin not in fault["calls"]:
+                out["other"].append(spot)
+                continue
+            if not all(group == ["@letters"] or any(x in text for x in group) for group in fault.get("needs", [])):
+                continue
+            answer = module.gives(call, fault["given"]) if fault.get("given") and call else None if fault.get("given") else True
+            words = fault["calls"][origin]
+            if answer and (words is None or words and not any(x in text for x in words) or any(x in text for x in fault.get("apart", []))):
+                answer, spot["kind"] = False if "otherwise" in fault else None, True
+            if answer is not False:
+                out["sure" if answer else "maybe"].append(spot)
+    if count and not tree.commit and letters * 10 < out["files"]:
+        out.update(sure=[], maybe=[], why="the texts in this code are not in Chinese, Japanese or Hindi")
+    return out
+
+
+def _rules(name: str, states: list[tuple[dict, bool | None]]) -> dict | None:
+    """The version that a file runs with, if it has the fault: the one said in the nearest folder above it. With none above, all have to have it."""
+    above = [(len(folder.parts), x, bad) for x, bad in states if PurePosixPath(name).is_relative_to(folder := PurePosixPath(x["file"]).parent)]
+    near = [(x, bad) for deep, x, bad in above if deep == max(above, key=lambda y: y[0])[0]] or (states if all(bad for _, bad in states) else [])
+    near = [(x, bad) for x, bad in near if x["exact"]] or near
+    return next((x for x, bad in near if bad), None)
+
+
+def judge_more(tree: Tree, fault: dict, package: str, places: list[dict], releases: list[str], base: Tree | None = None) -> dict | None:
+    """The state of one of the faults that travel apart. None when the project has nothing to do with the library."""
+    if "index" not in fault:
+        out = _judge_calls(tree, fault, package, places, releases)
+    elif not places:
+        return None
+    elif not any(_bad(fault["packages"][package], x, releases)[0] is not False for x in places):
+        out = {"id": fault["id"], "package": package, "title": fault["title"], "fix": "", "level": fault["level"], "at": [], "new": False, "state": FINE, "why": "This version does not have it."}
+    else:
+        out = judge(tree, fault, package, places, releases)
+    if base is not None and out and out["state"] in (CHECK, NOTE):
+        before = judge_more(base, fault, package, base.versions(package), releases)
+        out["new"] = before is None or before["state"] not in (CHECK, NOTE)
+        out["why"] = ("This change brings it. " if out["new"] else "It was already here before this change. ") + out["why"]
+    return out and {**out, "more": True}
+
+
+def _judge_calls(tree: Tree, fault: dict, package: str, places: list[dict], releases: list[str]) -> dict | None:
+    spec, module = fault["packages"][package], package.partition(":")[2].replace("-", "_")
+    out = {"id": fault["id"], "package": package, "title": fault["title"], "fix": fault["fix"][package.partition(":")[0]],
+           "level": fault["level"], "at": [], "new": False}
+    say = lambda state, why, **more: {**out, "state": state, "why": why, **more}
+    fits = lambda x: x["exact"] or any(_allows(x["version"], v) is not False for v in releases)
+    states = [(x, _bad(spec, x, releases)[0] if fits(x) else False) for x in places]
+    hit = [x for x, bad in states if bad]
+    if not places:
+        if "fixed" in spec or spec["since"] != releases[0]:
+            return None  # Nothing says which version it is, and some versions do not have the fault.
+    elif not hit:
+        strange = next((x for x, bad in states if bad is None), None)
+        return say(UNKNOWN, f"I could not read which version {strange['version']!r} in {strange['file']} means.") if strange else say(FINE, "This version does not have it.")
+    used = calls(tree, fault)
+    if not places:
+        used = {**used, **{x: [y for y in used[x] if y["root"] == module] for x in ("sure", "maybe", "other")}}
+        if not used["sure"] and not used["maybe"]:
+            return None
+    if hit and len(places) > 1:
+        used = {**used, **{x: [{**y, "place": z} for y in used[x] if (z := _rules(y["file"], states))] for x in ("sure", "maybe", "other")}}
+    found = used["sure"] or used["maybe"] or used["other"]
+    if not found:
+        return say(FINE, used["why"] or f"I found no use of {fault['part']} in {used['files']} Python files.")
+    out["at"] = [{k: x[k] for k in ("file", "line")} for x in found[:3]]
+    first, spot = found[0], f"{found[0]['file']}:{found[0]['line']}"
+    hit = [first.get("place") or hit[0]] if hit else []
+    which = f"{package.partition(':')[2]} {hit[0]['version']}" if hit and hit[0]["exact"] else package.partition(":")[2]
+    if not used["sure"]:
+        if used["maybe"]:
+            return say(UNKNOWN, f"{spot} uses {first['name']}. " + ("I can't tell from the code if this case reaches it." if first.get("kind") else "I can't see there with which options."))
+        return say(UNKNOWN, f"{spot} connects to a server. It depends on the version of that server.")
+    why = f"{spot} uses {first['name']}, and " + (f"{which} has this fault." if hit and hit[0]["exact"] else f"the version that {hit[0]['file']} installs today has this fault." if hit
+                                                 else "every published version has this fault.")
+    return say(NOTE if fault["level"] == "note" else CHECK, why)
 
 
 # --- The verdict ---------------------------------------------------------------------------------------------------------
@@ -361,7 +632,7 @@ def _bad(spec: dict, where: dict, releases: list[str]) -> tuple[bool | None, boo
 
 def _had_index(root: Path, commit: str, tokens: list[str]) -> bool:
     """Whether the code of a commit already made or asked this kind of index."""
-    found = git(root, "grep", "-l", "-F", *[y for x in tokens for y in ("-e", x)], commit, "--", ".") or ""
+    found = git(root, "grep", "-l", "-i", "-F", *[y for x in tokens for y in ("-e", x)], commit, "--", ".") or ""
     return any(not ASIDE.search(x) and x.endswith(CODE) for x in found.splitlines())
 
 
@@ -434,7 +705,7 @@ def judge(tree: Tree, fault: dict, package: str, places: list[dict], releases: l
                    "Another package brings it, and this code does not call its text search. I can't see what that package does.")
     clean, measured = fault["language"].get("clean", []), fault["language"].get("affected", [])
     named = {x["language"] or "English" for x in makes if not x["loose"]}
-    if makes and named and all(not x["loose"] for x in makes):
+    if makes and named and measured and all(not x["loose"] for x in makes):
         if named <= set(clean):
             return say(FINE, f"The index is in {', '.join(sorted(named))}, where our test lost no word.")
         if not named & set(measured):
@@ -490,14 +761,21 @@ def look(root: Path, known: dict, since: str = "") -> dict:
             raise Stop(f"I can't find {since} in this repository.")
         base = Tree(root, point)
     uses, results = [], []
-    names = list(dict.fromkeys([*known["tested"], *(name for fault in known["faults"] for name in fault["packages"])]))
+    more = known.get("more") or {"releases": {}, "faults": []}
+    names = list(dict.fromkeys([*known["tested"], *(name for fault in [*known["faults"], *more["faults"]] for name in fault["packages"])]))
     for package in names:
         places = tree.versions(package)
-        if not places:
-            continue
-        uses.append({"package": package, "places": places, "tested": known["tested"].get(package, [])})
-        results += [judge(tree, fault, package, places, known["releases"].get(package, []), base)
-                    for fault in known["faults"] if package in fault["packages"]]
+        found = [judge(tree, fault, package, places, known["releases"].get(package, []), base) for fault in known["faults"] if places and package in fault["packages"]]
+        for fault in more["faults"]:
+            told = next((x for x in results if x["id"] == fault["id"]), None)  # Two packages can bring the same fault. It is said once.
+            if package in fault["packages"] and (not told or told["state"] == FINE):
+                item = judge_more(tree, fault, package, places, more["releases"][package], base)
+                if item and not (told and item["state"] == FINE):
+                    results = [x for x in results if x is not told]
+                    found.append(item)
+        results += found
+        if places or found:
+            uses.append({"package": package, "places": places, "tested": known["tested"].get(package, [])})
     read = [x for x in tree.names if LOCKS.search(x) or ASKS.search(x)]
     return {"updated": known["updated"], "read": len(read), "uses": uses, "results": results, "since": since,
             "libraries": sorted({x.partition(":")[2] for x in names})}
@@ -578,6 +856,8 @@ def _wrap(label: str, text: str) -> str:
 
 def _version_line(use: dict) -> str:
     name = use["package"].partition(":")[2]
+    if not use["places"]:
+        return _safe(f"{name}, used by your code: no file here says which version")
     shown = [f"{x['version']} ({x['file']})" for x in use["places"][:3]]
     more = f" and {len(use['places']) - 3} more" if len(use["places"]) > 3 else ""
     exact = sorted({x["version"] for x in use["places"] if x["exact"]}, key=_key)
@@ -590,26 +870,36 @@ def _version_line(use: dict) -> str:
     return _safe(f"{name} {', '.join(shown)}{more}" + (f": {said}" if said else ""))
 
 
+def _every(known: dict) -> dict:
+    return {x["id"]: x for x in [*known["faults"], *known.get("more", {}).get("faults", [])]}
+
+
+def _rest(found: dict) -> str:
+    """One line for the faults that can't happen here, so that a long list doesn't hide the ones that can."""
+    fine = [x for x in found["results"] if x.get("more") and x["state"] == FINE]
+    return f"{len(fine)} more known fault{'s' * (len(fine) > 1)} of these libraries: not your version, or I found no use of the part that fails." if fine else ""
+
+
 def report(found: dict, known: dict) -> str:
-    faults = {x["id"]: x for x in known["faults"]}
+    faults = _every(known)
     lines = [f"Memora Radar: faults proved up to {found['updated']}. {PAGE}", ""]
-    if not found["read"]:
+    if not found["read"] and not found["uses"]:
         return "\n".join([*lines, "I found no file here that says which versions this project uses, such as uv.lock, requirements.txt or package.json."])
     if not found["uses"]:
         return "\n".join([*lines, f"I read {found['read']} dependency files. This project uses none of the libraries that the Radar tests:",
                           "  " + ", ".join(found["libraries"])])
-    judged = {x["package"] for x in found["results"]}
+    judged = {x["package"] for x in found["results"] if not (x.get("more") and x["state"] == FINE)}
     for use in found["uses"]:
         lines.append(_version_line(use) + ("" if use["package"] in judged or not use["tested"] else ", no fault found"))
-    for item in sorted(found["results"], key=lambda x: ORDER.index(x["state"])):
+    for item in sorted((x for x in found["results"] if not (x.get("more") and x["state"] == FINE)), key=lambda x: ORDER.index(x["state"])):
         fault = faults[item["id"]]
         lines += ["", f"{NAMES[item['state']]}  {item['title']}"]
         lines.append(_wrap("Why", item["why"]))
         if item["state"] in (CHECK, NOTE, AFFECTED):
             lines += [_wrap("What happens", fault["what"]), _wrap("Fix", item["fix"]), _wrap("Proof", fault["proof"])]
-            if fault["words"]:
+            if fault.get("words"):
                 lines.append(_wrap("Next", SURE))
-    return "\n".join(lines)
+    return "\n".join([*lines, *(["", _rest(found)] if _rest(found) else [])])
 
 
 def _code(text: str) -> str:
@@ -618,19 +908,21 @@ def _code(text: str) -> str:
 
 def markdown(found: dict, known: dict, link: str = "") -> str:
     """The same for a page of GitHub. Names of files come from the project, so they are always shown as code."""
-    faults = {x["id"]: x for x in known["faults"]}
+    faults = _every(known)
     first = [x for x in found["results"] if x["state"] == CHECK]
     title = "This change needs one more step" if any(x["new"] for x in first) else "One thing to check" if first else "Nothing to fix"
     lines = [f"### Memora Radar: {title.lower() if not first else title[0].lower() + title[1:]}", ""]
     if not found["uses"]:
         lines.append("This project uses none of the libraries that the Radar tests: " + ", ".join(found["libraries"]) + ".")
-    for item in sorted(found["results"], key=lambda x: ORDER.index(x["state"])):
+    for item in sorted((x for x in found["results"] if not (x.get("more") and x["state"] == FINE)), key=lambda x: ORDER.index(x["state"])):
         fault = faults[item["id"]]
         why = re.sub(r"(?<![\w`])([\w./@+-]+:\d+)(?![\w`])", lambda x: _code(x[1]), _safe(item["why"]).replace("`", "").replace("<", "&lt;").replace("@", "&#64;").replace("[", "&#91;"))
         if item["state"] == CHECK:
             lines += [f"**{item['title']}**", "", why, "", fault["what"], "", f"**Fix.** {item['fix']}", "", f"[Proof]({fault['proof']})", ""]
         else:
             lines += [f"- {NAMES[item['state']].capitalize()}: {item['title']}. {why}"]
+    if _rest(found):
+        lines += ["", _rest(found)]
     lines += ["", f"<sub>Faults proved up to {found['updated']} by the [Memora Radar]({PAGE}). It read files and git, and ran none of this project's code.</sub>"]
     return "\n".join(lines)
 

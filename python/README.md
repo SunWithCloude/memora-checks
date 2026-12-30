@@ -27,7 +27,7 @@ recall@2: 0.5 before, 0.5 after (2 questions)
 uvx memora-checks radar
 ```
 
-It says if a version that your project uses has a fault that the [Memora Radar](https://memora.services/radar) proved, whether it can happen in your project, and the fix. Two faults for now, both in LanceDB. [Guide](https://github.com/danielfullsite/memora-checks/blob/v0.1.22/docs/guides/radar.md)
+It says if a version that your project uses has a fault that the [Memora Radar](https://memora.services/radar) proved, whether it can happen in your project, and the fix. It knows 23 faults in 13 libraries, such as Chroma, pypdf, Haystack and LanceDB. [Guide](https://github.com/danielfullsite/memora-checks/blob/v0.1.22/docs/guides/radar.md)
 
 ## Set it up in your own repository
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -59,7 +60,7 @@ def quiet(text: str) -> str:
 
 
 def tell(found: dict, known: dict) -> int:
-    """One issue for each fault, ever. Closing it is how a person says that it is done."""
+    """Each fault is told once, ever. Closing the issue is how a person says that it is done. The ones found on the same day share one issue."""
     wanted = {x["id"]: x for x in found["results"] if x["state"] == radar.CHECK}
     if not wanted:
         return 0
@@ -73,11 +74,14 @@ def tell(found: dict, known: dict) -> int:
                         del wanted[name]
             if len(issues) < 100:
                 break
-        for name, item in wanted.items():
-            text = quiet(radar.markdown({**found, "results": [item]}, known).partition("\n")[2].strip())
-            issue = github("issues", {"title": f"Memora Radar: {item['title'][0].lower() + item['title'][1:]}",
-                                      "body": f"<!-- memora-radar:{name} -->\n{text}\n\nClose this issue when it is done, or if it does not concern you. It will not be opened again."})
-            print(f"{name}: told in {issue['html_url']}")
+        if wanted:
+            items = list(wanted.values())
+            text = quiet(radar.markdown({**found, "results": items}, known).partition("\n")[2].strip())
+            title = re.sub("^A ", "a ", items[0]["title"]) if len(items) == 1 else f"{len(items)} known faults to check"
+            marks = "\n".join(f"<!-- memora-radar:{name} -->" for name in wanted)
+            last = "Close this issue when it is done, or if it does not concern you. It will not be opened again."
+            issue = github("issues", {"title": f"Memora Radar: {title}", "body": f"{marks}\n{text}\n\n{last}"})
+            print(f"{', '.join(wanted)}: told in {issue['html_url']}")
     except urllib.error.HTTPError as error:
         if error.code == 410:
             print("::error title=Memora Radar::This repository has no issues, so read the summary of this run.")
@@ -114,7 +118,8 @@ def look() -> int:
     new = [x for x in found["results"] if x["state"] == radar.CHECK and x["new"]]
     folder = os.environ.get("RADAR_FOLDER") or "."
     for item in new:
-        place = next(x for use in found["uses"] if use["package"] == item["package"] for x in use["places"])["file"]
+        place = next((x for use in found["uses"] if use["package"] == item["package"] for x in use["places"]), None) or item["at"][0]
+        place = place["file"]
         place = place if folder == "." else f"{folder.strip('/')}/{place}"
         print(f"::{'warning' if only else 'error'} file={escaped(place, True)},title=Memora Radar::{escaped(item['title'] + '. ' + item['why'] + ' ' + item['fix'])}")
     return int(bool(new) and not only)

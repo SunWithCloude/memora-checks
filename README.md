@@ -64,7 +64,7 @@
 uvx memora-checks radar
 ```
 
-It reads which versions your project uses and says if one has a fault that makes your search lose documents, whether it can happen in your project, and the fix. No account, no key, and nothing leaves your machine. The [list](https://memora.services/radar) is short: two proved faults, both in LanceDB, from 82 releases of five libraries.
+It reads which versions your project uses and says if one has a fault that makes your search lose documents, whether it can happen in your project, and the fix. No account, no key, and nothing leaves your machine. The [list](https://memora.services/radar) is short: 23 proved faults in 13 libraries that read, cut or search documents, such as Chroma, pypdf, Haystack and LanceDB. [Which ones](docs/guides/radar.md#the-faults-it-knows).
 
 [Look inside your own database, or keep it on each pull request](docs/guides/radar.md)
 
