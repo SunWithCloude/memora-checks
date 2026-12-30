@@ -13,6 +13,12 @@ On `main`, not yet in a package.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
 
+## 0.1.24 (2026-12-30)
+
+Python and the GitHub Action. npm stays at 0.1.17.
+
+- **Python and the GitHub Action:** [what the check has caught so far](docs/guides/pr-comment.md#what-it-has-caught-so-far). A question that already broke in another pull request says in which one, and the comment says how many losses the project has had and how many came back. `memora-checks history` lists them all with what became of each. With `init --history`, or `history: true` in the Action, the same list is kept in one issue, which changes only when something in it changes. That one needs `issues: write`. It starts with the comments of this version.
+
 ## 0.1.23 (2026-12-30)
 
 Python and the GitHub Action. npm stays at 0.1.17.

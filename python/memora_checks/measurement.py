@@ -35,7 +35,7 @@ def _own_data(inputs):
     return bool(inputs)
 
 
-# Release lock. No environment variable enables transmission in 0.1.23.
+# Release lock. No environment variable enables transmission in 0.1.24.
 RELEASE_ENABLED = False
 
 
