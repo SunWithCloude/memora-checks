@@ -1,0 +1,6 @@
+{
+  "k": 3,
+  "questions": [
+    {"id": "shipping-cost", "pages": ["shipping"], "hits": ["s1-cost", "s1-returns", "h1-week"]}
+  ]
+}

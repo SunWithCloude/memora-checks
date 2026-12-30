@@ -1,0 +1,10 @@
+{
+  "current": {"shipping": "1", "hours": "1"},
+  "passages": [
+    {"id": "s1-cost", "page": "shipping", "revision": "1"},
+    {"id": "s1-returns", "page": "shipping", "revision": "1"},
+    {"id": "s2-cost", "page": "shipping", "revision": "2"},
+    {"id": "s2-returns", "page": "shipping", "revision": "2"},
+    {"id": "h1-week", "page": "hours", "revision": "1"}
+  ]
+}
