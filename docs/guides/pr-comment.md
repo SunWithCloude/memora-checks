@@ -94,13 +94,13 @@ A comment stays on its pull request, and people forget it there. The history add
 
 > A question lost its source in a pull request **5 times** since 2027-01-03.
 >
-> - 2 came back before the change was merged
+> - 2 came back in the same pull request
 > - 1 was merged anyway and is still missing
 > - 2 were in pull requests that were closed without merging
 >
 > | Question | Should find | What happened | Watched for good |
 > | --- | --- | --- | --- |
-> | Do you ship to Canada? | `shipping.md` | #2 came back before merging<br>#6 merged anyway, **still missing** | |
+> | Do you ship to Canada? | `shipping.md` | #2 came back in the same pull request<br>#6 merged anyway, **still missing** | |
 
 - **In the comment,** with nothing to set up. A question that already broke in another pull request says in which one, and one line says how many losses the project has had and how many came back. It appears only in a comment that had something to say.
 - **In one issue,** if you ask for it: `memora-checks init --history`, or add `--history` to the command in `memora-comment.yml` and `issues: write` to its permissions. The issue is opened the first time that something is lost, and changed only when something in it changes. It adds no comments. Close it and it stops.

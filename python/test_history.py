@@ -98,7 +98,7 @@ class History(unittest.TestCase):
         self.assertEqual(len(one.comments), 1)
         one.end(2)
         self.assertEqual(one.push(3, report()), "")  # Silent there, and the page knows how it ended.
-        self.assertIn("- 1 came back before the change was merged", one.page)
+        self.assertIn("- 1 came back in the same pull request", one.page)
         writes = one.writes
         one.push(4, report())
         self.assertEqual((one.writes, len(one.issues)), (writes, 1))  # Nothing changed, so nothing is written.
@@ -257,7 +257,7 @@ class History(unittest.TestCase):
         one.push(2, report(after="refunds")), one.push(2, report()), one.end(2)
         with tempfile.TemporaryDirectory(), mock.patch.object(comment, "Api", lambda token, base: one), redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as wrong:
             self.assertEqual(history.main(["--repo", "o/r"]), 0)
-            self.assertIn("refunds?  →  r.md\n  #2 came back before merging\n", out.getvalue())
+            self.assertIn("refunds?  →  r.md\n  #2 came back in the same pull request\n", out.getvalue())
             one.refuse = {"comments": 404}
             self.assertEqual(history.main(["--repo", "o/r"]), 2)
             self.assertIn("gh auth token", wrong.getvalue())
