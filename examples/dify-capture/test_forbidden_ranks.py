@@ -104,37 +104,54 @@ class RevisionRuleTest(unittest.TestCase):
 
 
 class RevisionEvidenceTest(unittest.TestCase):
-    def test_missing_revision_requires_an_independent_registry_on_both_sides(self):
-        current, retired = "policy@2#main", "policy@1#returns"
-        unknown, verified = "policy#returns", "policy@2#returns"
-        labels = {"id": "q", "relevant": [current], "abstain": False}
+    current, retired = "policy@2#main", "policy@1#returns"
+    unknown, verified = "policy#returns", "policy@2#returns"
+    neutral = "faq@1#hours"
+    labels = {"id": "q", "relevant": [current], "abstain": False}
 
+    def pair(self, before, after):
+        # Freeze exact identities from reviewed indexing records before either run.
+        policy = {"k": 3, "revision_ids": [self.current, self.retired, self.verified, self.neutral],
+                  "cases": [{**self.labels, "forbidden": [self.retired]}]}
+
+        def captured(second):
+            hits = [{"metadata": {"memora_revision_id": source}}
+                    for source in (self.current, second, self.neutral)]
+            return [{"id": "q", "result": hits}]
+
+        return make_pair(policy, captured(before), captured(after))
+
+    def test_rank_flags_alone_cannot_verify_a_revision(self):
         def labeled(second):
-            return json.dumps([{**labels, "forbidden": ["policy@1#*"],
-                                "retrieved": [current, second]}])
+            return json.dumps([{**self.labels, "forbidden": ["policy@1#*"],
+                                "retrieved": [self.current, second, self.neutral]}])
 
-        # The non-null ID has no revision. Neither flag can infer its age.
-        result = report(labeled(verified), labeled(unknown), 2,
+        result = report(labeled(self.verified), labeled(self.unknown), 3,
                         revision_rules=True, require_known_sources=True)
         self.assertEqual(result["decision"]["verdict"], "PASS")
         self.assertEqual(result["forbidden_ranks"], [])
 
-        # Exact identities come from the reviewed indexing record, fixed before either run.
-        policy = {"k": 2, "revision_ids": [current, retired, verified],
-                  "cases": [{**labels, "forbidden": [retired]}]}
+    def test_unverified_baseline_stops_even_after_a_fix(self):
+        with self.assertRaises(InvalidCapture):
+            self.pair(self.unknown, self.verified)
 
-        def captured(second):
-            hits = [{"metadata": {"memora_revision_id": source}}
-                    for source in (current, second)]
-            return [{"id": "q", "result": hits}]
+    def test_unverified_candidate_stops_before_scoring(self):
+        with self.assertRaises(InvalidCapture):
+            self.pair(self.verified, self.unknown)
 
-        for before, after in [(unknown, verified), (verified, unknown)]:
-            with self.assertRaises(InvalidCapture):
-                make_pair(policy, captured(before), captured(after))
-        stale = make_pair(policy, captured(verified), captured(retired))
+    def test_retired_second_hit_blocks_release(self):
+        stale = self.pair(self.verified, self.retired)
         self.assertEqual(stale["decision"]["verdict"], "BLOCK")
-        fixed = make_pair(policy, captured(retired), captured(verified))
+        self.assertFalse(stale["decision"]["allow_release"])
+        result = report(stale["before_json"], stale["after_json"], stale["k"])
+        self.assertEqual(result["forbidden_ranks"], [
+            {"id": "q", "source": self.retired, "rank": 2},
+        ])
+
+    def test_verified_replacement_passes(self):
+        fixed = self.pair(self.retired, self.verified)
         self.assertEqual(fixed["decision"]["verdict"], "PASS")
+        self.assertTrue(fixed["decision"]["allow_release"])
 
 
 if __name__ == "__main__":

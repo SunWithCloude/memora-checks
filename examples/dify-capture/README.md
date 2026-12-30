@@ -39,15 +39,22 @@ A [reader reproduced this case](https://github.com/langgenius/dify/discussions/4
 
 Check each hit against the original indexing record in the exporter and check the saved captures again before scoring. If the revision cannot be established on either side, stop. Preserve the rank for diagnosis. Using the current page revision could hide a stale copy.
 
-For a concrete test, the existing `make_pair` mapper uses a frozen registry of exact IDs. Keep `policy@2#main` first and set k to 2. The test uses these three controls.
+**Can you trust the baseline?** A [follow-up test](https://github.com/langgenius/dify/discussions/49430#discussioncomment-20892840) moved the unknown revision to the earlier run. Even with a verified replacement, the mapper must stop before scoring. Otherwise the comparison rests on a guess about what changed.
 
-| Second hit | Registry evidence | Expected result |
+Run these checks offline from the repository root. The first test of the rank flags illustrates the blind spot. The other four use the existing `make_pair` mapper with a frozen registry. In both runs `policy@2#main` ranks first and `faq@1#hours` ranks third at k = 3. Only the second hit changes.
+
+```sh
+(cd examples/dify-capture && python3 -m unittest -v test_forbidden_ranks.RevisionEvidenceTest)
+```
+
+| Baseline, rank 2 | Candidate, rank 2 | Expected result |
 | --- | --- | --- |
-| `policy#returns` | Unregistered in either capture | Incomplete · the mapper raises `InvalidCapture` |
-| `policy@1#returns` | Registered and explicitly forbidden in the candidate | BLOCK |
-| `policy@2#returns` | Registered and permitted in the candidate | PASS |
+| `policy#returns` | `policy@2#returns` | Stop · unverified baseline |
+| `policy@2#returns` | `policy#returns` | Stop · unverified candidate |
+| `policy@2#returns` | `policy@1#returns` | BLOCK · confirmed retired hit at rank 2 |
+| `policy@1#returns` | `policy@2#returns` | PASS · verified replacement |
 
-Run the controls from the repository root with `python3 -m unittest discover -s examples/dify-capture -p test_forbidden_ranks.py`. The registry must be independent of the two rankings. If only page revisions are available, use the verified revision attached to each indexed hit. Keep the same controls for the next update.
+For either stop, the mapper raises `InvalidCapture` and its CLI exits 2 without a comparison. Build the registry from reviewed indexing records before either run. If all you have is the latest page hash, first connect each returned hit to the revision stored at indexing time. Capture a fresh pair if you cannot verify an old ranking. Repeat these controls after the next update.
 
 ## Try one authorized change in your own Dify app
 
