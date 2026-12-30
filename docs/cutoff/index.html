@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Same score. 14 different outcomes. · Memora Checks</title>
+<meta name="description" content="Two LanceDB versions found the right source for 284 of 300 questions at six results. See the seven losses and seven gains, then check your own search.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Same score. 14 different outcomes.">
+<meta property="og:description" content="Both runs got 284/300 at six results. Explore what changes when your app takes fewer or more passages.">
+<meta property="og:image" content="https://danielfullsite.github.io/memora-checks/cutoff/share-en.png">
+<meta property="og:image:alt" content="LanceDB top six. 284 of 300 in both versions, seven questions lost their source and seven gained one.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../brand/memora.svg">
+<link rel="stylesheet" href="page.css">
+<script defer src="ranks.js"></script>
+<script defer src="page.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="https://github.com/danielfullsite/memora-checks"><img src="../brand/memora.svg" width="34" height="34" alt="">Memora <span>Checks</span></a>
+  <a id="repo" href="https://github.com/danielfullsite/memora-checks" aria-label="Memora Checks on GitHub">☆ GitHub</a>
+  <nav aria-label="Language"><button id="en" lang="en" aria-pressed="true">EN</button><button id="es" lang="es" aria-pressed="false">ES</button></nav>
+</header>
+<main>
+  <noscript><p>Enable JavaScript for the chart. Activa JavaScript para ver la gráfica. <a href="https://github.com/danielfullsite/memora-checks/tree/b08440b4d68d8266e6b334df3b7afc1f5b473c25/examples/lancedb-upgrade">LanceDB · JSONL</a></p></noscript>
+  <section class="hero">
+    <div class="intro">
+      <div class="kicker">LanceDB <i>·</i> 0.17.0 → 0.42.1</div>
+      <h1><span id="delta">Same score.</span><br><em id="flips">14 different outcomes.</em></h1>
+      <p id="intro">We checked the same 300 questions before and after a full-text search upgrade. A hit means the expected paragraph made the cut.</p>
+      <div class="actions">
+        <a class="primary" id="own" href="../try/#en/one">Test my own question ↗</a>
+        <button class="copy" id="share">Copy result</button>
+      </div>
+      <p id="notice" role="status"></p>
+      <textarea id="manual" readonly hidden aria-label="Copy"></textarea>
+    </div>
+    <div class="board">
+      <div class="scores">
+        <div><small id="old">Before</small><b id="a">284</b><span>/300</span></div>
+        <span class="arrow">→</span>
+        <div><small id="new">After</small><b id="b">284</b><span>/300</span></div>
+      </div>
+      <div class="legend" aria-live="polite"><span id="lost" class="loss"></span><span id="gained" class="gain"></span></div>
+      <div id="steady"></div>
+      <div class="cut"><label for="k" id="klabel">Results per question</label><output for="k" id="limit">6</output></div>
+      <input type="range" min="1" max="10" step="1" value="6" id="k">
+      <div class="ticks" aria-hidden="true"><span>1</span><span id="move">Drag to change the cutoff</span><span>10</span></div>
+    </div>
+  </section>
+  <section class="explore">
+    <div class="row">
+      <h2 id="changes">Which questions changed?</h2>
+      <div id="filter"><button id="out" aria-pressed="true">Lost</button><button id="in" aria-pressed="false">Gained</button></div>
+    </div>
+    <p class="note" id="help"></p>
+    <div class="sheet">
+      <div class="scale"><span id="col"></span><div class="positions" id="numbers"></div></div>
+      <div id="rows"></div>
+    </div>
+    <p class="note" id="lower"></p>
+  </section>
+  <section class="next">
+    <h2 id="next"></h2>
+    <p id="explain"></p>
+    <div class="actions"><a class="primary" id="team" href="../try/#en/one"></a><a id="ci" href="../try/#en/pr"></a><a href="https://github.com/danielfullsite/memora-checks/issues/159" id="pilot"></a></div>
+  </section>
+  <details id="method">
+    <summary id="how">How to reproduce this result</summary>
+    <p id="scope"></p>
+    <p id="run"></p>
+    <pre><code id="command"></code></pre>
+    <p id="exit"></p>
+    <div class="actions"><a id="data" href="https://github.com/danielfullsite/memora-checks/tree/b08440b4d68d8266e6b334df3b7afc1f5b473c25/examples/lancedb-upgrade"></a>
+      <a id="paper" href="https://github.com/danielfullsite/memora-checks/tree/b08440b4d68d8266e6b334df3b7afc1f5b473c25/reports/2026-12-two-year-upgrade"></a></div>
+    <p class="note"><span id="credit"></span> <a href="https://github.com/rajpurkar/SQuAD-explorer">SQuAD 1.1</a> · Rajpurkar et al. · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+  </details>
+  <footer>
+    <a id="download" href="share-en.png" download="memora-lancedb-top6-en.png"></a>
+    <a id="star" href="https://github.com/danielfullsite/memora-checks">☆ Star Memora Checks on GitHub</a>
+  </footer>
+</main>
+</body>
+</html>
