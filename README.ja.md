@@ -4,7 +4,7 @@
 
 埋め込みモデルを替えた、チャンク分割を変えた、文書を 1 件更新した。平均スコアは変わらないのに、昨日まで正しい根拠文書を取れていた質問の一部が、今日は取れなくなっている。Memora Checks は 2 回の実行を質問ごとに突き合わせ、悪化した質問を名指しします。
 
-[**ブラウザーで1問試す**](https://danielfullsite.github.io/memora-checks/try/#en)（英語・スペイン語）。匿名の ID で変更前後の検索結果を比較し、次回の更新用に保存できます。登録もインストールも不要です。
+[**ブラウザーで1問試す**](https://danielfullsite.github.io/memora-checks/try/#en/one) · [保存したペアを開く](https://danielfullsite.github.io/memora-checks/try/#en/resume)（英語・スペイン語）。匿名の ID で変更前後の検索結果を比較し、次回の更新用に保存できます。登録もインストールも不要です。
 
 ```text
 recall@2: 0.5 before, 0.5 after (2 questions)

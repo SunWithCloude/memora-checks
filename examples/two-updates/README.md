@@ -22,6 +22,8 @@ The numbers are ranks. Only the first three results reach the app. Mean recall o
 
 ## Use your own results
 
+[Start a new question](https://danielfullsite.github.io/memora-checks/try/#en/one) · [Reopen a saved one-question pair](https://danielfullsite.github.io/memora-checks/try/#en/resume). Both links open a blank form. Your private file stays on your device.
+
 Choose **Try one question** for an approved alias and space-separated ranked aliases, or **Use my files** for two or three JSONL files. Use one method and cutoff throughout. Supply the same question IDs and labels in every file. Use anonymous aliases, and keep private data outside the repository.
 
 ```json
@@ -51,6 +53,8 @@ node javascript/cli/check.js examples/two-updates/index-1.jsonl examples/two-upd
 Maintainers with both runtimes can run `python3 examples/two-updates/check.py` to check three pairs, including baseline against index 2, and verify that the embedded fixtures and JS functions match the repository. After changes to these sources, use `--sync` and review the generated block.
 
 ## Dos cambios de índice
+
+[Probar una pregunta](https://danielfullsite.github.io/memora-checks/try/#es/one) · [Abrir un par guardado de una pregunta](https://danielfullsite.github.io/memora-checks/try/#es/resume). Ambos enlaces abren un formulario vacío. Tu archivo privado se queda en tu dispositivo.
 
 [Abre el ejemplo en tu navegador](https://danielfullsite.github.io/memora-checks/try/#es) o descarga el [HTML](review.html) y ábrelo localmente. Selecciona **ES** y después **Ver la corrección**. Funciona sin instalar paquetes ni crear una cuenta. Todos los casos del ejemplo son sintéticos.
 
