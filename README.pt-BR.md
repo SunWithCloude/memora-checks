@@ -4,7 +4,7 @@
 
 Você trocou o modelo de embeddings, mudou o chunking ou atualizou um documento. A média parece igual, mas algumas perguntas que ontem recuperavam a fonte certa agora não recuperam mais. O Memora Checks compara as duas execuções pergunta por pergunta e nomeia as que pioraram.
 
-[**Teste uma pergunta no navegador**](https://danielfullsite.github.io/memora-checks/try/#en) (EN/ES). Compare duas listas com IDs anônimos e salve o par para a próxima atualização. Sem instalação ou cadastro.
+[**Teste uma pergunta no navegador**](https://danielfullsite.github.io/memora-checks/try/#en/one) · [Reabrir um par salvo](https://danielfullsite.github.io/memora-checks/try/#en/resume) (EN/ES). Compare duas listas com IDs anônimos e salve o par para a próxima atualização. Sem instalação ou cadastro.
 
 ```text
 recall@2: 0.5 before, 0.5 after (2 questions)

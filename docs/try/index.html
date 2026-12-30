@@ -61,6 +61,7 @@ thead th:first-child{width:23%}thead th:last-child{width:24%}
 code{font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
 #return,.panel{padding:23px}
 #return p,.panel p{font-size:14px;color:var(--dim);margin:8px 0 16px;max-width:85ch}
+#pairInfo{background:var(--tint);color:var(--ink);border-radius:10px;padding:10px 14px;overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:13px}
 .grid label{display:grid;gap:5px;min-width:0;align-content:start;font-weight:650}
 .panel input{width:100%}
@@ -109,6 +110,7 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 <div class="row"><select id="scenario"></select><div class="group"><button class="primary" id="one"></button><button id="choose"></button></div></div>
 <section class="panel" id="upload" hidden>
 <h2 id="upTitle"></h2><p id="upInfo"></p>
+<p id="pairInfo" role="status" hidden></p>
 <div class="grid" id="manual" hidden>
 <label><span id="resumeTitle"></span><input type="file" id="resume" accept=".json"></label>
 <label><span id="approvedTitle"></span><input id="approved" spellcheck="false" autocomplete="off" placeholder="D2" maxlength="64"></label>
@@ -462,6 +464,7 @@ const initial = Math.max(0,presets.findIndex(p => p.slug === route?.[2]));
 let language = route?.[1] || (navigator.language.startsWith("es") ? "es" : "en");
 const t = (en, es) => language === "es" ? es : en;
 let data, step, selected, view, generation = 0, manual = false;
+let resumeState = null;
 const fields = ["file0","file1","file2","k","confirm"];
 const capsule = "memora.checks.next.v1";
 const ready = (item,k) => item.retrieved.slice(0,k).filter(x => x !== null);
@@ -562,15 +565,16 @@ function updateLabels() {
     put("upInfo",t("Use anonymous aliases like D1 and D2. List results in rank order separated by spaces. A dash means no result. Leave the last field blank until your next update.",
       "Usa alias anónimos como D1 y D2. Escribe los resultados en orden y separados por espacios. Un guion indica que faltaron resultados. Deja vacío el último campo hasta el siguiente cambio."));
     put("resumeTitle",t("Saved pair (optional)","Par guardado (opcional)"));
-    if ($("resume").files.length) put("upInfo",t("Use a pair saved from one question. Enter only the latest results. The original labels, reference and cutoff come from the pair.",
-      "Usa un par guardado de una pregunta. Escribe sólo los resultados nuevos. El par conserva las etiquetas, la referencia y el límite."));
+    if ($("resume").files.length) put("upInfo",t("Check the saved source and cutoff. Enter the latest results in rank order, or a dash for no results.",
+      "Verifica la fuente y el límite del par. Escribe los resultados nuevos en orden o un guion si no hubo resultados."));
     for (const id of ["approved","before","again"]) $(id).parentNode.hidden=!!$("resume").files.length;
     $("k").parentNode.hidden=!!$("resume").files.length;
     put("approvedTitle",t("Approved source","Fuente aprobada"));
     put("beforeTitle",t("Reference results","Resultados de referencia"));
-    put("afterTitle",t("Changed results","Resultados tras el cambio"));
+    put("afterTitle",$("resume").files.length ? t("Latest results","Resultados nuevos") : t("Changed results","Resultados tras el cambio"));
     put("againTitle",t("Next update (optional)","Otro cambio (opcional)"));
   }
+  renderPair();
   put("file0Title",t("Reference or saved pair","Referencia o par guardado"));
   put("file1Title",t("Next result","Resultado nuevo"));
   put("file2Title",t("Second change (optional)","Segundo cambio (opcional)"));
@@ -583,7 +587,9 @@ function updateLabels() {
   put("compare",t("Compare locally","Comparar en local"));
   put("detail",t("Evidence by question","Evidencia por pregunta"));
   put("shareDemo",t("Copy public example link","Copiar enlace al ejemplo público"));
-  put("repo",t("Star Memora Checks on GitHub","Dale una estrella a Memora en GitHub"));
+  put("repo",selected===-1 && !$("report").hidden
+    ? t("Helpful? Star Memora Checks on GitHub","¿Te sirvió? Dale una estrella a Memora Checks en GitHub")
+    : t("Memora Checks on GitHub","Memora Checks en GitHub"));
   put("resumeLink",t("Reopen a saved pair","Abrir un par guardado"));
   $("resumeLink").href=worksheetURL("/resume");
   put("pilot",t("Request a free pilot on GitHub","Solicitar un piloto gratuito en GitHub"));
@@ -777,27 +783,76 @@ function choosePreset() {
   show(1);
 }
 const aliases = ["approved","before","after","again"];
-$("resume").onchange=()=>{
-  generation++;$("compare").disabled=false;$("confirm").checked=false;
-  put("err","");updateLabels();
+const validAlias = s => /^[a-z0-9][a-z0-9_.-]{0,63}$/i.test(s);
+function pairBlocked() {
+  const file=manual && $("resume").files[0];
+  return !!file && (resumeState?.file!==file || !resumeState.saved);
+}
+function renderPair() {
+  const file=manual && $("resume").files[0];
+  const state=file && resumeState?.file===file ? resumeState : null;
+  $("pairInfo").hidden=!file;
+  $("after").disabled=$("confirm").disabled=pairBlocked();
+  if (manual) $("compare").disabled=pairBlocked();
+  if (!file) return put("pairInfo","");
+  if (state?.useFiles) return put("pairInfo",t(
+    "This source ID needs file mode. Choose Use my files and load the pair with one new result.",
+    "Este identificador requiere el modo de archivos. Elige Usar mis archivos y carga el par junto con un resultado nuevo."));
+  if (state?.failed) return put("pairInfo",t(
+    "Choose a valid saved pair for one question, up to 1 MiB.",
+    "Elige un par válido de una pregunta, de hasta 1 MiB."));
+  if (!state?.saved) return put("pairInfo",t("Reading the saved pair…","Leyendo el par guardado…"));
+  const missing=t("missing","ausente");
+  put("pairInfo",[
+    "Q1",t("Approved source ","Fuente aprobada ")+state.source,"k = "+state.saved.k,
+    t("Reference rank ","Posición de referencia ")+(state.base || missing),
+    t("Previous rank ","Posición anterior ")+(state.previous || missing)
+  ].join(" · "));
+}
+$("resume").onchange=async ()=>{
+  generation++;
+  const file=$("resume").files[0];
+  // A ranking and the reviewer's confirmation belong only to the selected pair.
+  const state=file ? {file} : null;
+  resumeState=state;
+  $("after").value="";$("confirm").checked=false;put("err","");updateLabels();
+  if (!file) return;
+  try {
+    const text=await read(file);
+    if (resumeState!==state || $("resume").files[0]!==file) return;
+    const saved=readPair(text);
+    if (!saved || saved.reference.length!==1 || saved.previous.length!==1 ||
+        saved.reference[0]?.id!=="Q1" || saved.reference[0]?.relevant?.length!==1 ||
+        !Number.isInteger(saved.k) || saved.k<1 || saved.k>1000) throw Error("manualPair");
+    const {runs}=create([JSON.stringify(saved.reference),JSON.stringify(saved.previous)],saved.k);
+    const [base,previous]=runs.map(run=>run.get("Q1"));
+    const source=base.expected[0];
+    // File mode allows longer IDs and spaces that the one-question form cannot enter.
+    if (!validAlias(source)) {
+      state.useFiles=true;
+      return renderPair();
+    }
+    Object.assign(state,{saved,source,base:rank(base,source),previous:rank(previous,source)});
+  } catch {
+    if (resumeState!==state || $("resume").files[0]!==file) return;
+    state.failed=true;
+  }
+  renderPair();
 };
 function clearManual(){
+  resumeState=null;
   $("resume").value="";
   for(const id of aliases) $(id).value="";
 }
 function oneQuestion(k, saved) {
   const [source,base,first,second] = aliases.map(id=>$(id).value.trim());
-  const valid = s => /^[a-z0-9][a-z0-9_.-]{0,63}$/i.test(s);
-  if(!saved && !valid(source)) throw Error("alias");
+  if(!saved && !validAlias(source)) throw Error("alias");
   const files = (saved?[first]:second?[base,first,second]:[base,first]).map(line=>{
     const ids=line==="-"?[]:line.split(/\s+/);
-    if(ids.length>200 || !ids.every(valid)) throw Error("alias");
+    if(ids.length>200 || !ids.every(validAlias)) throw Error("alias");
     return JSON.stringify([{id:"Q1",relevant:[source],retrieved:ids}]);
   });
   if (saved) {
-    if (saved.reference.length!==1 || saved.previous.length!==1 || saved.reference[0]?.id!=="Q1" ||
-        saved.reference[0]?.relevant?.length!==1 || !Number.isInteger(saved.k) || saved.k<1 || saved.k>1000)
-      throw Error("manualPair");
     const current={...saved.reference[0],retrieved:JSON.parse(files[0])[0].retrieved};
     return create([JSON.stringify(saved.reference), JSON.stringify(saved.previous), JSON.stringify([current])],saved.k);
   }
@@ -806,6 +861,7 @@ function oneQuestion(k, saved) {
 function openPicker(single, resume=false) {
   generation++;
   const open = $("upload").hidden || single!==manual;
+  if (manual && !single && resumeState) clearManual();
   manual=single;
   if (!open) {
     clearManual();
@@ -829,21 +885,19 @@ function readPair(text) {
   return obj;
 }
 async function compareFiles() {
+  if (pairBlocked()) return;
   const request=++generation;
   const [a,b,c] = fields.slice(0,3).map(id=>$(id).files[0]);
-  const prior = manual && $("resume").files[0];
-  const k=prior?3:Number($("k").value);
+  const prior = manual && $("resume").files[0] ? resumeState.saved : null;
+  const k=prior ? prior.k : Number($("k").value);
   $("compare").disabled=true;put("err","");
   try {
     if ((!manual && (!a || !b)) || !$("confirm").checked || !Number.isInteger(k) || k<1 || k>1000) throw Error("start");
     if (manual) {
-      const old=prior?readPair(await read(prior)):null;
-      if(request!==generation)return;
-      if(prior&&!old)throw Error("manualPair");
-      const next=oneQuestion(k,old);next.source="manual-aliases";
+      const next=oneQuestion(k,prior);next.source="manual-aliases";
       data=next;selected=-1;
-      show(data.runs.length-1);
       clearManual();
+      show(data.runs.length-1);
       for (const id of fields.slice(0,3)) $(id).value="";
       $("confirm").checked=false;
       return;
@@ -860,7 +914,6 @@ async function compareFiles() {
   } catch(error) {
     if(request!==generation) return;
     const issues = {
-      manualPair:t("Use a private pair saved from one question.","Usa un par privado guardado con una pregunta."),
       alias:t("Use short aliases with letters A–Z or digits. Use - for no results.","Usa alias cortos con letras A–Z o dígitos. Usa - para indicar un resultado vacío."),
       start:manual?t("Set k from 1 to 1000 and confirm the method.","Elige k entre 1 y 1000 y confirma el método."):t("Choose at least two files, set k from 1 to 1000 and confirm the method.","Elige al menos dos archivos, k de 1 a 1000 y confirma el método."),
       pair:t("Use the saved pair's k and exactly one new result.","Usa la k del par guardado y exactamente un resultado nuevo."),
@@ -906,7 +959,7 @@ $("keep").onclick=()=>{
   });
 };
 for (const id of fields) $(id)[id==="k"?"oninput":"onchange"]=()=>{
-  generation++;$("compare").disabled=false;put("err","");
+  generation++;$("compare").disabled=pairBlocked();put("err","");
   if(id!=="confirm") $("confirm").checked=false;
 };
 for (const id of ["en","es"]) $(id).onclick=()=>{language=id;put("feedback","");put("err","");render()};

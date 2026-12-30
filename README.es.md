@@ -12,7 +12,8 @@
 </p>
 
 <p align="center">
-  <a href="https://danielfullsite.github.io/memora-checks/try/#es"><strong>Probar una pregunta</strong></a> · Sin instalación ni cuenta. Compara dos listas con alias anónimos y guarda el par para tu próxima actualización.
+  <a href="https://danielfullsite.github.io/memora-checks/try/#es/one"><strong>Probar una pregunta</strong></a> · <a href="https://danielfullsite.github.io/memora-checks/try/#es/resume">Abrir un par guardado</a><br>
+  Compara dos listas con alias anónimos en tu navegador. Sin instalación ni cuenta.
 </p>
 
 <p align="center">
@@ -36,7 +37,7 @@
 <details>
 <summary>Prueba un cambio en tu aplicación · piloto gratuito</summary>
 
-¿Ya tienes resultados de dos versiones de tu buscador? [Abre la demo](https://danielfullsite.github.io/memora-checks/try/#es) y elige **Probar una pregunta**. No necesitas instalar nada ni repetir las búsquedas.
+¿Ya tienes dos versiones? [Compara una pregunta](https://danielfullsite.github.io/memora-checks/try/#es/one) con los resultados que guardaste. [Ver un ejemplo](https://danielfullsite.github.io/memora-checks/try/#es).
 
 1. Elige una pregunta y una fuente verificada. Usa el mismo alias para cada documento en ambas versiones.
 2. Escribe las dos listas en orden y ajusta `k` al número de resultados que usa tu aplicación. Por ejemplo, con `k = 2`, la fuente `D2` queda fuera cuando `D2 D1 D3` cambia a `D1 D3 D2`.
