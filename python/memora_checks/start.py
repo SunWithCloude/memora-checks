@@ -704,13 +704,15 @@ def adapter(item: dict, root: Path, k: int, reading: tuple[str, str, str] | None
         setup = f"searcher = {owner}({slots(item['build'])[2:]})\n"
         if fill:
             setup += f"...  # fill it here, for example searcher.{(item['fills'] or ['add'])[0]}(your documents)\n"
-    limit = f", {item['limit']}=max(K, 10)" if item["limit"] else ""
+    limit = f", {item['limit']}={item.get('most') or 'max(K, 10)'}" if item["limit"] else ""
     asked = f"{item['asked']}=" if item["asked"] else ""
     many = item["asked"] in MANY_ASKED  # One list of results for each question, and there is one question.
     call = f"{target}({asked}{'[question]' if many else 'question'}{limit}{slots(item['needs'])}){'[0]' * many}"
     extra = "import json\n" if item.get("feed") and item["feed"]["corpus"] else ""
     if item["wait"]:
         extra, call = "import asyncio\n", f"asyncio.run({call})"
+    if item.get("most"):
+        call += f"  # asking for more than {item['most']} fails today: raise it when you have more documents"
     if reading:
         at, hit, _ = reading
         ids = f"list(dict.fromkeys({hit} for hit in {at}))"
@@ -1630,7 +1632,12 @@ def _proved(recipe: dict, root: Path, k: int | None, read: str = "ids") -> tuple
     """The questions of a recipe that hold when they are asked: each asserted source is where the test says that it is."""
     labels = {ask["question"]: ask["label"] for ask in recipe["asks"]}
     pool = {text: gold for text, gold in recipe["pool"].items() if text not in labels} if recipe["way"] else {}
-    said = _try(root, borrow.write(recipe, root), [*labels, *list(pool)[:OWN]], "" if recipe["way"] else read)
+    code, asks = borrow.write(recipe, root), [*labels, *list(pool)[:OWN]]
+    said = _try(root, code, asks, "" if recipe["way"] else read)
+    if said["answers"] and all(names is None for names in said["answers"].values()):
+        recipe["as_asked"] = True  # A search can refuse to give more results than the few documents of a test.
+        if borrow.write(recipe, root) != code:
+            said = _try(root, borrow.write(recipe, root), asks, "" if recipe["way"] else read)
     answers, depth, items = said["answers"], k or recipe["k"] or 5, []
     for text, names in answers.items():
         label, top = labels.get(text), (names or [])[:depth]
@@ -1694,21 +1701,39 @@ def _borrow(root: Path, files: list[Path], found: list[dict], k: int | None, wan
     return None
 
 
+def _fits(search, question: str, place: dict) -> tuple[object, int]:
+    """Look for the most results it gives without failing: some searches refuse to give more than they have documents."""
+    found, low, high, calls = None, 0, place["most"], 0
+    while high - low > 1:
+        place["most"], calls = (low + high) // 2 if low else 1, calls + 1  # When one result fails too, the number is not the reason.
+        try:
+            found, low = search(question), place["most"]
+        except (Exception, SystemExit):
+            high = place["most"]
+    place["most"] = low
+    return found, calls
+
+
 def _probe(item: dict, root: Path, k: int, asks: list[str], wanted: set[str]) -> tuple[str, str, str] | None:
     """Call the search with a few questions until one answer shows where the source is."""
     code = adapter(item, root, k, ("found", "hit", ""))
-    code = re.sub(r"return list\(dict.*", "return found", code)
-    place: dict = {"__file__": str(root / FOLDER / "search.py"), "__name__": "memora_retrieval_check"}
+    code = re.sub(r"return list\(dict.*", "return found", code).replace("=max(K, 10)", "=most")
+    place: dict = {"__file__": str(root / FOLDER / "search.py"), "__name__": "memora_retrieval_check", "most": max(k, 10)}
     try:
         exec(compile(code, str(root / FOLDER / "search.py"), "exec"), place)
     except (Exception, SystemExit) as error:
         raise Stop(_failure(f"{_label(item)} could not be loaded", error)) from error
     last = best = None
-    for question in asks:
+    for at, question in enumerate(asks, 1):
         try:
             last = place["search"](question)
         except (Exception, SystemExit) as error:
-            raise Stop(_failure(f"{_label(item)} failed on {question!r}", error)) from error
+            last, calls = _fits(place["search"], question, place) if item["limit"] else (None, 0)
+            if not place["most"] or not calls:
+                raise Stop(_failure(f"{_label(item)} failed on {question!r}", error)) from error
+            item["most"] = place["most"]
+            del asks[max(at, len(asks) - calls):]  # No more calls than were announced.
+            print(f"  asked for more than {item['most']}, it fails, so I ask for {item['most']}")
         reading = read_ids(last, wanted=wanted)
         if reading and not wanted & {str(value) for value in _values(last, reading)}:
             best = best or reading  # It names something, but not what the project's own questions expect.

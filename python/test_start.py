@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 from memora_checks import comment
-from memora_checks.start import _belongs, _name, read_ids, read_sources
+from memora_checks.start import _belongs, _fits, _name, read_ids, read_sources
 
 HERE = Path(__file__).resolve().parent
 SEARCH = """
@@ -317,6 +317,41 @@ def get_retriever():
             # What was typed is still there, ready to paste.
             self.assertIn("memora-checks init --search shop.find:search --no-baseline --ask 'refund window?'", said)
             self.assertFalse((self.root / "retrieval-check").exists())
+
+    def test_a_search_that_refuses_more_results_than_it_has_documents(self):
+        strict = SEARCH.replace("    hits =", "    CALLS.append(top_k)\n    if top_k > LIMIT: raise ValueError(f'{top_k} is too many')\n    hits =")
+        self.make({"find.py": strict + "CALLS, LIMIT = [], 3\n", **DOCS})
+        self.assertIn("asked for more than 3, it fails, so I ask for 3", self.go("init", "--k", "1"))
+        wrote = (self.root / "retrieval-check/search.py").read_text(encoding="utf8")
+        self.assertIn("K = 1 ", wrote)
+        self.assertIn("top_k=3)  # asking for more than 3 fails today", wrote)
+        self.assertIn(["docs/returns.md"], [item["expected"] for item in self.questions()])
+        self.go("run")
+        # With ten documents or more nothing is asked twice, and the file is the one it always was.
+        shutil.rmtree(self.root)
+        self.make({"find.py": strict + "CALLS, LIMIT = [], 10\n", **DOCS})
+        self.assertNotIn("it fails", self.go("init", "--no-baseline"))
+        self.assertIn("top_k=max(K, 10))\n", (self.root / "retrieval-check/search.py").read_text(encoding="utf8"))
+
+    def test_the_number_of_results_is_not_blamed_for_another_failure(self):
+        for limit in range(1, 12):
+            asked = []
+
+            def search(question, place={"most": 12}):
+                asked.append(place["most"])
+                if place["most"] > limit:
+                    raise ValueError
+                return place["most"]
+
+            place = search.__defaults__[0]
+            self.assertEqual(_fits(search, "a", place), (limit, len(asked)))
+            self.assertEqual(place["most"], limit)
+            self.assertLessEqual(len(asked), 5)
+        self.make({"find.py": "from pathlib import Path\ndef search(query, top_k=3):\n    print('called')\n    raise RuntimeError('no index yet')\n", **DOCS})
+        said = self.go("init", "--no-baseline", code=2)
+        self.assertIn("RuntimeError: no index yet", said)
+        self.assertEqual(said.count("called"), 2)
+        self.assertFalse((self.root / "retrieval-check").exists())
 
     def test_with_two_searches_it_asks_which(self):
         self.make({"find.py": SEARCH + "def _search_all(query): return search(query)\n", **DOCS})

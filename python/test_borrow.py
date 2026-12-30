@@ -170,6 +170,13 @@ class T(unittest.TestCase):
         self.assertIn("many.search([question], k=10)", self.read("retrieval-check/search.py"))
         self.assertEqual({text: item["expected"] for text, item in self.questions().items()}, {"fox": ["a red fox"], "whale": ["a grey whale"]})
 
+    def test_a_search_that_refuses_more_results_than_the_test_has_documents(self):
+        strict = LIBRARY["lib/store.py"].replace("        ranked =", "        if top_k > len(self.docs): raise ValueError('too many')\n        ranked =")
+        self.make({**LIBRARY, "lib/store.py": strict})
+        self.go("init")
+        self.assertIn("top_k=1)", self.read("retrieval-check/search.py"))
+        self.assertEqual(self.questions()["python"]["expected"], ["python is a snake"])
+
     def test_an_async_test(self):
         self.make({**LIBRARY, "lib/store.py": LIBRARY["lib/store.py"].replace("def write(self", "async def fill(self"),
                    "tests/test_store.py": "from lib.store import Doc, Store\nasync def test_it():\n    store = Store('x')\n"

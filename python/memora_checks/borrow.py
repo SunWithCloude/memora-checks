@@ -818,7 +818,8 @@ def write(recipe: dict, root: Path, k: int | None = None, reading: tuple[str, st
     """The code of retrieval-check/search.py for this recipe. Without a way to read the results, it returns them as they are."""
     ids, call = "found", recipe["call"]
     limit = max(recipe["k"] or 5, k or 0, 10)
-    call = re.sub(rf"\b({'|'.join(LIMITS)})=\d+", rf"\1={limit}", call)
+    if not recipe.get("as_asked"):
+        call = re.sub(rf"\b({'|'.join(LIMITS)})=\d+", rf"\1={limit}", call)
     if recipe["way"]:
         at, field = recipe["way"]
         hits, hit = f"found{_code(at)}", f"hit{_code(field)}"
