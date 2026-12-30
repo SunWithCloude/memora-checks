@@ -91,6 +91,7 @@ Each line is one question: `{"id": "refund window", "relevant": ["returns.md"], 
 | `tests` | Files or folders that only your tests use, one per line |
 | `report-only` | `true` to only tell, and never fail the check |
 | `numbers` | `true` to write Q1 and S1 in the comment instead of questions and sources |
+| `history` | `true` to keep [one issue with everything the check has caught](pr-comment.md#what-it-has-caught-so-far). It goes in the second file, which then also needs `issues: write` |
 | `lang` | `es` for a comment in Spanish. It goes in the second file |
 | `working-directory` | The folder of your app, if it is not the root |
 

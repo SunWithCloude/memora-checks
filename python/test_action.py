@@ -54,6 +54,15 @@ class Action(unittest.TestCase):
         self.assertEqual(self.run_it("check", **files, MEMORA_REPORT_ONLY="true").returncode, 0)
         self.assertIn("🔵 Memora is only watching: none of the 2 search tests got worse", (self.at / "summary").read_text(encoding="utf8"))
 
+    def test_the_history_is_only_kept_when_it_is_asked_for(self):
+        code = ("import sys; sys.argv = ['x']; import importlib.util as u\n"
+                f"spec = u.spec_from_file_location('action', {str(SCRIPT)!r}); action = u.module_from_spec(spec); spec.loader.exec_module(action)\n"
+                "action.comment.main = lambda told: print(told) or 0\naction.publish()")
+        for value, asked in (("true", True), ("false", False), ("", False)):
+            done = subprocess.run([sys.executable, "-I", "-c", code], cwd=self.at, env={**os.environ, "RUNNER_TEMP": str(self.at), "MEMORA_HISTORY": value}, capture_output=True, text=True)
+            self.assertEqual((done.returncode, "--history" in done.stdout), (0, asked), done.stderr)
+        self.assertIn('MEMORA_HISTORY: ${{ inputs.history }}', (TOP / "action.yml").read_text(encoding="utf8"))
+
     def test_the_documents_of_their_own_questions_are_a_test(self):
         code = ("import sys, json; sys.argv = ['x']; import importlib.util as u; from pathlib import Path\n"
                 f"spec = u.spec_from_file_location('action', {str(SCRIPT)!r}); action = u.module_from_spec(spec); spec.loader.exec_module(action)\n"

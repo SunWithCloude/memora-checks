@@ -36,6 +36,9 @@ inputs:
   numbers:
     description: Set it to true to write Q1 and S1 in the comment instead of questions and sources. The page of the run still names them.
     default: "false"
+  history:
+    description: Set it to true in the workflow that writes the comment, with issues write permission, to keep one issue with every loss it has told and what became of it.
+    default: "false"
   lang:
     description: Language of the comment, en or es.
     default: en
@@ -95,4 +98,5 @@ runs:
         GITHUB_TOKEN: ${{ github.token }}
         MEMORA_TESTS: ${{ inputs.tests }}
         MEMORA_LANG: ${{ inputs.lang }}
+        MEMORA_HISTORY: ${{ inputs.history }}
       run: python3 -I "$GITHUB_ACTION_PATH/scripts/action.py" comment

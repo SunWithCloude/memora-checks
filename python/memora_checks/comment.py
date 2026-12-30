@@ -51,6 +51,7 @@ MEMORY = "<!-- memora-checks:lost {} -->"  # At the end of the comment: which qu
 STATES = ("lost", "found", "better")
 OFFERS, ROOM = 150, 1000  # Questions kept in the report to offer, and characters of each with its sources.
 LINK = 5000  # Longer than this, GitHub may not open it.
+TRACED = 5000  # Sources of all the questions, up to which the report also says which ones are found, for the history.
 CHECK_FILES = re.compile(r"(^|/)retrieval-check/|^\.github/workflows/(retrieval-check|memora-comment)\.yml$")
 
 
@@ -69,6 +70,11 @@ def _key(question: str) -> str:
     return hashlib.sha256(question.encode("utf8", "replace")).hexdigest()[:12]
 
 
+def _mark(question: str, source: str = "") -> str:
+    """One source that a question should find, as a short key: it says whether that one came back, and names nothing."""
+    return _key(f"{question}\0{'' if source == ranked.HIT else source}")
+
+
 def watch_file(question: str, expected: list[str], abstain: bool, because: str, pull: int, on: str) -> tuple[str, str]:
     """The name and the content of the file that watches a question for good. The same question always gets the same name."""
     plain = unicodedata.normalize("NFKD", question).encode("ascii", "ignore").decode().lower()
@@ -76,6 +82,10 @@ def watch_file(question: str, expected: list[str], abstain: bool, because: str, 
     data = {"question": question, "expected": expected, **({"abstain": True} if abstain else {}),
             "watched": {"because": because, **({"pull": pull} if pull else {}), "on": on}}
     return f"{slug}-{_key(question)}.json".lstrip("-"), json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+def _traced(value: object) -> bool:
+    return isinstance(value, list) and len(value) <= TRACED and all(isinstance(one, str) and re.fullmatch("[0-9a-f]{12}", one) for one in value)
 
 
 def _whole(value: object) -> bool:
@@ -89,7 +99,7 @@ def _lost_row(name: str, case: dict, row: tuple, k: int, labels: dict, numbers: 
         "question": name, "draft": case["group"] == "draft", "abstain": bool(case.get("abstain")), "ways": ways, "again": again,
         "lost": [{"source": labels.get(item["source"], ""), "before": item["before"], "after": item["after"],
                   "runs": item.get("runs")} for item in case["lost"]],
-        "now": labels.get(first, "other" if numbers else _short(first)) if first is not None else None,
+        "now": labels.get(first, "other" if numbers else _short(first)) if first is not None else None, "key": "", "marks": [],
     }
 
 
@@ -97,7 +107,7 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
               accepted: set[str] | None = None, retested: dict | None = None, tests: str = "same", removed: int | None = None,
               relabeled: int = 0, resave: bool = False, max_lost: int = 0, strict: bool = False, report_only: bool = False,
               ways: dict[str, str] | None = None, kept: bool = True, watched: dict[str, dict] | None = None, offer: bool = False,
-              place: str = "") -> dict:
+              place: str = "", trace: bool = True) -> dict:
     """Sort every compared question into one group, so that the groups always add up to the total.
 
     before and after are runs as ranked.load returns them, asked with the same tests, so that only the code differs.
@@ -107,6 +117,7 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
     ways: {id: question} when each question was asked in several ways. It counts once, in the worst of its groups.
     kept: whether the questions are in the repository. Until then none of them blocks, except the ones that are watched.
     watched: {question: why} for the ones that broke once and that somebody chose to watch for good.
+    trace: say which sources are found now, so that the history knows what came back. Never with numbers.
     offer: name the ones that can't fail the check yet, so that the comment can offer to watch them. place: the folder of the app.
     """
     k, ways = result["k"], ways or {}
@@ -137,6 +148,7 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
     counts = dict.fromkeys(COUNTS, 0)
     listed: dict[str, list] = {kind: [] for kind in COUNTS[2:]}  # Finding a source does not prove a right answer: of those, only how many.
     offers: list[dict] = []
+    trace, traced = trace and not numbers and not ways, {"found": [], "missing": [], "gained": []}
     sure = gained = known = 0  # Without the drafts: nobody has said yet that those matter.
     for number, (question, tries) in enumerate(asked.items(), 1):
         name = f"Q{number}" if numbers else _short(question)
@@ -156,6 +168,13 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
             wanted, quiet = tries[0][3], before[question][2]
             if all(map(_whole, [question, *wanted])) and len("".join([question, *wanted])) <= ROOM and ranked.HIT not in wanted:
                 offers.append({"question": question, "expected": list(wanted), "abstain": quiet, "state": state})
+        if trace and where != "shaky":
+            now, was = (set() if side[question][1] is None else {source for source in side[question][1][:k] if source is not None} for side in (after, before))
+            for source in tries[0][3] or [""]:
+                here, there = (source in top if source else not top for top in (now, was))
+                traced["found" if here else "missing"].append(_mark(question, source))
+                if here and not there:
+                    traced["gained"].append(_mark(question, source))
         if where == "right":
             continue
         _, case, row, expected, *_ = same[0]
@@ -163,6 +182,8 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
                   for order, source in enumerate(expected or [], 1)}
         listed[where].append(_lost_row(name, case, row, k, labels, numbers, [len(same), len(tries)] if len(tries) > 1 else None, watched.get(question))
                              if where in LOST else name)
+        if trace and where in LOST:
+            listed[where][-1] |= {"key": _key(question), "marks": [_mark(question, item["source"]) for item in case["lost"][:100]] or [_mark(question)]}
     if not counts["total"]:
         return failed("no-labels")
     if not any(source is not None for row in after.values() for source in row[1]) and not all(row[2] for row in after.values()):
@@ -184,6 +205,8 @@ def summarize(before: dict, after: dict, result: dict, *, shaky: set[str] | None
         "confirmed": [sure, known], "watching": report_only or not known, "kept": kept,
         "offers": sorted(offers, key=lambda one: ("lost", "better", "found").index(one["state"]))[:OFFERS],
         "watched": sum(question in watched for question in asked), "place": place if offer else "",
+        "seen": {name: traced[name] for name in ("found", "missing")} if trace and len(traced["found"] + traced["missing"]) <= TRACED else None,
+        "gained": traced["gained"][:TRACED], "guarded": [{"question": _short(name), "key": _key(name)} for name in asked if name in watched][:NAMED] * trace,
     }
 
 
@@ -251,6 +274,14 @@ def check(data: object) -> dict:
     clean["offers"] = [_offer(one) for one in offers]
     clean["watched"], clean["place"] = _count(data.get("watched", 0), "watched", counts["total"]), _text(data.get("place", ""), "place")
     _need(PLACE.fullmatch(clean["place"]), "place")
+    # What the history is made of. An older version does not send it.
+    seen = data.get("seen")
+    _need(seen is None or isinstance(seen, dict) and all(_traced(seen.get(name)) for name in ("found", "missing")), "seen")
+    clean["seen"] = {name: list(seen[name]) for name in ("found", "missing")} if seen else None
+    _need(_traced(data.get("gained", [])), "gained")
+    clean["gained"], guarded = list(data.get("gained", [])), data.get("guarded", [])
+    _need(isinstance(guarded, list) and len(guarded) <= NAMED and all(isinstance(one, dict) and _traced([one.get("key")]) for one in guarded), "guarded")
+    clean["guarded"] = [{"question": _text(one.get("question"), "guarded"), "key": one["key"]} for one in guarded]
     _need(not clean["better"] or counts["improved"] >= MUCH_BETTER * counts["broken"] > 0, "better")
     _need(clean["why"] != "better" or clean["better"], "why")
     return clean
@@ -288,7 +319,9 @@ def _lost(row: object) -> dict:
     ways = row.get("ways")
     if ways is not None:
         _need(isinstance(ways, list) and len(ways) == 2 and 0 < _count(ways[0], "ways") <= _count(ways[1], "ways"), "ways")
-    return {"question": _text(row.get("question"), "question"), "ways": ways, "again": _again(row.get("again")), "draft": row["draft"], "abstain": row["abstain"], "lost": lost, "now": now}
+    key, marks = row.get("key", ""), row.get("marks", [])
+    _need(_traced(marks) and len(marks) <= 100 and (_traced([key]) and marks or key == ""), "key")
+    return {"key": key, "marks": list(marks), "question": _text(row.get("question"), "question"), "ways": ways, "again": _again(row.get("again")), "draft": row["draft"], "abstain": row["abstain"], "lost": lost, "now": now}
 
 
 def read(path: str | Path) -> dict:
@@ -559,11 +592,12 @@ def _standing(report: dict, words: dict) -> str:
 
 
 def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", run_url: str = "", edits: bool = False, link: bool = True, hello: bool = False, most: int = BRIEF,
-           add: str = "", pull: int = 0, on: str = "", seen: set[str] | frozenset = frozenset()) -> str:
+           add: str = "", pull: int = 0, on: str = "", seen: set[str] | frozenset = frozenset(), past: str = "") -> str:
     """The Markdown of the comment. The first line is the verdict, and says only what was really checked.
 
     most: questions named in one line each, in every list. The page of the run has room for more than a comment.
     add: GitHub's page for a new file, to offer to watch a question for good. seen: the questions that broke earlier in this pull request.
+    past: a line about the whole project, from its history.
     """
     words = {**WORDS[lang], **(WORDS[lang]["pass-fail"] if report.get("passfail") else {})}
     say = lambda name, n: words[name][n != 1].format(n=n)  # noqa: E731
@@ -655,6 +689,7 @@ def render(report: dict, *, lang: str = "en", commit: str = "", base: str = "", 
             parts.append("\n\n".join([f"<details><summary>{words['others']}</summary>", *rest, "</details>"]))
         if report["counts"]["broken"] and report["saved"] and not report["passes"]:
             parts.append(f"<details><summary>{words['meant']}</summary>\n\n{words['accept']}\n\n</details>")
+    parts.append(past)
     foot = [words["scope"]] if report["state"] == "compared" else []
     foot += [words["against" if base else "commit"].format(commit=commit[:7], base=show(base, code=True))] if commit else []
     foot += [f"[{words['log']}]({run_url})"] if run_url else []
@@ -675,7 +710,7 @@ class Api:
     def __call__(self, method: str, path: str, body: dict | None = None) -> object:
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(f"{self.base}{path}", data=data, method=method, headers={
-            "Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
+            **({"Authorization": f"Bearer {self.token}"} if self.token else {}), "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "memora-checks", "Content-Type": "application/json",
         })
         for wait in (2, 6, None) if method != "POST" else (None,):  # A POST that did arrive must not be sent twice.
@@ -731,8 +766,13 @@ def _first(api: Callable, repo: str, workflow: str) -> bool:
 
 
 def publish(api: Callable, repo: str, run: dict, report: dict | None, *, lang: str = "en", link: bool = True, always: bool = False,
-            workflow: str = "memora-comment.yml", tests: list[str] | tuple = ()) -> str:
-    """Write the comment, or update the one that is there. Returns what it did, in a line for the log."""
+            workflow: str = "memora-comment.yml", tests: list[str] | tuple = (), history: bool = False) -> str:
+    """Write the comment, or update the one that is there. Returns what it did, in a line for the log.
+
+    history: also keep one issue of the project with everything that its comments say was lost.
+    """
+    from . import history as caught
+
     if run.get("event") != "pull_request" or not run.get("head_repository"):
         return "Nothing to do: that run was not for a pull request."
     if run.get("conclusion") not in ("success", "failure", "timed_out", "startup_failure"):
@@ -757,9 +797,15 @@ def publish(api: Callable, repo: str, run: dict, report: dict | None, *, lang: s
                  if (comment["user"] or {}).get("login") == BOT and comment["body"].startswith(MARKER)), None)
     seen = _remembered(mine["body"]) if mine else set()
     day = str(run.get("created_at") or "")[:10]
+    calm = report["state"] == "compared" and not any(report["counts"][name] for name in (*LOST, "improved"))
+    # When there will be no comment, only the issue can change.
+    record, report, past = ("", report, "") if calm and not mine and not history else caught.update(
+        api, repo, number, report, mine["body"] if mine else "", str(run.get("created_at") or ""), lang, history)
     body = render(report, hello=hello, lang=lang, commit=run["head_sha"], base=(pull.get("base") or {}).get("ref", ""), run_url=run["html_url"], edits=edits, link=link,
-                  add=_new_file(pull, repo), pull=number, on=day if re.fullmatch(r"\d{4}-\d\d-\d\d", day) else time.strftime("%Y-%m-%d", time.gmtime()), seen=seen)
+                  add=_new_file(pull, repo), pull=number, on=day if re.fullmatch(r"\d{4}-\d\d-\d\d", day) else time.strftime("%Y-%m-%d", time.gmtime()), seen=seen, past=past)
     lost = [_key(one["question"]) for one in report.get("offers", []) if one["state"] == "lost"]
+    if record:
+        body += "\n" + record + "\n"
     if lost or seen:
         body += "\n" + MEMORY.format(" ".join([*lost, *sorted(seen - set(lost))][:NAMED])) + "\n"
     if mine and mine["body"].strip() == body.strip():
@@ -767,7 +813,6 @@ def publish(api: Callable, repo: str, run: dict, report: dict | None, *, lang: s
     if mine:
         api("PATCH", f"/repos/{repo}/issues/comments/{int(mine['id'])}", {"body": body})
         return f"Updated the comment on pull request {number}."
-    calm = report["state"] == "compared" and not any(report["counts"][name] for name in (*LOST, "improved"))
     if calm and not hello and not edits and not always:
         return "No comment: no question broke or got better. The green check says it. For a comment every time, add --always."
     api("POST", f"/repos/{repo}/issues/{number}/comments", {"body": body})
@@ -802,7 +847,7 @@ def _save(args: argparse.Namespace) -> int:
         return 2
     tests = "doubt" if not control and (moved or result["new"] or result["gone"]) else "same"
     report = summarize(pair[0][0], pair[1][0], result, numbers=args.numbers, max_lost=args.max_lost, strict=args.strict,
-                       tests=tests, relabeled=len({ways.get(key, key) for key in moved}), ways=ways, **more)
+                       tests=tests, relabeled=len({ways.get(key, key) for key in moved}), ways=ways, trace=len(before) == len(after) == 1, **more)
     if not report.get("drafts"):
         report |= {"confirmed": None, "watching": False} if report["state"] == "compared" else {}  # Your own tests: there is nothing to tell apart.
     write(args.save, report)
@@ -846,6 +891,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--lang", choices=sorted(WORDS), default="en", help="language of the comment (default en)")
     parser.add_argument("--no-link", action="store_true", help="leave out the line that names Memora Checks")
     parser.add_argument("--always", action="store_true", help="comment also when no question broke or got better")
+    parser.add_argument("--history", action="store_true", help="also keep one issue of the project with every loss that its comments told and what became of it. The workflow needs issues: write")
     parser.add_argument("--save", metavar="REPORT", help="make a report from two result files instead")
     parser.add_argument("--k", type=int, help="with --save: how many results reach your model")
     parser.add_argument("--fields", help="with --save: names in your own files, as in memora-checks before after --fields")
@@ -882,7 +928,7 @@ def main(argv: list[str]) -> int:
     api = Api(token, os.environ.get("GITHUB_API_URL") or "https://api.github.com")
     try:
         print(publish(api, event["repository"]["full_name"], event["workflow_run"], report,
-                      lang=args.lang, link=not args.no_link, always=args.always, tests=args.tests,
+                      lang=args.lang, link=not args.no_link, always=args.always, tests=args.tests, history=args.history,
                       workflow=os.environ.get("GITHUB_WORKFLOW_REF", "").partition("@")[0].rpartition("/")[2] or "memora-comment.yml"))
     except urllib.error.HTTPError as error:
         why = "the workflow needs pull-requests: write" if error.code in (401, 403, 404) else "try the job again"

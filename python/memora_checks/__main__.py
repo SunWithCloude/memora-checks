@@ -104,6 +104,10 @@ def main(argv: list[str] | None = None) -> int:
         from . import radar
 
         return radar.main(argv[1:])
+    if argv and argv[0] == "history":
+        from . import history
+
+        return history.main(argv[1:])
     if argv and argv[0] == "comment":
         from . import comment
 

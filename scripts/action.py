@@ -221,6 +221,7 @@ def check() -> int:
 
 def publish() -> int:
     told = [str(Path(os.environ["RUNNER_TEMP"]) / "memora" / "memora-comment.json"), "--lang", given("LANG") or "en"]
+    told += ["--history"] * yes("HISTORY")
     return comment.main(told + [word for name in lines("TESTS") for word in ("--tests", name)])
 
 

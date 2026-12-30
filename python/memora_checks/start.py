@@ -1060,9 +1060,10 @@ def _main_branch(top: Path) -> str:
         _git(top, "symbolic-ref", "--short", "HEAD") or "main").strip()
 
 
-def poster(lang: str = "en", tests: list[str] | tuple = ()) -> str:
+def poster(lang: str = "en", tests: list[str] | tuple = (), history: bool = False) -> str:
     """The workflow that writes the comment. It has the permission to write, so it never runs code of the pull request."""
-    more = ("" if lang == "en" else f" --lang {lang}") + "".join(f" --tests {shlex.quote(path)}" for path in tests)
+    more = ("" if lang == "en" else f" --lang {lang}") + "".join(f" --tests {shlex.quote(path)}" for path in tests) + " --history" * history
+    issues = "\n      issues: write  # to keep one issue with everything it has caught" * history
     return f"""# Written by memora-checks init. It writes the result of "Retrieval check" on the pull request, in one comment.
 # It never downloads or runs the code of the pull request. It works for forks too, once it is on the default branch.
 name: Memora comment
@@ -1081,7 +1082,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read  # to read the result of the check
-      pull-requests: write  # to write one comment and update it
+      pull-requests: write  # to write one comment and update it{issues}
     concurrency:
       group: memora-comment-${{{{ github.event.workflow_run.head_repository.id }}}}-${{{{ github.event.workflow_run.head_branch }}}}
     steps:
@@ -1513,7 +1514,7 @@ def init(args: argparse.Namespace) -> int:
         if not wrote and "memora-checks run" not in (top / WORKFLOW).read_text(encoding="utf8", errors="ignore"):
             print("  that workflow is yours and does not run this check. Add a step to it: memora-checks run")
         elif not args.no_comment and "--pr-comment" in (top / WORKFLOW).read_text(encoding="utf8", errors="ignore"):
-            _write(top / POSTER, poster(args.lang, [(root / path).relative_to(top).as_posix() for path in args.tests]), top)
+            _write(top / POSTER, poster(args.lang, [(root / path).relative_to(top).as_posix() for path in args.tests], args.history), top)
             told = True
         elif not args.no_comment:
             print("  that workflow does not keep its result for a comment. Delete it and run memora-checks init again to get one")
@@ -1772,6 +1773,7 @@ def main(argv: list[str]) -> int:
     one.add_argument("--no-baseline", action="store_true",
                      help="keep no saved results: each pull request runs its target branch too and compares both")
     one.add_argument("--no-comment", action="store_true", help="do not write a comment on each pull request")
+    one.add_argument("--history", action="store_true", help="also keep one issue with every loss that the comments told and what became of it")
     one.add_argument("--report-only", action="store_true", help="only tell: a question that breaks never fails the check")
     one.add_argument("--tests", action="append", default=[], metavar="PATH", help="documents or files of yours that only the tests use; repeat it")
     one.add_argument("--numbers", action="store_true", help="in the comment, Q1 and S1 instead of questions and sources")

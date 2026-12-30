@@ -31,6 +31,7 @@ Read the draft questions, commit the files and merge them. The next pull request
 | `--tests PATH` | Names a file or folder of yours that only the tests use, such as the documents of a benchmark. Repeat it for each one. |
 | `--numbers` | Writes Q1 and S1 instead of questions and sources. |
 | `--lang es` | Writes the comment in Spanish. |
+| `--history` | Also keeps [one issue with everything the check has caught](#what-it-has-caught-so-far) and what became of it. |
 | `--no-comment` | Leaves the result in the job summary only. |
 
 Already have a workflow from an older version? Delete `.github/workflows/retrieval-check.yml` and run `memora-checks init` again. Your questions stay.
@@ -87,6 +88,33 @@ The link opens GitHub's page for a new file with everything written. Press **Com
 
 The files live in your repository. Memora receives nothing.
 
+## What it has caught so far
+
+A comment stays on its pull request, and people forget it there. The history adds them up for the whole project: which questions lost their source, in which pull request, and whether they came back.
+
+> A question lost its source in a pull request **5 times** since 2027-01-03.
+>
+> - 2 came back before the change was merged
+> - 1 was merged anyway and is still missing
+> - 2 were in pull requests that were closed without merging
+>
+> | Question | Should find | What happened | Watched for good |
+> | --- | --- | --- | --- |
+> | Do you ship to Canada? | `shipping.md` | #2 came back before merging<br>#6 merged anyway, **still missing** | |
+
+- **In the comment,** with nothing to set up. A question that already broke in another pull request says in which one, and one line says how many losses the project has had and how many came back. It appears only in a comment that had something to say.
+- **In one issue,** if you ask for it: `memora-checks init --history`, or add `--history` to the command in `memora-comment.yml` and `issues: write` to its permissions. The issue is opened the first time that something is lost, and changed only when something in it changes. It adds no comments. Close it and it stops.
+- **On your computer,** `memora-checks history` prints the same for the repository of the folder you are in, also without the issue. For a private one: `GITHUB_TOKEN=$(gh auth token) memora-checks history`.
+
+It is read from a hidden line at the end of each of these comments, so there is no other place where it is kept, and Memora receives nothing. What that means:
+
+- **It counts what the check saw,** not what your users would have noticed. A pull request that breaks a question and puts it back counts as one loss that came back, whoever noticed it.
+- **It starts with this version.** Comments that an older version wrote have no hidden line.
+- **It is updated when a check runs.** After a merge, the page says so with the next pull request.
+- **With saved results and without the issue,** it can't tell when something that was merged broken came back, and says that it doesn't know.
+- **It reads the last 3,000 comments** of the repository and names up to 40 questions for each pull request.
+- **With `--numbers`** there is no history, because it would name the questions.
+
 ## Your own tests
 
 `init` and the GitHub Action take up to 100 questions that your tests already label. Those are confirmed: you wrote them. They read:
@@ -111,7 +139,7 @@ There are two workflows, so that code from a pull request never runs with permis
 | File | Runs the pull request's code | Permissions |
 | --- | --- | --- |
 | `retrieval-check.yml` | Yes | `contents: read` |
-| `memora-comment.yml` | No | `actions: read`, `pull-requests: write` |
+| `memora-comment.yml` | No | `actions: read`, `pull-requests: write`, and `issues: write` only with `--history` |
 
 The second one runs from your default branch when the first one ends, also for pull requests from forks. It reads one small file, refuses it if any field is not what it expects, and shows its text without links, mentions or images. It asks GitHub which pull request the result belongs to, and names the commit that was measured. It does not use `pull_request_target`.
 
@@ -143,4 +171,4 @@ memora-checks comment memora-comment.json --preview
 
 ## Take it out
 
-Delete `memora-comment.yml` to stop the comments, and `retrieval-check.yml` with the `retrieval-check` folder to stop the check. Nothing else was added to your project.
+Delete `memora-comment.yml` to stop the comments, and `retrieval-check.yml` with the `retrieval-check` folder to stop the check. Nothing else was added to your project. The comments stay, and so does the issue of the history if you asked for one.
