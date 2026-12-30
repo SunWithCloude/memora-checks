@@ -74,6 +74,22 @@ details{margin-top:15px}td details{margin-top:5px;font-size:12px;color:var(--dim
 footer{margin-top:20px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #feedback{display:block;margin-top:10px;color:var(--green)}
 #repo,#resumeLink{color:var(--pop);text-underline-offset:3px;font-weight:600}
+#team{margin:16px 0 22px;overflow-wrap:anywhere}
+#team a{color:var(--pop);font-weight:650;text-underline-offset:3px}
+#reader h1{margin:14px 0}
+#summaryStats{grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr));gap:9px;margin-top:15px}
+#summaryStats>div{border-radius:12px;padding:13px;background:var(--bg)}
+#summaryStats b{font-size:26px;font-variant-numeric:tabular-nums;display:block;letter-spacing:-1px}
+#summaryText p{margin-bottom:6px;color:var(--ink)}
+#summaryText{margin-bottom:16px}
+#shareBox,#ciBox,#readerEnd{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+#shareBox input,#pythonField input{display:block;margin:8px 0 12px;font:14px ui-monospace,monospace}
+#pythonField input{max-width:410px}
+#team small[role]{display:block;margin-top:8px;white-space:pre-wrap;user-select:all}
+#ciK{width:90px}#ciNeeds{margin:14px 0;white-space:pre-line}
+#ciPreview{padding:15px;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:280px;tab-size:2}
+#ciCheck{margin-bottom:8px}#readerEnd{font-size:14px}
+@media print{#teamActions,#ciBox,#shareBox,#readerEnd{display:none}}
 @media(max-width:750px){
 .wrap{padding-inline:15px}#hero{grid-template-columns:1fr;padding:20px;gap:18px}
 main{padding-block:18px}.offline{display:none}header .wrap{min-height:64px}.brand{font-size:17px}.brand svg{width:29px;height:29px}
@@ -107,7 +123,7 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 <div class="tools"><small id="privacy" class="offline"></small><button id="en" lang="en">EN</button><button id="es" lang="es">ES</button></div>
 </div></header>
 <main class="wrap">
-<div class="row"><select id="scenario"></select><div class="group"><button class="primary" id="one"></button><button id="choose"></button></div></div>
+<div class="row" id="startBar"><select id="scenario"></select><div class="group"><button class="primary" id="one"></button><button id="choose"></button></div></div>
 <section class="panel" id="upload" hidden>
 <h2 id="upTitle"></h2><p id="upInfo"></p>
 <p id="pairInfo" role="status" hidden></p>
@@ -141,6 +157,54 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 <div id="meter"></div><hr><div id="quiet" class="row"></div>
 </div>
 </section>
+<section class="panel" id="team" hidden>
+  <div id="reader" hidden>
+    <span class="tag info" id="sharedTag"></span>
+    <h1 id="sharedTitle"></h1>
+    <p id="sharedNote"></p>
+  </div>
+  <div id="summaryStats" class="grid" hidden></div>
+  <div id="summaryText" hidden><p id="summaryLine"></p><small id="scopeNote"></small></div>
+  <div class="group" id="teamActions">
+    <button class="primary" id="shareTeam" aria-controls="shareBox" aria-expanded="false"></button>
+    <button id="setup" aria-controls="ciBox" aria-expanded="false"></button>
+    <a id="testOwn" target="_blank" rel="noopener noreferrer" hidden></a>
+  </div>
+  <div id="shareBox" hidden>
+    <label for="publicLink" id="privacyNote"></label>
+    <input id="publicLink" type="text" readonly spellcheck="false">
+    <div class="group">
+      <button class="primary" id="copyLink"></button><button id="copyMd"></button>
+      <a id="preview" target="_blank" rel="noopener noreferrer"></a>
+    </div>
+    <small id="linkStatus" role="status"></small>
+  </div>
+  <div id="ciBox" hidden>
+    <h2 id="ciTitle"></h2>
+    <p id="ciInfo"></p>
+    <div class="group">
+      <button id="usePy"></button><button id="useFiles"></button>
+      <label id="ciLimit"><span id="limitTitle"></span> <input id="ciK" type="number" min="1" max="1000" step="1" value="5"></label>
+    </div>
+    <p id="ciNeeds"></p>
+    <label id="pythonField"><span id="functionTitle"></span>
+      <input id="pythonSearch" placeholder="shop.search:search" maxlength="125" spellcheck="false" autocomplete="off">
+    </label>
+    <p id="ciWhere"></p>
+    <pre id="ciPreview" tabindex="0"><code id="yaml"></code></pre>
+    <div class="group">
+      <button id="copyCI" class="primary"></button><button id="downloadCI"></button>
+      <a id="ciGuide" href="https://github.com/danielfullsite/memora-checks/blob/v0.1.22/docs/guides/github-action.md" target="_blank" rel="noopener noreferrer"></a>
+    </div>
+    <small id="ciStatus" role="status"></small>
+    <p id="ciCheck"></p>
+    <small id="ciCost"></small>
+  </div>
+  <div class="group" id="readerEnd" hidden>
+    <a id="starProject" href="https://github.com/danielfullsite/memora-checks" target="_blank" rel="noopener noreferrer"></a>
+  </div>
+</section>
+<div id="evidence">
 <div class="row"><h2 id="detail"></h2><div id="filters" class="tabs"></div></div>
 <section id="sheet"><table><thead id="cols"></thead><tbody id="rows"></tbody></table></section>
 <section id="return">
@@ -156,12 +220,14 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 <small id="feedback" role="status"></small>
 <div class="group" style="margin-top:12px">
   <button id="shareDemo"></button>
+  <a id="quickCI" style="color:var(--pop)" target="_blank" rel="noopener noreferrer"></a>
   <a id="pilot" style="color:var(--pop)" href="https://github.com/danielfullsite/memora-checks/issues/159" target="_blank" rel="noopener noreferrer"></a>
   <a id="shareOutcome" style="color:var(--pop)" href="https://github.com/danielfullsite/memora-checks/issues/new?template=tried-it.yml" target="_blank" rel="noopener noreferrer"></a>
 </div>
 <small id="publicNote"></small>
 </section>
 <footer><span id="scope"></span><span><a id="repo" href="https://github.com/danielfullsite/memora-checks" target="_blank" rel="noopener noreferrer"></a> · Apache&nbsp;2.0</span></footer>
+</div>
 </div>
 </main>
 <script>
@@ -371,7 +437,7 @@ return {parse, compare};
 const sample = ["{\"id\":\"booking-es\",\"relevant\":[\"policy-es-v2\"],\"retrieved\":[\"policy-es-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"booking-en\",\"relevant\":[\"policy-en-v2\"],\"retrieved\":[\"policy-en-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"hours\",\"relevant\":[\"hours\"],\"retrieved\":[\"calendar\"]}\n{\"id\":\"invoice\",\"relevant\":[\"invoice\"],\"retrieved\":[]}\n{\"id\":\"location\",\"relevant\":[\"map\"],\"retrieved\":[\"map\",\"hours\"]}\n{\"id\":\"unlisted\",\"relevant\":[],\"abstain\":true,\"retrieved\":[]}\n", "{\"id\":\"booking-es\",\"relevant\":[\"policy-es-v2\"],\"retrieved\":[\"policy-es-v1\",\"calendar\",\"hours\",\"policy-es-v2\"]}\n{\"id\":\"booking-en\",\"relevant\":[\"policy-en-v2\"],\"retrieved\":[\"policy-en-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"hours\",\"relevant\":[\"hours\"],\"retrieved\":[\"hours\",\"calendar\"]}\n{\"id\":\"invoice\",\"relevant\":[\"invoice\"],\"retrieved\":[]}\n{\"id\":\"location\",\"relevant\":[\"map\"],\"retrieved\":[\"hours\",\"map\"]}\n{\"id\":\"unlisted\",\"relevant\":[],\"abstain\":true,\"retrieved\":[]}\n", "{\"id\":\"booking-es\",\"relevant\":[\"policy-es-v2\"],\"retrieved\":[\"policy-es-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"booking-en\",\"relevant\":[\"policy-en-v2\"],\"retrieved\":[\"policy-en-v2\",\"calendar\",\"hours\"]}\n{\"id\":\"hours\",\"relevant\":[\"hours\"],\"retrieved\":[\"hours\",\"calendar\"]}\n{\"id\":\"invoice\",\"relevant\":[\"invoice\"],\"retrieved\":[]}\n{\"id\":\"location\",\"relevant\":[\"map\"],\"retrieved\":[\"hours\",\"map\"]}\n{\"id\":\"unlisted\",\"relevant\":[],\"abstain\":true,\"retrieved\":[]}\n"];
 // END bundled sources
 
-// All inputs stay in memory until an explicit local download.
+// Raw inputs stay local. Only an explicit share action can copy aggregate counts.
 const $ = id => document.getElementById(id);
 const put = (id, s) => $(id).textContent = s;
 const el = (tag, text, cls) => {
@@ -586,6 +652,9 @@ function updateLabels() {
     "Verifiqué el orden, método y límite. Todas las versiones usan las mismas preguntas revisadas."));
   put("compare",t("Compare locally","Comparar en local"));
   put("detail",t("Evidence by question","Evidencia por pregunta"));
+  $("quickCI").hidden=selected===-1;
+  $("quickCI").href=worksheetURL("/pr");
+  put("quickCI",t("Set up every PR","Configurar cada PR"));
   put("shareDemo",t("Copy public example link","Copiar enlace al ejemplo público"));
   put("repo",selected===-1 && !$("report").hidden
     ? t("Helpful? Star Memora Checks on GitHub","¿Te sirvió? Dale una estrella a Memora Checks en GitHub")
@@ -746,7 +815,8 @@ function renderRows(rows) {
 }
 function render() {
   updateLabels();
-  if ($("report").hidden) return;
+  renderTeam();
+  if (landing || $("report").hidden) return;
   const rows = describe(data,step);
   renderStory(rows);renderRows(rows);
   put("reminder", selected===-1 ?
@@ -765,6 +835,8 @@ function enableDecision() {
 }
 function show(index) {
   step=index;view="all";
+  $("pythonSearch").value="";
+  $("shareBox").hidden=$("ciBox").hidden=true;
   $("reason").value="";$("action").value="";
   put("feedback","");put("err","");
   $("upload").hidden=true;$("report").hidden=false;
@@ -981,9 +1053,294 @@ $("one").onclick=()=>openPicker(true);
 $("scenario").onchange=choosePreset;
 $("action").onchange=$("reason").onchange=enableDecision;
 $("compare").onclick=compareFiles;
-$("scenario").replaceChildren(new Option("",String(initial)));
-$("scenario").value=String(initial);
-choosePreset();
-if (route?.[2]==="one" || route?.[2]==="resume") openPicker(true,route[2]==="resume");
+// A shared link is a snapshot of counts, never a serialized run or release approval.
+// The two recall fields are in ten-thousandths. With no scored rows both are zero.
+function summaryDigits() {
+  const r=data.pairs[step-1];
+  return [data.k, step, r.scored, r.abstentions, r.worse.length, r.mixed.length,
+    r.better.length, r.lower.length, losses(step===2 ? data.fixed : r),
+    Math.round(10000*(r.recall_before??0)), Math.round(10000*(r.recall_after??0))].join("-");
+}
+function readSummary(s) {
+  if (!/^(?:0|[1-9]\d{0,4})(?:-(?:0|[1-9]\d{0,4})){10}$/.test(s)) return null;
+  const [k,which,n,a,w,m,b,d,ref,old,now]=s.split("-").map(Number);
+  const total=n+a, lost=w+m;
+  if (!k || k>1000 || ![1,2].includes(which) || !total || total>500 ||
+      lost+b+d>total || m+d>n || ref>total || (which===1 && ref!==lost) ||
+      old>10000 || now>10000 || (!n && (old || now)) ||
+      (!lost && now<old) || (!b && !m && now>old)) return null;
+  // With at most k hits, a missing required source costs at least 1/(k+1)
+  // of one scored row. Allow half a unit for rounded recall and all abstentions.
+  const impossible=(count,mean)=>count*20000 > n*(k+1)*(2*(10000-mean)+1);
+  if (impossible(Math.max(lost-a,ref-a,m),now) || impossible(Math.max(b+m-a,m),old)) return null;
+  return {k,which,n,a,lost,m,b,d,ref,old,now};
+}
+const landing=/^#(en|es)\/(pr|r1)(?:\/|$)/.exec(location.hash);
+const setupOnly=/^#(en|es)\/pr$/.test(location.hash);
+let snapshot=null, ciMode="python", epoch=0;
+function currentSummary() {
+  if (landing) return snapshot;
+  if (selected!==-1 || $("report").hidden) return null;
+  return summaryDigits();
+}
+function linkTo(digits) { return worksheetURL("/r1/"+digits); }
+function casesText(r) {
+  const percent=x=>String(x/100)+(language==="es"?" %":"%");
+  const mean=r.n ? "Recall@"+r.k+" "+percent(r.old)+" → "+percent(r.now)
+    : t("Recall not applicable","Recall no aplicable");
+  return [mean,t("Cases ","Casos ")+(r.n+r.a),t("Expected no results ","Sin resultados esperados ")+r.a].join(" · ");
+}
+function reportMarkdown(r, digits) {
+  return [
+    "[Memora Checks · "+t("Shared counts","Cifras compartidas")+"]("+linkTo(digits)+")",
+    casesText(r),
+    t("New regressions ","Regresiones nuevas ")+r.lost+" · "+t("Gains without loss ","Mejoras sin pérdida ")+r.b,
+    r.which===2 ? t("Compared with the previous run. Regressions vs original ","Comparación con la versión anterior. Regresiones frente al original ")+r.ref : "",
+    t("Editable counts. Check the original run before deciding.","Cifras editables. Verifica la ejecución original antes de decidir.")
+  ].filter(Boolean).join("  \n");
+}
+function showStats(r) {
+  const stats=[
+    [t("New regressions","Regresiones nuevas"),r.lost],
+    [t("Gains without loss","Mejoras sin pérdida"),r.b],
+    [t("Rank drops only","Solo bajaron de posición"),r.d]
+  ];
+  if(r.which===2) stats.push([t("Losses vs original","Pérdidas frente al original"),r.ref]);
+  $("summaryStats").replaceChildren(...stats.map(([name,count])=>{
+    const tile=el("div");tile.append(el("b",String(count)),el("small",name));return tile;
+  }));
+  put("summaryLine",casesText(r));
+  put("scopeNote",t("Cases with both a loss and a gain count once as regressions. Mixed cases ",
+    "Los casos con pérdida y mejora cuentan una vez como regresión. Casos mixtos ")+r.m+
+    t(". Expected empty results are checked separately from recall. A source check cannot verify the final answer.",
+      ". Las abstenciones se evalúan aparte del recall. La prueba de fuentes no verifica la respuesta final."));
+}
+function toggleTeam(which) {
+  const share=which==="share" && !$("shareTeam").hidden;
+  const ci=(which==="ci" || setupOnly) && !$("team").hidden;
+  $("shareBox").hidden=!share;$("ciBox").hidden=!ci;
+  $("shareTeam").setAttribute("aria-expanded",String(share));
+  $("setup").setAttribute("aria-expanded",String(ci));
+  if (ci) renderCI();
+}
+function renderTeam() {
+  epoch++;
+  put("linkStatus","");put("ciStatus","");
+  const digits=currentSummary(), r=digits && readSummary(digits);
+  $("team").hidden=!r && !landing;
+  $("shareDemo").hidden=selected===-1;
+  $("publicNote").hidden=!!landing;
+  if (selected===-1) put("publicNote",t("GitHub comments are public. Leave out IDs and files.","Los comentarios de GitHub son públicos. Omite identificadores y archivos."));
+  $("publicLink").value="";
+  $("preview").href=worksheetURL("/one");
+  if ($("team").hidden) { toggleTeam("");return; }
+  const invalid=landing && !setupOnly && !r;
+  $("reader").hidden=!landing;
+  $("readerEnd").hidden=!landing || !!invalid;
+  $("summaryStats").hidden=$("summaryText").hidden=!r || !landing;
+  $("teamActions").hidden=false;
+  $("shareTeam").hidden=!r;
+  $("setup").hidden=!!invalid || setupOnly;
+  $("testOwn").hidden=!landing;
+  $("testOwn").href=worksheetURL("/one");
+  put("testOwn",t("Test my own question","Probar mi propia pregunta"));
+  put("starProject",t("Helpful? Star Memora Checks on GitHub","¿Te sirvió? Dale una estrella a Memora Checks en GitHub"));
+  if(landing) {
+    put("sharedTag",invalid?t("Invalid link","Enlace inválido"):setupOnly?"GitHub Actions":t("Shared counts · Editable","Cifras compartidas · Editables"));
+    const heading=invalid?t("This report link is incomplete or invalid","Este enlace está incompleto o es inválido"):
+      setupOnly?t("Check search on every pull request","Revisa el buscador en cada PR"):
+      r.which===2?t("Latest change vs previous run","Último cambio frente al anterior"):t("Proposed change vs reference","Cambio propuesto frente a la referencia");
+    put("sharedTitle",heading);document.title=heading+" · Memora Checks";
+    put("sharedNote",invalid?t("Ask the sender for a new link.","Pide un enlace nuevo a quien te lo envió."):
+      setupOnly?t("Set the number of results your app uses and choose how to compare them.","Indica cuántos resultados usa tu aplicación y elige cómo compararlos."):
+      t("Anyone can edit the counts in this link. Check the original run with the sender before deciding.",
+        "Cualquiera puede editar las cifras del enlace. Verifica la ejecución original con quien te lo envió antes de decidir."));
+    if (r) showStats(r);
+  }
+  if(r) {
+    $("publicLink").value=$("preview").href=linkTo(digits);
+    put("shareTeam",t("Share report","Compartir reporte"));
+    put("privacyNote",t("Only counts, cutoff and comparison step. Anyone with the link can read and edit them. No IDs, files or decisions.",
+      "Solo cifras, límite y paso de la comparación. Quien tenga el enlace puede verlos y editarlos. No incluye identificadores, archivos ni decisiones."));
+    put("copyLink",t("Copy report link","Copiar enlace al reporte"));
+    put("copyMd",t("Copy Markdown","Copiar Markdown"));
+    put("preview",t("Preview","Vista previa"));
+  }
+  put("setup",t("Set up every PR","Configurar cada PR"));
+  toggleTeam(setupOnly?"ci":invalid?"":!$("shareBox").hidden?"share":!$("ciBox").hidden?"ci":"");
+}
+async function copyValue(text,status) {
+  if (!text) return;
+  const request=++epoch;
+  try {
+    await navigator.clipboard.writeText(text);
+    if(request===epoch) put(status,t("Copied.","Copiado."));
+  } catch {
+    if(request===epoch) put(status,t("Select and copy manually.\n","Selecciona y copia manualmente.\n")+text);
+  }
+}
+$("shareTeam").onclick=()=>toggleTeam($("shareBox").hidden?"share":"");
+$("setup").onclick=()=>toggleTeam($("ciBox").hidden?"ci":"");
+for(const id of ["copyLink","copyMd"]) $(id).onclick=()=>{
+  const digits=currentSummary(), r=digits && readSummary(digits);
+  if(r && !$("shareBox").hidden) return copyValue(id==="copyLink"?linkTo(digits):reportMarkdown(r,digits),"linkStatus");
+};
+
+// Paste after a trusted exporter in the same Ubuntu pull_request job.
+// It must regenerate before.jsonl and after.jsonl for this base/head pair in
+// "$RUNNER_TEMP/memora-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" on each attempt.
+function memoraCiStep(k, language = 'en') {
+  if (!Number.isInteger(k) || k < 1 || k > 1000)
+    throw new RangeError('k must be an integer from 1 to 1000');
+  const es = language === 'es', lang = es ? 'es' : 'en';
+  const title = es ? 'Comparar este PR' : 'Compare this PR';
+  const label = es ? 'Casos {total} · Regresiones {losses}' : 'Cases {total} · Regressions {losses}';
+  const link = es ? 'Abrir resumen' : 'Open summary';
+  const invalid = es ? 'Revisa los dos archivos locales y sus etiquetas.' : 'Check both local files and their labels.';
+  return `      - name: Memora Checks · ${title} (k=${k})
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/memora-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tool=$(mktemp)
+          trap 'rm -f "$tool"' EXIT
+          # memora-checks v0.1.22 · Python 3.10+
+          curl -qfsS --max-time 30 -o "$tool" https://raw.githubusercontent.com/danielfullsite/memora-checks/e4a02eec304e379da87e2177d78a57fd24ff6ab3/examples/ranked/ranked_diff.py
+          echo "ee73f87a293ea78fae8a04ac91fc641d316e67da96b3545ccd647c6a6824f9c6  $tool" | sha256sum --check --status -
+          python3 -I -S - "$tool" <<'PY'
+          import os, runpy, sys
+          from pathlib import Path
+          engine = runpy.run_path(sys.argv[1])
+          files = Path("before.jsonl"), Path("after.jsonl")
+          try:
+              if any(p.is_symlink() or not p.is_file() for p in files) or files[0].samefile(files[1]):
+                  raise ValueError()
+              before, after = map(engine["load"], files)
+              r = engine["compare"](before, after, ${k})
+              scored, abstain = r["scored"], r["abstentions"]
+              total = scored + abstain
+              if not total or total != len(before) or r["unlabeled"] or r["skipped"]:
+                  raise ValueError()
+              worse, mixed, better, lower = (len(r[t]) for t in ("worse", "mixed", "better", "lower"))
+          except Exception:
+              sys.exit("${invalid}")
+          losses = worse + mixed
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              print(f"### Memora Checks · k=${k} · ${label}", file=out)
+              if total <= 500:
+                  rb = round(10000 * r["recall_before"]) if scored else 0
+                  ra = round(10000 * r["recall_after"]) if scored else 0
+                  digits = f"${k}-1-{scored}-{abstain}-{worse}-{mixed}-{better}-{lower}-{losses}-{rb}-{ra}"
+                  print(f"\\n[${link}](https://danielfullsite.github.io/memora-checks/try/#${lang}/r1/{digits})", file=out)
+          sys.exit(int(losses > 0))
+          PY`;
+}
+
+// Public Python projects can run the existing read-only action directly.
+// The function name only goes into a local workflow, never into a share link.
+function pythonWorkflow(k, search) {
+  if (!Number.isInteger(k) || k<1 || k>1000) return "";
+  if (search && (search.length>125 || !/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*$/.test(search))) return "";
+  return [
+    "name: Memora Checks",
+    "on: pull_request",
+    "permissions:",
+    "  contents: read",
+    "jobs:",
+    "  retrieval:",
+    "    runs-on: ubuntu-latest",
+    "    timeout-minutes: 10",
+    "    steps:",
+    "      # Public test data only. Logs and run artifacts may contain names.",
+    "      - uses: danielfullsite/memora-checks@e4a02eec304e379da87e2177d78a57fd24ff6ab3 # v0.1.22",
+    "        with:",
+    "          k: '"+k+"'",
+    "          report-only: 'true'",
+    "          numbers: 'true'",
+    ...(search ? ["          search: '"+search+"'"] : [])
+  ].join("\n");
+}
+function jobK() {
+  if (setupOnly) return Number($("ciK").value);
+  return readSummary(currentSummary()||"")?.k;
+}
+function config() {
+  const k=jobK();
+  if(!Number.isInteger(k) || k<1 || k>1000) return "";
+  return ciMode==="python" ? pythonWorkflow(k,$("pythonSearch").value.trim()) : memoraCiStep(k,language);
+}
+function renderCI() {
+  epoch++;
+  const py=ciMode==="python", yaml=config(), k=jobK();
+  $("ciLimit").hidden=!setupOnly;
+  $("pythonField").hidden=$("downloadCI").hidden=!py;
+  $("usePy").setAttribute("aria-pressed",String(py));
+  $("useFiles").setAttribute("aria-pressed",String(!py));
+  put("ciTitle","GitHub Actions"+(yaml?" · k = "+k:""));
+  put("ciInfo",t("Choose the data your project can generate on each PR. Your browser files stay here.",
+    "Elige los datos que tu proyecto puede generar en cada PR. Los archivos del navegador se quedan aquí."));
+  put("limitTitle","k");
+  put("usePy",t("Python search","Buscador Python"));
+  put("useFiles",t("I export rankings","Exporto rankings"));
+  put("functionTitle",t("Python module:function (leave blank to detect automatically or use retrieval-check/)","Módulo:función de Python (deja en blanco para detección automática o para usar retrieval-check/)"));
+  put("ciNeeds",py ? t(
+    "Use only public-safe questions and sources. This workflow installs and runs the PR code. Logs, summaries and artifacts can include names. Your app needs a local search function and test cases or Markdown headings.",
+    "Usa solo preguntas y fuentes que puedas hacer públicas. Este flujo instala y ejecuta el código del PR. El registro, el resumen y los archivos de la ejecución pueden incluir nombres. Se necesita una función de búsqueda local y casos de prueba o encabezados Markdown.")
+    : t("In a trusted, read-only Ubuntu PR job with Python 3.10+, regenerate before.jsonl from the base and after.jsonl from the PR for the same labeled questions. Use anonymous IDs. Write both files without logging them in this directory on every attempt",
+      "En un job de PR de confianza y solo lectura con Ubuntu y Python 3.10+, genera before.jsonl desde la base y after.jsonl desde el PR con las mismas preguntas etiquetadas. Usa identificadores anónimos. En cada intento escribe ambos archivos sin imprimirlos en esta carpeta")+
+      "\n$RUNNER_TEMP/memora-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/");
+  put("ciWhere",py ? t("Save as .github/workflows/memora-checks.yml and open a PR.",
+    "Guarda el archivo como .github/workflows/memora-checks.yml y abre un PR.")
+    : t("Paste this step immediately after your exporter in the same pull_request job. The saved browser pair is not a live exporter.",
+      "Pega este paso después de tu exportador en el mismo job de pull_request. El par guardado en el navegador no genera resultados nuevos."));
+  put("ciCheck",py ? t("Open Actions → Memora Checks. Losses are reported. Setup errors or a search that returns nothing can still fail the job. Review draft questions and turn off report-only when you want losses on approved cases to fail the check.",
+    "Abre Actions → Memora Checks. Se informan las pérdidas. Una configuración inválida o un buscador que no devuelve nada pueden hacer fallar el job. Revisa los borradores y desactiva report-only si quieres que una pérdida en un caso aprobado haga fallar la prueba.")
+    : t("A loss or invalid input fails the job. The summary shows counts and, for up to 500 cases, a share link. Confirm that the exporter used the right commits.",
+      "Una pérdida o datos inválidos hacen fallar el job. El resumen muestra cifras y, hasta 500 casos, un enlace para compartir. Verifica que el exportador usó los commits correctos."));
+  put("ciCost",t("Check your Actions allowance first. Use standard runners, local tests and no secrets or paid APIs. Review code from forks before running it.",
+    "Verifica antes tu cupo de Actions. Usa ejecutores estándar, pruebas locales y ningún secreto ni API de pago. Revisa el código de forks antes de ejecutarlo."));
+  put("yaml",yaml);
+  $("ciPreview").hidden=!yaml;
+  $("copyCI").disabled=$("downloadCI").disabled=!yaml;
+  put("ciStatus",yaml?"":t("Use an integer k from 1 to 1000 and a valid module:function or leave the function blank.",
+    "Usa una k entera de 1 a 1000 e indica un módulo:función válido o deja la función en blanco."));
+  put("copyCI",py?t("Copy workflow","Copiar flujo"):t("Copy step","Copiar paso"));
+  put("downloadCI",t("Download YAML","Descargar YAML"));
+  put("ciGuide",t("Action guide","Guía de la Action"));
+}
+for (const id of ["pythonSearch","ciK"]) $(id).oninput=renderCI;
+$("usePy").onclick=()=>{ciMode="python";renderCI();};
+$("useFiles").onclick=()=>{ciMode="files";renderCI();};
+$("copyCI").onclick=()=>copyValue(config(),"ciStatus");
+$("downloadCI").onclick=()=>{
+  const yaml=config();
+  if(!yaml || ciMode!=="python") return;
+  const link=el("a");
+  link.download="memora-checks.yml";
+  link.href=URL.createObjectURL(new Blob([yaml+"\n"],{type:"text/yaml"}));
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+
+if (landing) {
+  language=landing[1];
+  const digits=location.hash.slice(landing[0].length);
+  if (landing[2]==="r1" && readSummary(digits)) snapshot=digits;
+  $("startBar").hidden=$("hero").hidden=$("evidence").hidden=$("upload").hidden=true;
+  $("shareBox").hidden=$("ciBox").hidden=true;
+  $("report").hidden=false;
+  selected=0;
+  render();
+} else {
+  $("scenario").replaceChildren(new Option("",String(initial)));
+  $("scenario").value=String(initial);
+  choosePreset();
+  if (route?.[2]==="one" || route?.[2]==="resume") openPicker(true,route[2]==="resume");
+}
+// Opening another report in this same tab must never leave stale numbers on screen.
+if (typeof window!=="undefined") window.addEventListener("hashchange",()=>{
+  location.reload();
+});
 </script>
 </html>
