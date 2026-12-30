@@ -19,7 +19,8 @@ const cases = {
 function openExample(hash) {
   let copied, blob;
   const node = () => ({
-    value:"", style:{}, dataset:{}, parentNode:{}, files:[], children:[], setAttribute(){}, focus(){},
+    value:"", style:{}, dataset:{}, parentNode:{}, files:[], children:[], setAttribute(){},
+    focus(){ document.activeElement=this; },
     append(...children){ this.children.push(...children); },
     replaceChildren(...children){ this.children=children; }, click(){}, remove(){}
   });
@@ -33,7 +34,7 @@ function openExample(hash) {
   });
   const read=code=>vm.runInContext(code,context);
   read(script);
-  return {ui,read, async link(){await ui.shareDemo.onclick(); return copied;},
+  return {ui,read,document, async link(){await ui.shareDemo.onclick(); return copied;},
     async download(){return JSON.parse(await blob.text());}};
 }
 
@@ -62,10 +63,54 @@ for (const lang of ["es","en"]) {
     assert.equal(await link(),origin+pathname+"#"+lang);
   }
 }
-for (const hash of ["","#en","#es","#es/unknown","#en/pdf?private=xyz"]) {
-  const {read,link}=openExample(hash);
+for (const hash of ["","#en","#es","#es/unknown","#en/pdf?private=xyz","#en/one/extra","#en/resume?case=Q1"]) {
+  const {read,link,ui}=openExample(hash);
   assert.equal(read("selected"),0);
+  assert.equal(ui.upload.hidden,true);
+  assert.equal(ui.resumeLink.hidden,true);
   assert.equal(await link(),origin+pathname+(hash.startsWith("#es")?"#es":"#en"));
+}
+
+assert.ok(html.includes('id="repo" href="https://github.com/danielfullsite/memora-checks" target="_blank" rel="noopener noreferrer"'));
+for (const lang of ["en","es"]) {
+  const start = openExample("#"+lang+"/one");
+  const form = start.ui;
+  assert.equal(start.document.activeElement,form.approved);
+  assert.equal(form.report.hidden,true);
+  assert.equal(form.manual.hidden,false);
+  form.approved.value="D2";
+  form.before.value="D2 D1";
+  form.after.value="D1 D2";
+  form.k.value="1";
+  form.confirm.checked=true;
+  await form.compare.onclick();
+  assert.equal(form.report.hidden,false);
+  assert.equal(start.read("losses(data.pairs[0])"),1);
+  assert.match(form.repo.textContent,lang==="es"?/estrella/:/Star/);
+  assert.equal(form.resumeLink.hidden,false);
+  assert.equal(form.resumeLink.href,origin+pathname+"#"+lang+"/resume");
+  assert.equal(await start.link(),origin+pathname+"#"+lang);
+  form.keep.onclick();
+  const saved=await start.download();
+  const next=openExample(form.resumeLink.href.slice((origin+pathname).length));
+  const again=next.ui;
+  assert.equal(next.document.activeElement,again.resume);
+  assert.equal(again.confirm.checked,false);
+  assert.equal(again.resume.files.length,0);
+  for (const field of ["approved","before","after","again"]) assert.equal(again[field].value,"");
+  again.resume.files=[new Blob([JSON.stringify(saved)])];
+  again.resume.onchange();
+  again.after.value="D2";
+  again.confirm.checked=true;
+  await again.compare.onclick();
+  assert.equal(again.err.textContent,"");
+  assert.equal(next.read("step"),2);
+  assert.equal(next.read("describe(data,2)[0].regained"),true);
+  again.keep.onclick();
+  const updated=await next.download();
+  assert.deepEqual(updated.reference,saved.reference);
+  assert.equal(updated.k,1);
+  assert.deepEqual(updated.previous[0].retrieved,["D2"]);
 }
 
 const {ui,read,link,download}=openExample("#en/pdf");

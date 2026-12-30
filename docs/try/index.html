@@ -72,6 +72,7 @@ details{margin-top:15px}td details{margin-top:5px;font-size:12px;color:var(--dim
 #err{color:var(--red);margin:12px 0 0;font-size:14px}
 footer{margin-top:20px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #feedback{display:block;margin-top:10px;color:var(--green)}
+#repo,#resumeLink{color:var(--pop);text-underline-offset:3px;font-weight:600}
 @media(max-width:750px){
 .wrap{padding-inline:15px}#hero{grid-template-columns:1fr;padding:20px;gap:18px}
 main{padding-block:18px}.offline{display:none}header .wrap{min-height:64px}.brand{font-size:17px}.brand svg{width:29px;height:29px}
@@ -146,7 +147,10 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 <label><span id="actionLabel"></span><select id="action"></select></label>
 <label><span id="reasonLabel"></span><select id="reason"></select></label>
 </div>
-<div class="group" style="margin-top:15px"><button id="receipt" disabled></button><button id="keep" hidden></button></div>
+<div class="group" style="margin-top:15px">
+  <button id="receipt" disabled></button><button id="keep" hidden></button>
+  <a id="resumeLink" target="_blank" rel="noopener noreferrer" hidden></a>
+</div>
 <small id="feedback" role="status"></small>
 <div class="group" style="margin-top:12px">
   <button id="shareDemo"></button>
@@ -155,7 +159,7 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
 </div>
 <small id="publicNote"></small>
 </section>
-<footer><span id="scope"></span><span>Memora Checks · Apache 2.0</span></footer>
+<footer><span id="scope"></span><span><a id="repo" href="https://github.com/danielfullsite/memora-checks" target="_blank" rel="noopener noreferrer"></a> · Apache 2.0</span></footer>
 </div>
 </main>
 <script>
@@ -452,6 +456,8 @@ presets.push(
     ]),
 );
 const route = /^#(en|es)(?:\/([a-z-]+))?$/.exec(location.hash);
+const published = location.origin==="https://danielfullsite.github.io" && location.pathname==="/memora-checks/try/";
+const worksheetURL = suffix => "https://danielfullsite.github.io/memora-checks/try/#" + language + suffix;
 const initial = Math.max(0,presets.findIndex(p => p.slug === route?.[2]));
 let language = route?.[1] || (navigator.language.startsWith("es") ? "es" : "en");
 const t = (en, es) => language === "es" ? es : en;
@@ -577,6 +583,9 @@ function updateLabels() {
   put("compare",t("Compare locally","Comparar en local"));
   put("detail",t("Evidence by question","Evidencia por pregunta"));
   put("shareDemo",t("Copy public example link","Copiar enlace al ejemplo público"));
+  put("repo",t("Star Memora Checks on GitHub","Dale una estrella a Memora Checks en GitHub"));
+  put("resumeLink",t("Reopen a saved pair","Abrir un par guardado"));
+  $("resumeLink").href=worksheetURL("/resume");
   put("pilot",t("Request a free pilot on GitHub","Solicitar un piloto gratuito en GitHub"));
   put("shareOutcome",t("Optional feedback on GitHub","Opinión opcional en GitHub"));
   put("publicNote",t("The link contains only the example. GitHub comments are public. Leave out IDs and files.",
@@ -742,6 +751,7 @@ function render() {
     t("The decision file contains counts and your two choices. To try your own example, choose Use my files above. You can keep a local pair for the next change.",
       "El archivo de decisión contiene totales y tus dos elecciones. Con «Usar mis archivos» puedes guardar tu propio par para el siguiente cambio."));
   $("keep").hidden = selected!==-1;
+  $("resumeLink").hidden = !published || selected!==-1 || data.source!=="manual-aliases";
   enableDecision();
 }
 function enableDecision() {
@@ -793,7 +803,7 @@ function oneQuestion(k, saved) {
   }
   return create(files,k);
 }
-function openPicker(single) {
+function openPicker(single, resume=false) {
   generation++;
   const open = $("upload").hidden || single!==manual;
   manual=single;
@@ -805,7 +815,7 @@ function openPicker(single) {
   $("confirm").checked=false;put("err","");
   $("compare").disabled=false;
   render();
-  if(open) $(manual?"approved":"file0").focus();
+  if(open) $(manual ? (resume ? "resume" : "approved") : "file0").focus();
 }
 async function read(file) {
   if(file.size>1048576) throw Error("size");
@@ -903,8 +913,8 @@ for (const id of ["en","es"]) $(id).onclick=()=>{language=id;put("feedback","");
 $("shareDemo").onclick=async()=>{
   // Never share the current URL, query string, saved pair or user data.
   const suffix = presets[selected]?.slug ? "/" + presets[selected].slug : "";
-  const url = location.origin === "https://danielfullsite.github.io" && location.pathname === "/memora-checks/try/"
-    ? "https://danielfullsite.github.io/memora-checks/try/#" + language + suffix
+  const url = published
+    ? worksheetURL(suffix)
     : "https://github.com/danielfullsite/memora-checks/tree/main/examples/two-updates";
   try {
     await navigator.clipboard.writeText(url);
@@ -921,5 +931,6 @@ $("compare").onclick=compareFiles;
 $("scenario").replaceChildren(new Option("",String(initial)));
 $("scenario").value=String(initial);
 choosePreset();
+if (route?.[2]==="one" || route?.[2]==="resume") openPicker(true,route[2]==="resume");
 </script>
 </html>
