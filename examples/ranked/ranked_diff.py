@@ -20,7 +20,7 @@ from pathlib import Path
 from uuid import UUID
 
 # Kept in sync with memora_checks.__version__; this file also runs on its own.
-__version__ = "0.1.22"
+__version__ = "0.1.23"
 
 
 def record(

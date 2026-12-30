@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
-__version__ = "0.1.22"
+__version__ = "0.1.23"
 from .integrity import integrity
 from .ranked import record
 
