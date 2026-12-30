@@ -271,7 +271,11 @@ def get_retriever():
     store.add_documents([Document(page_content=p.read_text(), metadata={"source": p.as_posix()}) for p in sorted(Path("docs").glob("*.md"))])
     return store.as_retriever()
 """, **DOCS})
-        self.init("--ask", "refund window")
+        # No file of this project says that it needs langchain-core, so GitHub would not have it.
+        said = self.init("--ask", "refund window", code=1)
+        self.assertIn("it works there, with the packages of this machine", said)
+        self.assertIn("No module named 'langchain_core'", said)
+        self.assertFalse((self.root / ".github").exists())
         self.assertIn("searcher.invoke(question)", (self.root / "retrieval-check/search.py").read_text(encoding="utf8"))
         self.assertTrue(self.questions()[0]["expected"][0].startswith("docs/"))
 

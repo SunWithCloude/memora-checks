@@ -19,17 +19,19 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 import warnings
 from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from . import __version__, comment, ranked
+from . import __version__, borrow, comment, guard, ranked
 
 FOLDER = "retrieval-check"
 WATCHED = "watched"  # Inside FOLDER: one file for each question that broke once and that somebody chose to watch for good.
@@ -42,7 +44,7 @@ VERBS = (("retriev", 5), ("search", 4), ("similar", 4), ("lookup", 2), ("query",
          ("context", 1))
 OTHER_JOBS = re.compile(
     r"web|google|tavily|rewrite|expand|build|make|creat|embed|log|format|parse|valid|cache|config|route|index_|stat|count"
-    r"|augment|extract|compile|token|normali|classif|detect|terms|title|url|plugin|stream|multimodal|answer|rerank|^_?(is|has)_"
+    r"|^on_|augment|extract|compile|token|normali|classif|detect|terms|title|url|plugin|stream|multimodal|answer|rerank|^_?(is|has)_"
 )
 # Names that change something, or that search somewhere else. They are never proposed.
 CHANGES = re.compile(
@@ -68,6 +70,11 @@ ACTS = {"write", "writelines", "write_text", "write_bytes", "mkdir", "unlink", "
 READS = {"getenv", "listdir", "walk", "scandir", "getcwd", "fspath", "cpu_count", "getpid", "fsencode", "fsdecode", "stat", "lstat", "fstat",
          "access", "read", "close", "fdopen", "supports_dir_fd"}  # What os can do and only reads.
 KEYED = re.compile(r"KEY|TOKEN|SECRET|PASS|CREDENTIAL|URL|URI|HOST|ENDPOINT|DSN")  # A setting that says there is a service behind it.
+NUMBERS = re.compile(r"ndarray|NDArray|NumpyArray|Tensor|float|Vector|Embedding|Array")  # A query of numbers is not a question that somebody types.
+MATRICES = {"vectors", "vector", "matrix", "matrices", "embeddings", "doc_embeddings", "document_embeddings", "corpus_embeddings", "query_embedding", "candidates_embeddings"}
+MATHS = re.compile(r"cosine|euclid|manhattan|jaccard|levenshtein|hamming|dot_?product|distance|similarity(_scores?|_matrix)?$")  # A formula that a search uses.
+MANY_ASKED = {"queries", "questions"}  # A search that takes several questions at once is asked one.
+HOOKS = {"_retrieve": "retrieve", "_get_relevant_documents": "invoke"}  # LlamaIndex and LangChain.
 CLEAR = 7  # The score from which the only function found is taken for the search.
 TYPED = ("question", "query", "user_query", "search_query", "prompt", "q")
 MADE = re.compile(r"result|report|output|predict|answers|judg|metric|usage|baseline|snapshot|(^|[/_-])runs?([/_.-]|$)", re.I)  # Written by a run, not by a person.
@@ -171,8 +178,47 @@ def _signature(function: ast.FunctionDef | ast.AsyncFunctionDef, method: bool) -
     if method:
         names, free = names[1:], free[1:]
     asked = next((name for name in names if name in ASKED), None)
+    if asked is None and re.search(r"search|retriev", function.name):  # Only where its name says what the questions are for.
+        typed = {arg.arg: ast.unparse(arg.annotation) if arg.annotation else "" for arg in [*spec.posonlyargs, *spec.args, *spec.kwonlyargs]}
+        asked = next((name for name in names if name in MANY_ASKED and (not typed[name] and function.name in ("search", "retrieve") or re.fullmatch(r"(typing\.)?(list|List|Sequence|Iterable)\[str\]", typed[name]))), None)
     limit = next((name for name in names if name in LIMITS), None)
     return asked, [name for name in free if name not in (asked, limit)], limit
+
+
+def _is_maths(function: ast.FunctionDef | ast.AsyncFunctionDef, asked: str, needs: list[str]) -> bool:
+    """A formula that compares numbers, not a search that takes a question."""
+    typed = next((arg.annotation for arg in [*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs] if arg.arg == asked), None)
+    said, gives = (ast.unparse(one) if one is not None else "" for one in (typed, function.returns))
+    if NUMBERS.search(gives) and not re.search(r"\bstr\b|[Dd]oc|Result|Hit|tuple|Tuple|dict|Dict", gives):  # Only scores come out.
+        return True
+    numbers = bool(NUMBERS.search(said)) and not re.search(r"\bstr\b|Document|Query|Any", said)
+    return numbers or bool(MATRICES & set(needs)) or (
+        bool(MATHS.search(function.name.lower())) and not re.search(r"search|retriev|find|top", function.name.lower()))
+
+
+def _plain_name(name: str) -> str:
+    """The same search under another name: with await, for several questions, with scores, or with its vectors."""
+    name = re.sub(r"_async$|^async_|_async(?=_)|_batch$|^batch_?", "", name)
+    name = re.sub(r"^a(?=similarity|search|query|retrieve|get_|max_marginal|invoke|lookup)", "", name)
+    return re.sub(r"_(with|and)_(relevance_)?(scores?|vectors?)$", "", name).replace("max_marginal_relevance_search", "similarity_search")
+
+
+def _one_of_each(found: list[dict]) -> list[dict]:
+    """Without the other ways to call a search that is already there. The plain one that does not need an await stays."""
+    bare = lambda item: re.sub(r"^Async|Async$", "", item["owner"] or "")  # noqa: E731
+    waits = lambda item: item["wait"] or bare(item) != (item["owner"] or "")  # noqa: E731
+    plain = {(item["module"].partition(".")[0], bare(item), _plain_name(item["name"])) for item in found if item["score"] > 0 and not waits(item)}
+    best: dict[tuple, dict] = {}
+    for item in found:
+        name = _plain_name(item["name"])
+        if waits(item) and item["owner"] and (item["module"].partition(".")[0], bare(item), name) in plain:
+            continue
+        key = item["module"], item["owner"], name
+        kept = best.get(key)
+        rank = lambda one: (one["wait"], one["name"] != name, len(one["name"]))  # noqa: E731, B023
+        if kept is None or item["score"] > 0 and rank(item) < rank(kept):
+            best[key] = {**item, "score": max(item["score"], kept["score"] if kept else item["score"])}
+    return sorted(best.values(), key=lambda item: (-item["score"], item["where"]))
 
 
 def _default(function: ast.FunctionDef | ast.AsyncFunctionDef, name: str | None) -> int | None:
@@ -411,10 +457,19 @@ def _find_searches(root: Path, trees: dict[Path, ast.Module], named: str, sets: 
                     continue
                 name = node.name.lower()
                 asked, needs, limit = _signature(node, owner is not None)
+                # What a framework asks its retrievers to write. People call the method of the class that they inherit.
+                hook = HOOKS.get(node.name) if owner is not None and any(
+                    re.search(r"Retriever$", getattr(base, "id", getattr(base, "attr", ""))) for base in owner.bases) else None
+                if hook:
+                    name, asked, needs, limit = hook, "", [], None
                 points = max((value for verb, value in VERBS if verb in name), default=3 * (node.name in tested and asked not in ("text", "prompt")))
-                if not asked or name.startswith("__") or (node.name != named if named else not points or OTHER_JOBS.search(name)):
+                if hook:
+                    points = 1
+                elif not asked or name.startswith("__") or (node.name != named if named else not points or OTHER_JOBS.search(name)):
                     continue
-                if not named and (CHANGES.search(name) or _is_sql(node, asked)):
+                if named and named not in (node.name, hook):
+                    continue
+                if not named and (CHANGES.search(name) or _is_sql(node, asked) or _is_maths(node, asked, needs)):
                     continue
                 gives = ast.unparse(node.returns).strip("'\"") if node.returns else ""
                 if named:
@@ -458,7 +513,7 @@ def _find_searches(root: Path, trees: dict[Path, ast.Module], named: str, sets: 
                 module, base = _module(lives, root, imported, tops)
                 found.append({
                     "score": score, "module": module, "base": base, "owner": owner.name if owner else None, "ready": ready,
-                    "build": build, "name": node.name, "asked": asked, "needs": needs, "limit": limit, "k": _default(node, limit),
+                    "build": build, "name": hook or node.name, "asked": asked, "needs": needs, "limit": limit, "k": _default(node, limit),
                     "feed": feed and {**feed, "uses": feed["uses"] and (_module(feed["uses"][1], root, imported, tops)[0], feed["uses"][0])},
                     "maker": maker and (_module(maker[0], root, imported, tops)[0], maker[1]),
                     "fills": [part.name for part in owner.body if isinstance(part, ast.FunctionDef) and FILLS.match(part.name)][:4] if owner else [],
@@ -467,7 +522,8 @@ def _find_searches(root: Path, trees: dict[Path, ast.Module], named: str, sets: 
                 })
                 if lives is not path:
                     owner = whole
-    return sorted(found, key=lambda item: (-item["score"], item["where"]))
+    found.sort(key=lambda item: (-item["score"], item["where"]))
+    return found if named else _one_of_each(found)
 
 
 def _label(item: dict) -> str:
@@ -495,10 +551,11 @@ def _is_id(value: object) -> bool:
     return isinstance(value, (str, Path)) and bool(str(value).strip()) or type(value) is int
 
 
-def read_ids(found: object, varied: int = 3, wanted: frozenset[str] | set[str] = frozenset()) -> tuple[str, str, str] | None:
+def read_ids(found: object, varied: int = 3, wanted: frozenset[str] | set[str] = frozenset(), text: bool = False) -> tuple[str, str, str] | None:
     """The code that turns this answer into IDs: the list, the ID of each hit, and what that ID is.
 
     wanted: the sources that the project's own questions expect. The part of the result that holds them is the one to read.
+    text: name each hit by its first words, because its ids are new ones every time.
     """
     at, hits = "found", found
     if isinstance(hits, tuple) and len(hits) == 2 and isinstance(hits[0], list):
@@ -536,8 +593,8 @@ def read_ids(found: object, varied: int = 3, wanted: frozenset[str] | set[str] =
         return at, hit, "the text it returns"
     if all(type(value) is int for value in pick):
         return at, f"str({hit})", "a number"
-    options = []
-    for outer in ("", *INSIDE):
+    options: list = []
+    for outer in () if text else ("", *INSIDE):
         inner = [_get(value, outer) if outer else value for value in pick]
         if any(value is None or isinstance(value, str) for value in inner):
             continue
@@ -649,7 +706,8 @@ def adapter(item: dict, root: Path, k: int, reading: tuple[str, str, str] | None
             setup += f"...  # fill it here, for example searcher.{(item['fills'] or ['add'])[0]}(your documents)\n"
     limit = f", {item['limit']}=max(K, 10)" if item["limit"] else ""
     asked = f"{item['asked']}=" if item["asked"] else ""
-    call = f"{target}({asked}question{limit}{slots(item['needs'])})"
+    many = item["asked"] in MANY_ASKED  # One list of results for each question, and there is one question.
+    call = f"{target}({asked}{'[question]' if many else 'question'}{limit}{slots(item['needs'])}){'[0]' * many}"
     extra = "import json\n" if item.get("feed") and item["feed"]["corpus"] else ""
     if item["wait"]:
         extra, call = "import asyncio\n", f"asyncio.run({call})"
@@ -678,10 +736,13 @@ def _load(folder: Path):
                    "then run memora-checks init again.")
     spec = importlib.util.spec_from_file_location("memora_retrieval_check", path)
     module = importlib.util.module_from_spec(spec)
+    guard.theirs = True
     try:
         spec.loader.exec_module(module)
     except (Exception, SystemExit) as error:
         raise Stop(_failure(f"{FOLDER}/search.py could not start", error)) from error
+    finally:
+        guard.theirs = False
     return module
 
 
@@ -704,6 +765,7 @@ def _name(source: str) -> str:
 
 
 def _ask(module, question: str) -> list[str]:
+    guard.theirs = True
     try:
         ids = module.search(question)
         ids = asyncio.run(ids) if inspect.isawaitable(ids) else ids
@@ -712,6 +774,8 @@ def _ask(module, question: str) -> list[str]:
         ids = [_name(str(value).replace(here, "")) for value in ids]
     except (Exception, SystemExit) as error:
         raise Stop(_failure(f"Your search failed on {question!r}", error)) from error
+    finally:
+        guard.theirs = False
     if not all(ids):
         raise Stop(f"Your search returned a result with no name on {question!r}. See {FOLDER}/search.py.")
     return ids
@@ -995,23 +1059,82 @@ def _questions(folder: Path) -> list[dict]:
 # --- The workflow -----------------------------------------------------------------------------------------------------
 
 
-def _install(root: Path, top: Path) -> tuple[str, str, str]:
-    """The step that installs the app, how to run Python in it, and the file it was read from."""
-    here = root
+DEPENDS = ("uv.lock", "poetry.lock", "requirements.txt", "requirements/base.txt", "pyproject.toml", "setup.py")
+
+
+def _home(root: Path) -> Path:
+    """The part of the repository that the search belongs to, by what search.py imports. Its own file says what it needs."""
+    try:
+        code = (root / FOLDER / "search.py").read_text(encoding="utf8")
+        tree = ast.parse(code)
+    except (OSError, ValueError, SyntaxError):
+        return root
+    said = re.findall(r"^sys\.path\.insert\(0, str\(ROOT((?: / \"[^\"\\\n]+\")*)\)\)", code, flags=re.M)
+    bases = [root.joinpath(*re.findall(r"\"([^\"]+)\"", one)) for one in reversed(said)] or [root]
+    has = lambda folder: any((folder / name).is_file() for name in DEPENDS)  # noqa: E731
+    for base in bases:
+        for folder in (base, *base.parents):
+            if has(folder):
+                return folder
+            if folder == root:
+                break
+    names = [step.module or "" if isinstance(step, ast.ImportFrom) else step.names[0].name for step in tree.body if isinstance(step, (ast.Import, ast.ImportFrom))]
+    for base in bases:  # Nothing there: backend/shop/search.py may have a backend/requirements.txt.
+        for name in names:
+            place = base.joinpath(*name.split("."))
+            for folder in place.parents if place.exists() or place.with_suffix(".py").exists() else ():
+                if not folder.is_relative_to(root):
+                    break
+                if has(folder):
+                    return folder
+    return root
+
+
+def _install(root: Path, top: Path, home: Path | None = None, own: str | None = None) -> tuple[str, str, str]:
+    """The step that installs the app, how to run Python in it, and the file it was read from.
+
+    home: the part of the repository where the search is, when it has its own dependency file. own: what the person said to install.
+    """
+    if own:
+        return f"{own}\npip install memora-checks=={__version__}", "", ""
+    here = home or root
+    try:  # A search taken from a test may need what only the tests need.
+        groups = " --all-groups" * ("\n# Taken from your own test:" in (root / FOLDER / "search.py").read_text(encoding="utf8"))
+    except OSError:
+        groups = ""
+    below = here != root and here.is_relative_to(root)
     while True:
-        up = "" if here == root else os.path.relpath(here, root) + "/"
+        up = "" if here == root else os.path.relpath(here, root).replace(os.sep, "/") + "/"
+        at = f" --project {shlex.quote(up.rstrip('/'))}" if up and here.is_relative_to(root) else ""
         if (here / "uv.lock").exists():
-            return "pip install uv\nuv sync --frozen --all-extras", f"uv run --with memora-checks=={__version__} ", f"{up}uv.lock"
+            return f"pip install uv\nuv sync --frozen --all-extras{groups}{at}", f"uv run{at} --with memora-checks=={__version__} ", f"{up}uv.lock"
         if (here / "poetry.lock").exists():
-            return f"pip install poetry\npoetry install\npoetry run pip install memora-checks=={__version__}", "poetry run ", f"{up}poetry.lock"
+            return f"pip install poetry\npoetry{at} install\npoetry{at} run pip install memora-checks=={__version__}", f"poetry{at} run ", f"{up}poetry.lock"
         for name in ("requirements.txt", "requirements/base.txt"):
             if (here / name).exists():
                 return f"pip install -r {shlex.quote(up + name)} memora-checks=={__version__}", "", f"{up}{name}"
         if (here / "pyproject.toml").exists() or (here / "setup.py").exists():
-            return f"pip install -e {shlex.quote(up or '.')} memora-checks=={__version__}", "", f"{up}pyproject.toml"
+            if below and here == home:  # A member of a uv workspace is locked by the file at the top of it.
+                whole = next((folder for folder in here.parents if folder.is_relative_to(top) and (folder / "uv.lock").exists()), None)
+                if whole and "[tool.uv.workspace]" in (whole / "pyproject.toml").read_text(encoding="utf8", errors="ignore"):
+                    return (f"pip install uv\nuv sync --frozen --all-extras{groups}{at}", f"uv run{at} --with memora-checks=={__version__} ",
+                            os.path.relpath(whole / "uv.lock", root).replace(os.sep, "/"))
+            return (f"pip install -e {shlex.quote(up or '.')} memora-checks=={__version__}", "",
+                    f"{up}{'pyproject.toml' if (here / 'pyproject.toml').exists() else 'setup.py'}")
         if here == top or here == here.parent:
             return f"pip install memora-checks=={__version__}", "", ""
         here = here.parent
+
+
+PLAIN_VALUE = re.compile(r"true|false|yes|no|on|off|none|debug|info|warning|error|critical", re.I)
+SIZES = re.compile(r"(^|_)(K|TOP_K|SIZE|LIMIT|TIMEOUT|COUNT|MAX|MIN|DIM|DIMS|DIMENSIONS?|WORKERS|THREADS|OVERLAP|BATCH|ENABLED|DISABLED|DEBUG|VERBOSE|LEVEL)(_|$)")
+
+
+def _is_plain(name: str, value: str) -> bool:
+    """A switch or a size, which is no secret: TELEMETRY_ENABLED=false."""
+    if re.search(r"KEY|TOKEN|SECRET|PASS|CREDENTIAL|AUTH|PIN(_|$)", name):
+        return False
+    return bool(PLAIN_VALUE.fullmatch(value) or value in ("0", "1") or SIZES.search(name) and re.fullmatch(r"\d{1,6}(\.\d{1,4})?", value))
 
 
 def _secrets(root: Path) -> list[str]:
@@ -1023,6 +1146,13 @@ def _secrets(root: Path) -> list[str]:
             text = path.read_text(encoding="utf8", errors="ignore")
             names |= set(re.findall(r"""(?:environ(?:\.get)?|getenv)\s*[\[(]\s*["']([A-Z][A-Z0-9_]+)["']""", text))
     return sorted(name for name in names if os.environ.get(name) and not ORDINARY.fullmatch(name))
+
+
+def _settings(root: Path) -> tuple[list[str], dict[str, str]]:
+    """What that code reads from the environment: what has to be a secret, and the switches that can be written down."""
+    names = _secrets(root)
+    plain = {name: os.environ[name] for name in names if _is_plain(name, os.environ[name])}
+    return [name for name in names if name not in plain], plain
 
 
 _reached: set[str] = set()
@@ -1100,13 +1230,14 @@ jobs:
 
 
 def workflow(root: Path, top: Path, build: str | None, secrets: list[str], pr_comment: bool = False, numbers: bool = False, both: bool = False,
-             report_only: bool = False, tests: list[str] | tuple = ()) -> str:
-    install, run, source = _install(root, top)
+             report_only: bool = False, tests: list[str] | tuple = (), plain: dict[str, str] | None = None, own: str | None = None) -> str:
+    install, run, source = _install(root, top, _home(root), own)
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
     folder = root.relative_to(top).as_posix()
     where = "" if folder == "." else f"\n    defaults:\n      run:\n        working-directory: {json.dumps(folder)}"
     env = "".join(f"\n      {name}: ${{{{ secrets.{name} }}}}" for name in secrets)
-    env = f"\n    env:  # add each one in Settings, Secrets and variables, Actions{env}" if env else ""
+    env = f"\n    env:  # add each secret in Settings, Secrets and variables, Actions{env}" if env else "\n    env:" * bool(plain)
+    env += "".join(f"\n      {name}: {json.dumps(value)}" for name, value in (plain or {}).items())
     steps = "\n".join(f"          {line}" for line in install.splitlines())
     if build and run and re.search(r"[&|;<>$`]", build):
         build = f"sh -c {shlex.quote(build)}"
@@ -1168,13 +1299,141 @@ jobs:
 """
 
 
+def _copy(root: Path, top: Path, place: str) -> None:
+    """Only the files that git keeps, and the ones that init wrote."""
+    for path in _files(top, links=True) + [root / FOLDER / name for name in ("search.py", "questions.json", "baseline.jsonl")] + _watched_files(root / FOLDER):
+        to = Path(place) / path.relative_to(top)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, to, follow_symlinks=False)
+
+
+def _in_time(command: list[str] | str, seconds: float, **more) -> subprocess.CompletedProcess:
+    """Run something and, when its time is over, stop it with everything that it started."""
+    alone = {"start_new_session": True} if os.name != "nt" else {}
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf8",
+                          errors="replace", **alone, **more) as going:
+        try:
+            said, _ = going.communicate(timeout=max(seconds, 1))
+        except BaseException:
+            if os.name != "nt":
+                os.killpg(going.pid, signal.SIGKILL)
+            going.kill()
+            raise
+    return subprocess.CompletedProcess(command, going.returncode, said, "")
+
+
+def _rehearse(root: Path, top: Path, build: str | None, own: str | None, secrets: list[str], plain: dict[str, str], alone: bool,
+              seconds: int = 900) -> tuple[str, str]:
+    """Do what the workflow will do: a new environment, only its install step, only what git keeps, and none of this person's keys.
+
+    Returns "works", "fails" when GitHub would fail too, or "unknown" when this could not find out, and why.
+    """
+    install, run, _ = _install(root, top, _home(root), own)
+    ours = run if "--with memora-checks==" in run else ""
+    # Our own package is copied in instead: it needs nothing else, so it does not change what is installed.
+    lines = [re.sub(r"\s*memora-checks==\S+", "", line) for line in install.splitlines()]
+    lines = [line for line in lines if not re.fullmatch(r"(poetry\b.* run )?pip install", line.strip())]
+    run = re.sub(r"--with memora-checks==\S+ ", "", run)
+    until = time.monotonic() + seconds
+    with tempfile.TemporaryDirectory(prefix="memora-", ignore_cleanup_errors=True) as place:
+        copy, home, new = Path(place) / "repo", Path(place) / "home", Path(place) / "venv"
+        copy.mkdir()
+        home.mkdir()
+        _copy(root, top, str(copy))
+        here = copy / root.relative_to(top)
+        env = guard.clean(str(home))
+        for name in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME", "CONDA_PREFIX"):
+            env.pop(name, None)
+        caches = os.environ.get("XDG_CACHE_HOME") or Path.home() / ("Library/Caches" if sys.platform == "darwin" else ".cache")
+        env |= guard.way_out()
+        env |= {"TMPDIR": place, "PIP_CACHE_DIR": f"{caches}/pip", "UV_CACHE_DIR": f"{caches}/uv", "PIP_DISABLE_PIP_VERSION_CHECK": "1", "PIP_NO_INPUT": "1",
+                "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -F none -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityFile=none",
+                "POETRY_VIRTUALENVS_IN_PROJECT": "true", "POETRY_VIRTUALENVS_CREATE": "true"}
+        try:
+            for step in (["init", "-q"], ["add", "-A"], ["-c", "user.name=memora", "-c", "user.email=memora@localhost", "commit", "-qm", "x", "--no-verify"]):
+                _in_time(["git", *step], 120, cwd=copy, env=env)  # Some projects read their version from git.
+            made = _in_time([sys.executable, "-m", "venv", *([] if lines else ["--without-pip"]), str(new)], 120, env=env)
+            if made.returncode:
+                return "unknown", "this Python could not make a new environment: " + (_safe(made.stdout.strip().splitlines()[-1]) if made.stdout.strip() else "")
+            bins = new / ("Scripts" if os.name == "nt" else "bin")
+            env["PATH"] = f"{bins}{os.pathsep}{env.get('PATH', '')}"
+            shell = lambda code: {"args": code, "shell": True} if os.name == "nt" else {"args": ["sh", "-ec", code]}  # noqa: E731
+            if lines:
+                done = _in_time(shell(" && ".join(lines) if os.name == "nt" else "\n".join(lines))["args"], until - time.monotonic(), cwd=here, env=env, shell=os.name == "nt")
+                if done.returncode:
+                    return "unknown", "the install step did not finish here: " + (_why(done.stdout) or f"exit code {done.returncode}")
+            asked = _in_time(shell(f"{run}python -c \"import sys, sysconfig; print(sys.executable); print(sysconfig.get_path('purelib'))\"")["args"],
+                             until - time.monotonic(), cwd=here, env=env, shell=os.name == "nt")
+            if asked.returncode or len(asked.stdout.split("\n")) < 3:
+                return "unknown", "the new environment did not answer: " + _safe(asked.stdout.strip()[-200:])
+            python, packages = asked.stdout.strip().splitlines()[-2:]
+            shutil.copytree(Path(__file__).parent, Path(packages) / "memora_checks", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+            env |= plain | ({"MEMORA_OFFLINE": "1"} if guard.on() else {}) | {"MEMORA_STRICT": "1", "CI": "true"}
+            if build:
+                done = _in_time(shell(f"{run}{build}")["args"], until - time.monotonic(), cwd=here, env=env, shell=os.name == "nt")
+                if done.returncode:
+                    last = _safe((done.stdout.strip().splitlines() or [str(done.returncode)])[-1])[:300]
+                    return ("unknown" if secrets else "fails"), f"{build!r} failed there: {last}" + _without(secrets)
+            done = _in_time([python, "-c", "import sys; from memora_checks.__main__ import main; sys.exit(main(['run']))"], until - time.monotonic(), cwd=here, env=env)
+            late = _too_new(_in_time(shell(f"{ours}python -V")["args"], until - time.monotonic(), cwd=here, env=env, shell=os.name == "nt").stdout) if ours else ""
+        except subprocess.TimeoutExpired:
+            return "unknown", f"it took more than {seconds // 60} minutes"
+        except OSError as error:
+            return "unknown", _safe(error)
+    if not done.returncode or done.returncode == 1 and alone:  # Without saved results, both versions are asked there.
+        return ("fails", late) if late else ("works", "")
+    said = [line for line in done.stdout.strip().splitlines() if line.strip()]
+    if done.returncode == 1:
+        return "fails", "\n".join(["with the versions that this step installs today, your search answers something else:", *map(_safe, said[:4])])
+    text = _safe(next((line for line in said if re.search(r"Error|failed|could not", line)), said[-1] if said else f"exit code {done.returncode}"))
+    if "No module named" in text:  # A key would not change this one.
+        return "fails", text
+    return ("unknown" if secrets else "fails"), text + _without(secrets)
+
+
+def _too_new(said: str) -> str:
+    """Some projects let uv install only what has been out for some days. That holds for memora-checks too, and only uv says so."""
+    found = re.search(r"`memora-checks` was filtered by `exclude-newer` to only include packages uploaded before (\d{4}-\d\d-\d\d)", said)
+    out = re.search(r"was published at (\d{4}-\d\d-\d\d)", said)
+    return found and (f"uv only installs there what came out before {found[1]}, by the exclude-newer rule of your project, "
+                      f"and memora-checks {__version__} is " + (f"from {out[1]}" if out else "newer")) or ""
+
+
+def _why(said: str) -> str:
+    """The line of an installer that says what it could not get, before the one that says that it failed."""
+    lines = [line.strip(" │├└╰─▶×|") for line in said.splitlines() if line.strip(" │├└╰─▶×|")]
+    for wanted in (r"failed to fetch|could not find a version|no matching distribution|requires a different python|attempts to connect", r"error|not found|failed", ""):
+        for line in lines if wanted else lines[-1:]:
+            if re.search(wanted, line, re.I):
+                return _safe(line)[:240]
+    return ""
+
+
+def _without(secrets: list[str]) -> str:
+    return f"\nI did not use your {', '.join(secrets)} there, and that may be why" if secrets else ""
+
+
+def _extra(home: Path, said: str) -> str:
+    """The extra of the project that has the package that was missing, when it says so in pyproject.toml or setup.py."""
+    missing = re.search(r"No module named '([\w.]+)'", said)
+    if not missing:
+        return ""
+    name = re.sub(r"[-_.]", "", missing[1].partition(".")[0]).lower()
+    text = "".join((home / file).read_text(encoding="utf8", errors="ignore") for file in ("pyproject.toml", "setup.py") if (home / file).is_file())
+    for extra, inside in re.findall(r"^\s*[\"']([\w-]+)[\"']\s*:\s*\[(.*?)\]", text, flags=re.S | re.M):  # extras_require in setup.py
+        if name in re.sub(r"[-_.]", "", inside).lower():
+            return extra
+    for block in re.findall(r"^\[project\.optional-dependencies\]\n(.*?)(?=^\[|\Z)", text, flags=re.S | re.M):
+        for extra, inside in re.findall(r"^([\w.-]+)\s*=\s*\[(.*?)\]", block, flags=re.S | re.M):
+            if name in re.sub(r"[-_.]", "", inside).lower():
+                return extra
+    return ""
+
+
 def _clean_copy(root: Path, top: Path, build: str | None, secrets: list[str]) -> str | None:
-    """Run the check where only the files that git keeps exist, as a build machine would. Returns what went wrong."""
+    """Run the check where only the files that git keeps exist, with the packages of this machine. Returns what went wrong."""
     with tempfile.TemporaryDirectory(prefix="memora-") as place:
-        for path in _files(top, links=True) + [root / FOLDER / name for name in ("search.py", "questions.json", "baseline.jsonl")] + _watched_files(root / FOLDER):
-            to = Path(place) / path.relative_to(top)
-            to.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, to, follow_symlinks=False)
+        _copy(root, top, place)
         here = Path(place) / root.relative_to(top)
         if build:
             env = {**os.environ, "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
@@ -1183,7 +1442,7 @@ def _clean_copy(root: Path, top: Path, build: str | None, secrets: list[str]) ->
                 said = (done.stderr or done.stdout).strip().splitlines()
                 return f"{build!r} failed there: {_safe(said[-1]) if said else done.returncode}"
         done = subprocess.run([sys.executable, "-m", "memora_checks", "run"], cwd=here, capture_output=True, text=True,
-                              encoding="utf8", env={**os.environ, "MEMORA_STRICT": "1"})
+                              encoding="utf8", env={**os.environ, "MEMORA_STRICT": "1", **({"MEMORA_OFFLINE": "1"} if guard.on() else {})})
         if done.returncode:
             said = (done.stdout if done.returncode == 1 and done.stdout else done.stderr).strip().splitlines()
             return "\n".join(map(_safe, said[:4])) if said else f"exit code {done.returncode}"
@@ -1299,7 +1558,9 @@ def _again(argv: list[str], search: str) -> str:
     return shlex.join(["memora-checks", "init", "--search", search, *argv])
 
 
-def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int, outside=lambda item: ["it was not read"], argv: list[str] | tuple = ()) -> dict:
+def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int, outside=lambda item: ["it was not read"], argv: list[str] | tuple = (),
+            tried: bool = False) -> dict:
+    nothing = "None of these has been run yet." if tried else "Nothing has been run yet."
     if wanted:
         exact = [item for item in found if _is_called(item, wanted)]
         if exact:
@@ -1321,7 +1582,7 @@ def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int, 
             print(f"It only reads files, and so does all that it imports: no network, no model, nothing that is billed. I will call it up to {most} times.\n"
                   "If it is not the one that answers your users, delete what I write and run memora-checks init --search module:function")
             return good[0]
-        print(f"Nothing has been run yet. I will call it up to {most} times. If it uses a paid model, each call is billed."
+        print(f"{nothing} I will call it up to {most} times. If it uses a paid model, each call is billed."
               + f"\nI ask first because {'; '.join(map(_safe, why[:3]))}." * bool(why))
         if not _can_prompt():
             raise Stop(f"If it answers your users, this runs it: {_again(list(argv), only)}")
@@ -1329,13 +1590,108 @@ def _choose(found: list[dict], wanted: str | None, calls: list[str], most: int, 
         print("Functions that look like your search:")
         for number, item in enumerate(good[:5], 1):
             print(f"  {number}. {_label(item)}   {item['where']}")
-        print(f"Nothing has been run yet. I will call the one you choose up to {most} times. If it uses a paid model, each call is billed.")
+        print(f"{nothing} I will call the one you choose up to {most} times. If it uses a paid model, each call is billed.")
         if not _can_prompt():
             raise Stop(f"Say which one answers your users: {_again(list(argv), _label(good[0]))}")
     answer = input("Which one answers your users? A number, Enter for 1, or n to stop: ").strip() or "1"
     if not answer.isdecimal() or not 1 <= int(answer) <= len(good[:5]):
         raise Stop("Nothing was written.")
     return good[int(answer) - 1]
+
+
+def _alone(found: list[dict], outside) -> bool:
+    """Whether init goes on with the only search there is, because it only reads files and needs nothing from the person."""
+    good = [item for item in found if item["score"] > 0]
+    if not good or good[0]["needs"] or good[0]["build"] or good[0]["score"] < CLEAR:
+        return False
+    if good[0]["owner"] and not (good[0]["ready"] or good[0]["maker"] or good[0]["feed"]):  # Somebody has to fill it first.
+        return False
+    place = good[0]["where"].rpartition(":")[0]
+    return all(item["name"].startswith("_") and item["where"].rpartition(":")[0] == place for item in good[1:]) and not outside(good[0])
+
+
+def _try(root: Path, code: str, asks: list[str], read: str) -> dict:
+    """What a search of the project's own tests finds, in a process of its own: no network, no keys, no other program, no writes."""
+    guard.trials += 1
+    begin = "import sys; sys.path[:] = [path for path in sys.path if path]; from memora_checks.guard import main; sys.exit(main())"
+    with tempfile.TemporaryDirectory(prefix="memora-", ignore_cleanup_errors=True) as home:
+        told = json.dumps({"root": str(root), "code": code, "asks": asks, "seconds": 45, "read": read})
+        try:
+            done = subprocess.run([sys.executable, "-c", begin], input=told, cwd=root, capture_output=True, text=True, encoding="utf8", timeout=90,
+                                  env={**guard.clean(home), "TMPDIR": home, "TEMP": home, "TMP": home})
+            return json.loads(done.stdout)
+        except subprocess.TimeoutExpired:
+            return {"answers": {}, "error": "it took more than 90 seconds", "tried": []}
+        except ValueError:
+            return {"answers": {}, "error": (done.stderr.strip().splitlines() or ["it stopped without saying why"])[-1], "tried": []}
+
+
+def _proved(recipe: dict, root: Path, k: int | None, read: str = "ids") -> tuple[dict | None, dict]:
+    """The questions of a recipe that hold when they are asked: each asserted source is where the test says that it is."""
+    labels = {ask["question"]: ask["label"] for ask in recipe["asks"]}
+    pool = {text: gold for text, gold in recipe["pool"].items() if text not in labels} if recipe["way"] else {}
+    said = _try(root, borrow.write(recipe, root), [*labels, *list(pool)[:OWN]], "" if recipe["way"] else read)
+    answers, depth, items = said["answers"], k or recipe["k"] or 5, []
+    for text, names in answers.items():
+        label, top = labels.get(text), (names or [])[:depth]
+        source = borrow.source(top, *pool[text]) if text in pool else borrow.source(top, label["expected"], label["holds"]) if label else None
+        ask = next((ask for ask in recipe["asks"] if ask["question"] == text), recipe["asks"][0])
+        if source:
+            items.append({"question": text, "expected": [source], "from": "your tests expect this source" + (f": {ask['from']}" if text in labels else "")})
+        elif text in labels and not label and top:
+            items.append({"question": text, "expected": top[:1], "draft": True, "from": f"{ask['from']} asks it; the source is what your search finds first today"})
+    named = {name for names in answers.values() for name in names or []}
+    # One source for everything can't be lost: with one document, or when all results have the same name.
+    if not items or len(named) < 2 and (len(answers) > 1 or not recipe["labeled"]) or recipe["labeled"] and not any(not item.get("draft") for item in items):
+        said["error"] = said["error"] or "it did not find what the test says"
+        return None, said
+    return {"items": sorted(items, key=lambda item: bool(item.get("draft"))), "reading": said["reading"]}, said
+
+
+def _borrow(root: Path, files: list[Path], found: list[dict], k: int | None, wanted: dict | None = None, most: int = 12) -> dict | None:
+    """The first search of the project's own tests that answers here at no cost, with the questions that those tests ask it."""
+    good = [wanted] if wanted else [item for item in found if item["score"] > 0]
+    recipes = []
+    for one in borrow.recipes(root, files, {item["name"] for item in good}):
+        # Only a search that the project's own code has: a test asks many other things something too.
+        code = "\n".join([one["by"], *one["setup"], *one["imports"]])
+        mine = [item for item in good if _plain_name(item["name"]) == _plain_name(one["method"]) and (
+            item["owner"] and re.search(rf"\b{re.escape(item['owner'])}\b", code) or re.search(rf"^(from|import) {re.escape(item['module'])}\b", code, re.M))]
+        if mine:
+            recipes.append({**one, "score": max(item["score"] for item in mine), "mine": [_label(item) for item in mine]})
+    recipes.sort(key=lambda one: (one["pretends"], one["service"], not one["labeled"], "integration" in one["from"], -one["score"]))
+    ready, failed = [one for one in recipes if not one["absent"]], Counter()
+    if ready:
+        print("Reading your own tests: " + (f"{len(ready)} of them ask" if len(ready) > 1 else "one of them asks") + " a search something. I try that first, "
+              "with no network, no keys, no other program and nothing written.", flush=True)
+    notes, until = [], time.monotonic() + 120
+    for recipe in ready:
+        if most <= 0 or time.monotonic() > until:
+            break
+        if failed[recipe["bases"][0]] > 1:  # What stops one test of a folder stops the ones next to it.
+            continue
+        most -= 1
+        proof, said = _proved(recipe, root, k)
+        for read in ("ids", "text") if said["answers"] and not recipe["way"] else ():
+            # Asked again in a new process: a name that changes every time is no name.
+            proof, said = _proved(recipe, root, k, read) if read == "text" else (proof, said)
+            if not proof:
+                continue
+            first = proof["items"][0]
+            again = _try(root, borrow.write(recipe, root, k), [first["question"]], read)
+            if (again["answers"].get(first["question"]) or [])[:1] == first["expected"]:
+                break
+            said["error"], proof = "its results have other names every time", None
+        if proof:
+            return {"recipe": recipe, "tried": said["tried"], **proof}
+        failed[recipe["bases"][0]] += 0 if said["answers"] else 2 if said["tried"] else 1
+        notes.append(f"{recipe['from']}: {_safe(said['error']).splitlines()[0][:160]}")
+    for note in notes[:3]:
+        print(f"  not {note}")
+    if not ready and recipes and recipes[0]["absent"]:
+        print(f"Your own test {recipes[0]['from']} asks a search something, but this Python does not have {', '.join(recipes[0]['absent'][:4])}.\n"
+              "  With what your tests need installed here, I can start from it.")
+    return None
 
 
 def _probe(item: dict, root: Path, k: int, asks: list[str], wanted: set[str]) -> tuple[str, str, str] | None:
@@ -1378,12 +1734,31 @@ def init(args: argparse.Namespace) -> int:
     sets = own_questions(files, root)
     labeled, other = [one for one in sets if one["labeled"]][:5], next((one for one in sets if not one["labeled"]), None)
     count, most = args.count or 12, args.count or OWN
+    own_test, on_github = None, bool(os.environ.get("GITHUB_ACTIONS"))
     if not (folder / "search.py").exists():
-        found = find_searches(root, files, sets=sets)
+        found, item = find_searches(root, files, sets=sets), None
         if args.search and not any(_is_called(item, args.search) for item in found):
             found = find_searches(root, files, re.split(r"[:.]", args.search)[-1], sets) or found
+        if args.search:
+            item = next((one for one in found if _is_called(one, args.search)), None)
+        if item and (item["build"] or item["needs"] or item["owner"] and not (item["ready"] or item["maker"] or item["feed"])):
+            own_test = _borrow(root, files, found, args.k, item)  # Their tests know how to build it.
+        elif not args.search and not _alone(found, lambda one: _outside(one, root, files)):
+            own_test = _borrow(root, files, found, args.k)
+    if own_test:
+        recipe, reading = own_test["recipe"], own_test["reading"]
+        print(f"\nStarting from your own test {recipe['from']} ({recipe['test']}). It asks: {recipe['call']}")
+        for what in own_test["tried"][:3]:
+            print(f"  I did not let it {_safe(what)}, and it answered all the same")
+        others = [_label(one) for one in found if one["score"] > 0 and _label(one) not in recipe["mine"]][:4]
+        print(f"  It searches the documents of that test. To check your real ones, put them in {FOLDER}/search.py."
+              + (f"\n  To check another function: delete {FOLDER}/ and run memora-checks init --search {others[0]}"
+                 + (f"\n  These look like a search too: {', '.join(others[1:])}" if others[1:] else "") if others and not args.search else ""))
+        guard.start()  # Nobody has said yet that this may cost something or change something.
+        _write(folder / "search.py", borrow.write(recipe, root, args.k, reading), root)
+    elif not (folder / "search.py").exists():
         item = _choose(found, args.search, _calls(root, files), 10 + 5 * max([count, *(min(most, len(one["rows"])) for one in labeled[:1])]),
-                       lambda one: _outside(one, root, files), args.typed)
+                       lambda one: _outside(one, root, files), args.typed, bool(guard.trials))
         k = args.k or item.get("k") or 5
         if item["needs"] or item["build"]:
             missing = [*item["build"], *item["needs"]]
@@ -1435,15 +1810,16 @@ def init(args: argparse.Namespace) -> int:
             return seen[question]
 
         said = [(question, "you typed it") for question in asks]
-        own = None if said else _own_labels(labeled, ask, most, module.K)
+        borrowed = own_test["items"][:most] if own_test else []
+        own = borrowed or None if said or borrowed else _own_labels(labeled, ask, most, module.K)
         docs = own if own else [] if said else drafts_from_docs(root, files, ask, count)
-        if not said and other and len(docs) < 3:
+        if not said and not borrowed and other and len(docs) < 3:
             said = [(text, f"a question in {other['place']}") for text, _ in other["rows"][:count]]
-        if not said and len(docs) < 3 and _can_prompt():
+        if not said and not borrowed and len(docs) < 3 and _can_prompt():
             print("\nType a few questions people ask your app, one per line. An empty line ends.")
             while line := input("  > ").strip():
                 said.append((line, "you typed it"))
-        items = docs if not said else [
+        items = docs if not said else borrowed + [
             {"question": text, "expected": ask(text)[:1], "draft": True, "from": f"{origin}; the source is what your search finds first today"}
             for text, origin in said if ask(text)
         ]
@@ -1476,8 +1852,8 @@ def init(args: argparse.Namespace) -> int:
                   f"the file name in {FOLDER}/search.py")
         if moved:
             print(f"  careful: {len(moved)} of {len(first)} answers changed between two runs in a row, such as {moved[0]!r}")
-    secrets = _secrets(root)
-    print("\nTrying it in a clean copy, with only what git keeps, as GitHub will.")
+    secrets, plain = _settings(root)
+    print("\nTrying it in a clean copy, with only what git keeps.")
     if args.build:
         print(f"  first, there: {args.build}")
     loose = [name for name in (_git(top, "ls-files", "-o", "--exclude-standard", "-z") or "").split("\0")
@@ -1491,7 +1867,7 @@ def init(args: argparse.Namespace) -> int:
               '  memora-checks init --build "python ingest.py"\n'
               "Until then you can already run memora-checks run on this machine.")
         return 1
-    print("  it works there")
+    print("  it works there, with the packages of this machine")
     here = _only_here(secrets)
     if here:
         print(f"\nOne thing is missing before I can write the workflow. Your search uses {'; '.join(here)}.\nGitHub cannot reach "
@@ -1502,12 +1878,44 @@ def init(args: argparse.Namespace) -> int:
         print(f"\nYour search uses {', '.join(secrets)}. If that is an index outside this repository, both versions would read the same one "
               "and nothing would ever look different.\nRun memora-checks init again without --no-baseline.")
         return 1
-    told = False
+    told, checked = False, ("works", "")
+    if _git(root, "rev-parse", "--show-toplevel") is not None and not (top / WORKFLOW).exists() and not on_github:
+        home = _home(root)
+        step = _install(root, top, home, args.install)[0]
+        print("\nNow as GitHub will: a new environment, only this install step, and none of your keys.\n    " + step.replace("\n", "\n    "))
+        if args.no_rehearsal:
+            checked = "unknown", "you passed --no-rehearsal"
+        else:
+            print("  It downloads what your project needs to a temporary folder. To skip it: init --no-rehearsal")
+            checked = _rehearse(root, top, args.build, args.install, secrets, plain, args.no_baseline)
+            at, extras = os.path.relpath(home, root).replace(os.sep, "/"), []
+            while checked[0] == "fails" and (not args.install or extras) and "pip install -e" in step and len(extras) < 3 and (
+                    extra := _extra(home, checked[1])) and extra not in extras:
+                extras.append(extra)
+                args.install = f"pip install -e {shlex.quote(at + '[' + ','.join(extras) + ']')}"
+                print(f"  {checked[1].splitlines()[-1]}\n  Your extra {extra} has it. Once more, with: {args.install}")
+                checked = _rehearse(root, top, args.build, args.install, secrets, plain, args.no_baseline)
+        if checked[0] == "works":
+            print("  it works there too")
+        elif checked[0] == "unknown":
+            print("  NOT CHECKED: " + checked[1].replace("\n", "\n    "))
+        else:
+            print("  it does not work there:\n    " + checked[1].replace("\n", "\n    "))
+            print("\nSo I did not write the workflow: it would fail on every pull request. " + (
+                "The rest of the install step works. That rule is yours, so I did not go around it.\n"
+                "If it counts days, run memora-checks init again when they have passed. To allow this version before, add to [tool.uv] in pyproject.toml:\n"
+                f"  exclude-newer-package = {{ memora-checks = \"{time.strftime('%Y-%m-%dT00:00:00Z', time.gmtime(time.time() + 86400))}\" }}"
+                if "exclude-newer rule" in checked[1] else
+                "Pin the versions that you use, or compare each pull request with its target branch: memora-checks init --no-baseline"
+                if "answers something else" in checked[1] else
+                "Say what GitHub has to install, for example:\n  memora-checks init --install \"pip install -r requirements-dev.txt\"")
+                + "\nOn this machine the check already works: memora-checks run")
+            return 1
     if _git(root, "rev-parse", "--show-toplevel") is None:
         print("This folder is not a git repository, so there is no workflow. In your own build, run: memora-checks run")
     else:
         wrote = _write(top / WORKFLOW, workflow(root, top, args.build, secrets, not args.no_comment, args.numbers, args.no_baseline,
-                                                  args.report_only, args.tests), top)
+                                                  args.report_only, args.tests, plain, args.install), top)
         if wrote and args.no_baseline and new_baseline:
             (folder / "baseline.jsonl").unlink()
             print(f"  removed {FOLDER}/baseline.jsonl (each pull request is compared with its target branch)")
@@ -1519,9 +1927,13 @@ def init(args: argparse.Namespace) -> int:
         elif not args.no_comment:
             print("  that workflow does not keep its result for a comment. Delete it and run memora-checks init again to get one")
     drafts = [item for item in questions if item.get("draft")]
-    print(f"\n{len(questions)} questions, " + (f"{len(drafts)} of them drafts that nobody has checked:" if drafts else "none of them a draft:"))
-    for item in questions[:5]:
-        print(f"  {_safe(item['question'])}  ->  {_safe(item['expected'][0]) if item['expected'] else 'nothing'}")
+    print(f"\n{len(questions)} question{'s' * (len(questions) != 1)}, " + (f"{len(drafts)} of them drafts that nobody has checked:" if drafts else "none of them a draft:"))
+    for item in sorted(questions, key=lambda item: bool(item.get("draft")))[:8]:
+        print(f"  {'draft    ' if item.get('draft') else 'confirmed'}  {_safe(item['question'])}  ->  {_safe(item['expected'][0]) if item['expected'] else 'nothing'}")
+    if len(questions) > 8:
+        print(f"  and {len(questions) - 8} more in {FOLDER}/questions.json")
+    if own_test and len(questions) < 5:
+        print("  That is few, and they are the ones of a test. Add what people really ask, with the source that answers it.")
     print(f"\nNext:\n  1. Read {FOLDER}/questions.json. " + ("Fix or delete each draft and remove its \"draft\" line.\n"
           "     Until then a draft that breaks is named and never stops a change" + (", so for now the check only watches.\n" if len(drafts) == len(questions) else ".\n") if drafts else
           "One that loses its source fails the check. To be told and never stopped: init --report-only\n") +
@@ -1531,6 +1943,8 @@ def init(args: argparse.Namespace) -> int:
     if told:
         print("  Once this is on your default branch, a pull request that breaks a question gets one comment that says which. Whoever\n"
               "  can read the repository can read it" + (", with numbers instead of names." if args.numbers else ". For numbers instead of names: init --numbers"))
+    if checked[0] == "unknown":
+        print("  NOT CHECKED: whether GitHub can install and run this. Its first run there will tell. " + checked[1].partition("\n")[0])
     if secrets:
         print(f"  Before that, add these as repository secrets: {', '.join(secrets)}. Pull requests from forks do not get them.")
     return 0
@@ -1609,6 +2023,8 @@ def run(args: argparse.Namespace) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
+    if os.environ.get("MEMORA_OFFLINE"):  # init tries what it chose by itself without letting it reach anything.
+        guard.start()
     folder = Path.cwd() / FOLDER
     sys.path.insert(0, str(Path.cwd()))
     module = _load(folder)
@@ -1769,6 +2185,8 @@ def main(argv: list[str]) -> int:
     one.add_argument("--ask", action="append", metavar="QUESTION", help="a question people ask your app; repeat it")
     one.add_argument("--questions", metavar="FILE", help="a text file with one question per line")
     one.add_argument("--build", metavar="COMMAND", help="the command that builds your index on a new machine")
+    one.add_argument("--install", metavar="COMMAND", help="the command that installs your app on a new machine, if the one I read is not enough")
+    one.add_argument("--no-rehearsal", action="store_true", help="do not try the install step of the workflow in a new environment")
     one.add_argument("--k", type=int, help="how many results reach your model (default 5)")
     one.add_argument("--no-baseline", action="store_true",
                      help="keep no saved results: each pull request runs its target branch too and compares both")
