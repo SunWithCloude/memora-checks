@@ -13,6 +13,14 @@ On `main`, not yet in a package.
 - **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
 
+## 0.1.25 (2026-12-30)
+
+Python only. The GitHub Action and npm (0.1.17) do the same as before.
+
+- **Python:** [`memora-checks init`](python/README.md#set-it-up-in-your-own-repository) now starts by itself in many projects where it used to stop and ask. When no single search is clear, it takes one from the project's own tests, with the documents of that test, and tries it with no network, no keys, no other program and nothing written. A question whose source that test asserts starts confirmed. The others are drafts, and the list says which is which.
+- **Check this, Python:** `init` now runs the install step of the workflow in a new environment, without your keys, before it says that it works there. A missing package is named, the workflow is not written and `init` ends with 1. What it could not try says `NOT CHECKED`. When a project makes uv wait some days for each release, it says so instead of writing a workflow that would fail. New options: `--install COMMAND` and `--no-rehearsal`. It uses the dependency file of the part of the repository where the search is.
+- **Python:** a math helper is no longer offered as a search, an async twin is no longer a second choice, and a search that takes a list of questions is found. A setting such as `TELEMETRY_ENABLED=false` is no longer listed as a secret.
+
 ## 0.1.24 (2026-12-30)
 
 Python and the GitHub Action. npm stays at 0.1.17.
