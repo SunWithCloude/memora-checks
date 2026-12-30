@@ -194,7 +194,7 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
     <pre id="ciPreview" tabindex="0"><code id="yaml"></code></pre>
     <div class="group">
       <button id="copyCI" class="primary"></button><button id="downloadCI"></button>
-      <a id="ciGuide" href="https://github.com/danielfullsite/memora-checks/blob/v0.1.22/docs/guides/github-action.md" target="_blank" rel="noopener noreferrer"></a>
+      <a id="ciGuide" href="https://github.com/danielfullsite/memora-checks/blob/v0.1.24/docs/guides/github-action.md" target="_blank" rel="noopener noreferrer"></a>
     </div>
     <small id="ciStatus" role="status"></small>
     <p id="ciCheck"></p>
@@ -1205,9 +1205,9 @@ function memoraCiStep(k, language = 'en') {
           cd "$RUNNER_TEMP/memora-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           tool=$(mktemp)
           trap 'rm -f "$tool"' EXIT
-          # memora-checks v0.1.22 · Python 3.10+
-          curl -qfsS --max-time 30 -o "$tool" https://raw.githubusercontent.com/danielfullsite/memora-checks/e4a02eec304e379da87e2177d78a57fd24ff6ab3/examples/ranked/ranked_diff.py
-          echo "ee73f87a293ea78fae8a04ac91fc641d316e67da96b3545ccd647c6a6824f9c6  $tool" | sha256sum --check --status -
+          # memora-checks v0.1.24 · Python 3.10+
+          curl -qfsS --max-time 30 -o "$tool" https://raw.githubusercontent.com/danielfullsite/memora-checks/83949290162e1f7e9169937b2eb9da1e02378b4a/examples/ranked/ranked_diff.py
+          echo "83b2dc578451be8f7dc54b85d1c8d14ecbcd3ae59d943d5089bb86f962c39e64  $tool" | sha256sum --check --status -
           python3 -I -S - "$tool" <<'PY'
           import os, runpy, sys
           from pathlib import Path
@@ -1253,7 +1253,7 @@ function pythonWorkflow(k, search) {
     "    timeout-minutes: 10",
     "    steps:",
     "      # Public test data only. Logs and run artifacts may contain names.",
-    "      - uses: danielfullsite/memora-checks@e4a02eec304e379da87e2177d78a57fd24ff6ab3 # v0.1.22",
+    "      - uses: danielfullsite/memora-checks@83949290162e1f7e9169937b2eb9da1e02378b4a # v0.1.24",
     "        with:",
     "          k: '"+k+"'",
     "          report-only: 'true'",
@@ -1294,8 +1294,8 @@ function renderCI() {
     "Guarda el archivo como .github/workflows/memora-checks.yml y abre un PR.")
     : t("Paste this step immediately after your exporter in the same pull_request job. The saved browser pair is not a live exporter.",
       "Pega este paso después de tu exportador en el mismo job de pull_request. El par guardado en el navegador no genera resultados nuevos."));
-  put("ciCheck",py ? t("Open Actions → Memora Checks. Losses are reported. Setup errors or a search that returns nothing can still fail the job. Review draft questions and turn off report-only when you want losses on approved cases to fail the check.",
-    "Abre Actions → Memora Checks. Se informan las pérdidas. Una configuración inválida o un buscador que no devuelve nada pueden hacer fallar el job. Revisa los borradores y desactiva report-only si quieres que una pérdida en un caso aprobado haga fallar la prueba.")
+  put("ciCheck",py ? t("Open Actions → Memora Checks. Losses are reported. Setup errors or a search that returns nothing can still fail the job. Review draft questions and turn off report-only when you want losses on approved cases to fail the check. This file writes no comment on the PR. For that, add the second file from the Action guide, with workflows: [Memora Checks].",
+    "Abre Actions → Memora Checks. Se informan las pérdidas. Una configuración inválida o un buscador que no devuelve nada pueden hacer fallar el job. Revisa los borradores y desactiva report-only si quieres que una pérdida en un caso aprobado haga fallar la prueba. Este archivo no deja comentario en el PR. Para eso, agrega el segundo archivo de la guía de la Action, con workflows: [Memora Checks].")
     : t("A loss or invalid input fails the job. The summary shows counts and, for up to 500 cases, a share link. Confirm that the exporter used the right commits.",
       "Una pérdida o datos inválidos hacen fallar el job. El resumen muestra cifras y, hasta 500 casos, un enlace para compartir. Verifica que el exportador usó los commits correctos."));
   put("ciCost",t("Check your Actions allowance first. Use standard runners, local tests and no secrets or paid APIs. Review code from forks before running it.",
