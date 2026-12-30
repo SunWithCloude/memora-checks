@@ -15,7 +15,7 @@ It does not judge the wording of a generated answer, and it is not a monitoring 
 ### Ask first
 
 - Ask before adding the package to the project.
-- Find out whether one search costs money. Recording runs every question once per version. `memora-checks init` can call the search up to 70 times with its default 12 questions.
+- Find out whether one search costs money. Recording runs every question once per version. `memora-checks init` can call the search up to 80 times with its default 12 questions.
 - Use a test or local index. Result files contain the questions and the source names, so ask before committing them to a public repository.
 
 ### 1. Install

@@ -648,6 +648,28 @@ def read_sources(found: object) -> list[str]:
     return list(dict.fromkeys(_values(found, reading)))
 
 
+_accepted: list[int] = []
+
+
+def at_most(most: int, ask):
+    """Ask a search for this many results, or for the most that it accepts: some refuse to give more than they have documents."""
+    most = min([most, *_accepted])
+    try:
+        return ask(most)
+    except (Exception, SystemExit):
+        found, low, high = None, 0, most
+        while high - low > 1:
+            middle = (low + high) // 2 if low else 1  # When one result fails too, the number is not the reason.
+            try:
+                found, low = ask(middle), middle
+            except (Exception, SystemExit):
+                high = middle
+        if not low:
+            raise
+        _accepted[:] = [low]
+        return found
+
+
 def _reads(part: object) -> bool:
     return isinstance(part, (str, int, dict)) or hasattr(part, "__dict__") or hasattr(part, "__slots__")
 
@@ -704,15 +726,16 @@ def adapter(item: dict, root: Path, k: int, reading: tuple[str, str, str] | None
         setup = f"searcher = {owner}({slots(item['build'])[2:]})\n"
         if fill:
             setup += f"...  # fill it here, for example searcher.{(item['fills'] or ['add'])[0]}(your documents)\n"
-    limit = f", {item['limit']}={item.get('most') or 'max(K, 10)'}" if item["limit"] else ""
+    limit = f", {item['limit']}=max(K, 10)" if item["limit"] else ""
     asked = f"{item['asked']}=" if item["asked"] else ""
     many = item["asked"] in MANY_ASKED  # One list of results for each question, and there is one question.
     call = f"{target}({asked}{'[question]' if many else 'question'}{limit}{slots(item['needs'])}){'[0]' * many}"
     extra = "import json\n" if item.get("feed") and item["feed"]["corpus"] else ""
     if item["wait"]:
         extra, call = "import asyncio\n", f"asyncio.run({call})"
-    if item.get("most"):
-        call += f"  # asking for more than {item['most']} fails today: raise it when you have more documents"
+    if item.get("refuses"):
+        extra += "\nfrom memora_checks.start import at_most\n"
+        call = f"at_most(max(K, 10), lambda most: {call.replace('=max(K, 10)', '=most')})  # fewer when your search refuses that many"
     if reading:
         at, hit, _ = reading
         ids = f"list(dict.fromkeys({hit} for hit in {at}))"
@@ -1701,39 +1724,25 @@ def _borrow(root: Path, files: list[Path], found: list[dict], k: int | None, wan
     return None
 
 
-def _fits(search, question: str, place: dict) -> tuple[object, int]:
-    """Look for the most results it gives without failing: some searches refuse to give more than they have documents."""
-    found, low, high, calls = None, 0, place["most"], 0
-    while high - low > 1:
-        place["most"], calls = (low + high) // 2 if low else 1, calls + 1  # When one result fails too, the number is not the reason.
-        try:
-            found, low = search(question), place["most"]
-        except (Exception, SystemExit):
-            high = place["most"]
-    place["most"] = low
-    return found, calls
-
-
 def _probe(item: dict, root: Path, k: int, asks: list[str], wanted: set[str]) -> tuple[str, str, str] | None:
     """Call the search with a few questions until one answer shows where the source is."""
-    code = adapter(item, root, k, ("found", "hit", ""))
-    code = re.sub(r"return list\(dict.*", "return found", code).replace("=max(K, 10)", "=most")
-    place: dict = {"__file__": str(root / FOLDER / "search.py"), "__name__": "memora_retrieval_check", "most": max(k, 10)}
+    code = adapter({**item, "refuses": bool(item["limit"])}, root, k, ("found", "hit", ""))  # Nobody knows yet whether it refuses.
+    code = re.sub(r"return list\(dict.*", "return found", code)
+    place: dict = {"__file__": str(root / FOLDER / "search.py"), "__name__": "memora_retrieval_check"}
     try:
         exec(compile(code, str(root / FOLDER / "search.py"), "exec"), place)
     except (Exception, SystemExit) as error:
         raise Stop(_failure(f"{_label(item)} could not be loaded", error)) from error
     last = best = None
-    for at, question in enumerate(asks, 1):
+    _accepted.clear()
+    for question in asks:
         try:
             last = place["search"](question)
         except (Exception, SystemExit) as error:
-            last, calls = _fits(place["search"], question, place) if item["limit"] else (None, 0)
-            if not place["most"] or not calls:
-                raise Stop(_failure(f"{_label(item)} failed on {question!r}", error)) from error
-            item["most"] = place["most"]
-            del asks[max(at, len(asks) - calls):]  # No more calls than were announced.
-            print(f"  asked for more than {item['most']}, it fails, so I ask for {item['most']}")
+            raise Stop(_failure(f"{_label(item)} failed on {question!r}", error)) from error
+        if _accepted and not item.get("refuses"):
+            item["refuses"] = True
+            print(f"  asked for more than {_accepted[0]} results, it fails, so I ask for the most that it accepts")
         reading = read_ids(last, wanted=wanted)
         if reading and not wanted & {str(value) for value in _values(last, reading)}:
             best = best or reading  # It names something, but not what the project's own questions expect.
@@ -1782,7 +1791,7 @@ def init(args: argparse.Namespace) -> int:
         guard.start()  # Nobody has said yet that this may cost something or change something.
         _write(folder / "search.py", borrow.write(recipe, root, args.k, reading), root)
     elif not (folder / "search.py").exists():
-        item = _choose(found, args.search, _calls(root, files), 10 + 5 * max([count, *(min(most, len(one["rows"])) for one in labeled[:1])]),
+        item = _choose(found, args.search, _calls(root, files), 20 + 5 * max([count, *(min(most, len(one["rows"])) for one in labeled[:1])]),
                        lambda one: _outside(one, root, files), args.typed, bool(guard.trials))
         k = args.k or item.get("k") or 5
         if item["needs"] or item["build"]:

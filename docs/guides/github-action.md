@@ -100,7 +100,7 @@ Put `tests` in both files, if you use it. To choose a Python version, add `actio
 ## Before you rely on it
 
 - **An index outside your repository.** If both versions read the same hosted index, a change to the index will not look different. Without a `retrieval-check` folder, the check stops when it sees a key that your search uses, instead of saying that all is well.
-- **Paid models.** The drafts can call your search more than 70 times on each run, or up to 500 when your tests already label 100 questions. With a committed folder it is about once per question and version.
+- **Paid models.** The drafts can call your search more than 80 times on each run, or up to 500 when your tests already label 100 questions. With a committed folder it is about once per question and version.
 - **What it looks at.** Which source the search finds, not whether the answer is right.
 - **Privacy.** Everyone who can read the repository can read the comment and the page of the run. `numbers: true` keeps the names out of the comment and of the mail that GitHub sends about it, not out of that page.
 - **Pin it.** `@v0.1.26` is a fixed version. For more certainty, use the full commit of the [release](https://github.com/danielfullsite/memora-checks/releases) instead.

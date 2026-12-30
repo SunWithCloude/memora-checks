@@ -17,7 +17,8 @@ On `main`, not yet in a package.
 
 Python only. The GitHub Action and npm (0.1.17) do the same as before.
 
-- **Python:** `memora-checks init` no longer stops on a project with fewer than ten documents when its search refuses to return more results than it has documents, as BM25S does. It asks for the most that the search accepts, says so, and writes that number in `retrieval-check/search.py`, for you to raise when you have more documents. When the search fails for another reason, the error is the same as before. Projects already set up keep working the same.
+- **Python:** `memora-checks init` no longer stops on a project with fewer than ten documents when its search refuses to return more results than it has documents, as BM25S does. It now asks for the most that the search accepts, on that day and in every later run, so nothing has to be changed when documents are added or removed. When the search fails for another reason, the error is the same as before. Projects already set up keep working the same.
+- **Python:** `init` now announces up to 80 calls to your search for the default 12 questions, not 70. A project whose search refuses some calls can pass 70.
 
 ## 0.1.25 (2026-12-30)
 

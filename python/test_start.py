@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 from memora_checks import comment
-from memora_checks.start import _belongs, _fits, _name, read_ids, read_sources
+from memora_checks.start import _accepted, _belongs, _name, at_most, read_ids, read_sources
 
 HERE = Path(__file__).resolve().parent
 SEARCH = """
@@ -295,7 +295,7 @@ def get_retriever():
                    "HOME = os.environ.get('SHOP_FOLDER')\nos.close(os.open(os.path.dirname(__file__), os.O_RDONLY))\nopen(__file__, encoding='utf8').close()\n",
                    "main.py": "import openai\nfrom shop.find import search\n", **DOCS})  # Only what the search imports counts.
         said = self.go("init", "--no-baseline")
-        self.assertIn("no network, no model, nothing that is billed. I will call it up to 70 times", said)
+        self.assertIn("no network, no model, nothing that is billed. I will call it up to 80 times", said)
         self.assertIn("never stops a change, so for now the check only watches", said)
         self.assertTrue((self.root / ".github/workflows/retrieval-check.yml").exists())
 
@@ -312,44 +312,54 @@ def get_retriever():
         for code, why in reasons.items():
             (self.root / "shop/words.py").write_text(code + "\n", encoding="utf8")
             said = self.go("init", "--no-baseline", "--ask", "refund window?", code=2)
-            self.assertIn("Nothing has been run yet. I will call it up to 70 times. If it uses a paid model, each call is billed.", said)
+            self.assertIn("Nothing has been run yet. I will call it up to 80 times. If it uses a paid model, each call is billed.", said)
             self.assertIn(why, said)
             # What was typed is still there, ready to paste.
             self.assertIn("memora-checks init --search shop.find:search --no-baseline --ask 'refund window?'", said)
             self.assertFalse((self.root / "retrieval-check").exists())
 
     def test_a_search_that_refuses_more_results_than_it_has_documents(self):
-        strict = SEARCH.replace("    hits =", "    CALLS.append(top_k)\n    if top_k > LIMIT: raise ValueError(f'{top_k} is too many')\n    hits =")
-        self.make({"find.py": strict + "CALLS, LIMIT = [], 3\n", **DOCS})
-        self.assertIn("asked for more than 3, it fails, so I ask for 3", self.go("init", "--k", "1"))
+        strict = SEARCH.replace("    hits =", "    if top_k > len(list(Path('docs').glob('*.md'))): raise ValueError(f'{top_k} is too many')\n    hits =")
+        self.make({"find.py": strict, **DOCS})
+        self.assertIn("asked for more than 3 results, it fails, so I ask for the most that it accepts", self.go("init", "--k", "1"))
         wrote = (self.root / "retrieval-check/search.py").read_text(encoding="utf8")
         self.assertIn("K = 1 ", wrote)
-        self.assertIn("top_k=3)  # asking for more than 3 fails today", wrote)
-        self.assertIn(["docs/returns.md"], [item["expected"] for item in self.questions()])
+        self.assertIn("at_most(max(K, 10), lambda most: your_search(query=question, top_k=most))", wrote)
         self.go("run")
-        # With ten documents or more nothing is asked twice, and the file is the one it always was.
-        shutil.rmtree(self.root)
-        self.make({"find.py": strict + "CALLS, LIMIT = [], 10\n", **DOCS})
-        self.assertNotIn("it fails", self.go("init", "--no-baseline"))
-        self.assertIn("top_k=max(K, 10))\n", (self.root / "retrieval-check/search.py").read_text(encoding="utf8"))
+        # With one document less the search accepts less, and what is said is which source was lost.
+        page = self.root / "docs/returns.md"
+        text = page.read_text(encoding="utf8")
+        page.unlink()
+        self.assertIn("lost docs/returns.md", self.go("run"))
+        page.write_text(text, encoding="utf8")
+        for number in range(12):
+            (self.root / f"docs/more{number}.md").write_text(f"# More {number}\n", encoding="utf8")
+        self.assertIn("0 worse", self.go("run"))
+        # With ten documents or more, the file is the one that it always was.
+        shutil.rmtree(self.root / "retrieval-check")
+        self.assertNotIn("it fails", self.go("init"))
+        self.assertIn("your_search(query=question, top_k=max(K, 10))\n", (self.root / "retrieval-check/search.py").read_text(encoding="utf8"))
 
     def test_the_number_of_results_is_not_blamed_for_another_failure(self):
-        for limit in range(1, 12):
+        for limit in range(1, 13):
             asked = []
 
-            def search(question, place={"most": 12}):
-                asked.append(place["most"])
-                if place["most"] > limit:
-                    raise ValueError
-                return place["most"]
+            def ask(most, limit=limit, asked=asked):
+                asked.append(most)
+                if most > limit:
+                    raise ValueError("too many")
+                return most
 
-            place = search.__defaults__[0]
-            self.assertEqual(_fits(search, "a", place), (limit, len(asked)))
-            self.assertEqual(place["most"], limit)
-            self.assertLessEqual(len(asked), 5)
-        self.make({"find.py": "from pathlib import Path\ndef search(query, top_k=3):\n    print('called')\n    raise RuntimeError('no index yet')\n", **DOCS})
+            _accepted.clear()
+            self.addCleanup(_accepted.clear)
+            self.assertEqual(at_most(12, ask), limit)
+            self.assertLessEqual(len(asked), 6)
+            del asked[:]
+            self.assertEqual(at_most(12, ask), limit)
+            self.assertEqual(asked, [limit])  # It is found once.
+        self.make({"find.py": "from pathlib import Path\ndef search(query, top_k=3):\n    print('called')\n    raise RuntimeError(f'no index for {top_k}')\n", **DOCS})
         said = self.go("init", "--no-baseline", code=2)
-        self.assertIn("RuntimeError: no index yet", said)
+        self.assertIn("RuntimeError: no index for 10", said)
         self.assertEqual(said.count("called"), 2)
         self.assertFalse((self.root / "retrieval-check").exists())
 

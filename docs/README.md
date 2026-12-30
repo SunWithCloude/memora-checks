@@ -15,7 +15,7 @@
 | Decide how many questions to use | [Sample size study](../lab/02-smoke-tests/README.md) |
 | Run it without installing a package | [Copy one Python file](guides/copy-one-file.md) |
 
-Before you run `init`: it reads your code, then calls the search function you choose, up to 70 times for the default 12 questions. If that function uses paid services, those calls may cost money. Use a test index and keep customer data out of files you commit. `seed` leaves out some personal data and keys but can miss names, so read the questions it picks.
+Before you run `init`: it reads your code, then calls the search function you choose, up to 80 times for the default 12 questions. If that function uses paid services, those calls may cost money. Use a test index and keep customer data out of files you commit. `seed` leaves out some personal data and keys but can miss names, so read the questions it picks.
 
 You can also record questions without an expected source. The comparison then lists what changed and gives no verdict.
 
