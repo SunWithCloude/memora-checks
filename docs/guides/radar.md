@@ -108,7 +108,7 @@ On December 28, 2026 it read 320 public projects that mention LanceDB. It said `
 
 ## Limits
 
-- The list is short: the faults above. For LangChain, Qdrant, LanceDB, LlamaIndex and Milvus it also says if your version was among the 82 releases tested between June 28 and December 28, 2026. For any other library it says nothing.
+- The list is short: the faults above. For LangChain, Qdrant, LanceDB, LlamaIndex and Milvus it also says if your version was among the 82 releases tested between June 28 and December 28, 2026. When your version is older or newer than those, it says that it has not tested it, and never that it is fine. For any other library it says nothing.
 - Except for LanceDB, it reads Python code only. Notebooks, tests and examples are left out.
 - It reads your code without running it. An index made by another package, in another repository or by hand can escape it.
 - LanceDB in Rust is not covered. Java neither.

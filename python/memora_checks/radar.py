@@ -775,7 +775,8 @@ def look(root: Path, known: dict, since: str = "") -> dict:
                     found.append(item)
         results += found
         if places or found:
-            uses.append({"package": package, "places": places, "tested": known["tested"].get(package, [])})
+            tested = known["tested"].get(package, [])
+            uses.append({"package": package, "places": places, "tested": tested, "untested": _untested(places, tested)})
     read = [x for x in tree.names if LOCKS.search(x) or ASKS.search(x)]
     return {"updated": known["updated"], "read": len(read), "uses": uses, "results": results, "since": since,
             "libraries": sorted({x.partition(":")[2] for x in names})}
@@ -854,20 +855,30 @@ def _wrap(label: str, text: str) -> str:
     return textwrap.fill(_safe(text), 110, initial_indent=f"  {label:<14}", subsequent_indent=" " * 16, break_long_words=False, break_on_hyphens=False)
 
 
+def _untested(places: list[dict], tested: list[str]) -> list[dict]:
+    """The places whose version is older or newer than all the ones that the Radar tested, or a range that allows none of them."""
+    if not tested:
+        return []
+    inside = lambda x: _key(tested[0]) <= _key(x["version"]) <= _key(tested[-1]) if x["exact"] else any(_allows(x["version"], v) is not False for v in tested)
+    return [x for x in places if not inside(x)]
+
+
+def _said(use: dict) -> str:
+    """What the Radar can say of the versions of one library, after its name."""
+    exact, first, last = {x["version"] for x in use["places"] if x["exact"]}, use["tested"][0], use["tested"][-1]
+    if use["untested"]:
+        few = "this version" if len(use["places"]) == 1 else "these versions" if len(use["untested"]) == len(use["places"]) else ", ".join(dict.fromkeys(x["version"] for x in use["untested"]))
+        return f"the Radar has not tested {few}, only {first} to {last}"
+    return "tested" if exact and exact <= set(use["tested"]) else f"the Radar tested {first} to {last}"
+
+
 def _version_line(use: dict) -> str:
     name = use["package"].partition(":")[2]
     if not use["places"]:
         return _safe(f"{name}, used by your code: no file here says which version")
     shown = [f"{x['version']} ({x['file']})" for x in use["places"][:3]]
     more = f" and {len(use['places']) - 3} more" if len(use["places"]) > 3 else ""
-    exact = sorted({x["version"] for x in use["places"] if x["exact"]}, key=_key)
-    if not use["tested"]:
-        said = ""
-    elif exact and set(exact) <= set(use["tested"]):
-        said = "tested"
-    else:
-        said = f"the Radar tested {use['tested'][0]} to {use['tested'][-1]}"
-    return _safe(f"{name} {', '.join(shown)}{more}" + (f": {said}" if said else ""))
+    return _safe(f"{name} {', '.join(shown)}{more}" + (f": {_said(use)}" if use["tested"] else ""))
 
 
 def _every(known: dict) -> dict:
@@ -890,7 +901,7 @@ def report(found: dict, known: dict) -> str:
                           "  " + ", ".join(found["libraries"])])
     judged = {x["package"] for x in found["results"] if not (x.get("more") and x["state"] == FINE)}
     for use in found["uses"]:
-        lines.append(_version_line(use) + ("" if use["package"] in judged or not use["tested"] else ", no fault found"))
+        lines.append(_version_line(use) + ("" if use["package"] in judged or not use["tested"] or use["untested"] else ", no fault found"))
     for item in sorted((x for x in found["results"] if not (x.get("more") and x["state"] == FINE)), key=lambda x: ORDER.index(x["state"])):
         fault = faults[item["id"]]
         lines += ["", f"{NAMES[item['state']]}  {item['title']}"]
@@ -910,8 +921,10 @@ def markdown(found: dict, known: dict, link: str = "") -> str:
     """The same for a page of GitHub. Names of files come from the project, so they are always shown as code."""
     faults = _every(known)
     first = [x for x in found["results"] if x["state"] == CHECK]
-    title = "This change needs one more step" if any(x["new"] for x in first) else "One thing to check" if first else "Nothing to fix"
-    lines = [f"### Memora Radar: {title.lower() if not first else title[0].lower() + title[1:]}", ""]
+    unknown = [_version_line(x) for x in found["uses"] if x["untested"]]
+    title = ("This change needs one more step" if any(x["new"] for x in first) else "One thing to check" if first else
+             "Nothing to fix in what the Radar has tested" if unknown else "Nothing to fix")
+    lines = [f"### Memora Radar: {title[0].lower() + title[1:]}", ""]
     if not found["uses"]:
         lines.append("This project uses none of the libraries that the Radar tests: " + ", ".join(found["libraries"]) + ".")
     for item in sorted((x for x in found["results"] if not (x.get("more") and x["state"] == FINE)), key=lambda x: ORDER.index(x["state"])):
@@ -921,6 +934,8 @@ def markdown(found: dict, known: dict, link: str = "") -> str:
             lines += [f"**{item['title']}**", "", why, "", fault["what"], "", f"**Fix.** {item['fix']}", "", f"[Proof]({fault['proof']})", ""]
         else:
             lines += [f"- {NAMES[item['state']].capitalize()}: {item['title']}. {why}"]
+    if unknown:
+        lines += ["", *(f"- {_code(x)}" for x in unknown)]
     if _rest(found):
         lines += ["", _rest(found)]
     lines += ["", f"<sub>Faults proved up to {found['updated']} by the [Memora Radar]({PAGE}). It read files and git, and ran none of this project's code.</sub>"]

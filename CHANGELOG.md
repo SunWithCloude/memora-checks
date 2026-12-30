@@ -18,6 +18,7 @@ On `main`, not yet in a package.
 Python and the GitHub Action. npm stays at 0.1.17.
 
 - **Python and the GitHub Action:** [what the check has caught so far](docs/guides/pr-comment.md#what-it-has-caught-so-far). A question that already broke in another pull request says in which one, and the comment says how many losses the project has had and how many came back. `memora-checks history` lists them all with what became of each. With `init --history`, or `history: true` in the Action, the same list is kept in one issue, which changes only when something in it changes. That one needs `issues: write`. It starts with the comments of this version.
+- **Python and the GitHub Action:** `memora-checks radar` no longer says "no fault found" for a version that it has not tested. When yours is older or newer than the ones it tested, it says so. What makes a check fail does not change.
 
 ## 0.1.23 (2026-12-30)
 

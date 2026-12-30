@@ -76,7 +76,7 @@ def tell(found: dict, known: dict) -> int:
                 break
         if wanted:
             items = list(wanted.values())
-            text = quiet(radar.markdown({**found, "results": items}, known).partition("\n")[2].strip())
+            text = quiet(radar.markdown({**found, "results": items, "uses": [{**x, "untested": []} for x in found["uses"]]}, known).partition("\n")[2].strip())
             title = re.sub("^A ", "a ", items[0]["title"]) if len(items) == 1 else f"{len(items)} known faults to check"
             marks = "\n".join(f"<!-- memora-radar:{name} -->" for name in wanted)
             last = "Close this issue when it is done, or if it does not concern you. It will not be opened again."

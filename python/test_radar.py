@@ -366,6 +366,33 @@ class Command(Project):
         self.assertEqual(self.run_it("--since", "nowhere")[0], 2)
         self.assertEqual(self.run_it("--since", "HEAD")[0], 0)
 
+    def test_a_version_that_was_not_tested_is_never_fine(self):
+        cases = [("==0.3.86", "has not tested this version, only 1.4.9 to 1.9.7"), ("==99.0.0", "has not tested this version"), ("<1.0", "has not tested this version"),
+                 ("==1.4.9", ": tested, no fault found"), ("==1.4.9.1", "the Radar tested 1.4.9 to 1.9.7, no fault found"), (">=0.3", "the Radar tested 1.4.9 to 1.9.7, no fault found")]
+        for spec, words in cases:
+            self.save(toml=f'dependencies = ["langchain-core{spec}"]\n')
+            code, out, _ = self.run_it()
+            self.assertEqual(code, 0)
+            self.assertIn(words, out, spec)
+            told = json.loads(self.run_it("--json")[1])["uses"][0]["untested"]
+            page = radar.markdown(radar.look(self.at, KNOWN), KNOWN)
+            if "not tested" in words:
+                self.assertNotIn("no fault found", out, spec)
+                self.assertEqual(len(told), 1)
+                self.assertIn("### Memora Radar: nothing to fix in what the Radar has tested\n", page)
+                self.assertIn("has not tested this version", page)
+            else:
+                self.assertEqual(told, [])
+                self.assertIn("### Memora Radar: nothing to fix\n", page)
+
+    def test_only_some_of_the_versions_were_tested(self):
+        self.save(**{"a/requirements.txt": "langchain-core==0.3.86\n", "b/requirements.txt": "langchain-core==1.9.7\n"})
+        out = self.run_it()[1]
+        self.assertIn("the Radar has not tested 0.3.86, only 1.4.9 to 1.9.7", out)
+        self.assertNotIn("no fault found", out)
+        self.save(**{"b/requirements.txt": "langchain-core==0.3.80\n"})
+        self.assertIn("the Radar has not tested these versions, only", self.run_it()[1])
+
     def test_a_list_from_the_network_is_checked(self):
         for change in (lambda x: x["faults"][0].update(what="<img src=x>"), lambda x: x["faults"][0].update(proof="https://example.com/x"),
                        lambda x: x["faults"][0].update(id="../x"), lambda x: x.update(format="other"), lambda x: x["faults"][0].update(title="see [this](x)"),
