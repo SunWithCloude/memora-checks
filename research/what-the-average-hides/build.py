@@ -2,7 +2,8 @@
 
     python research/what-the-average-hides/build.py . docs/what-the-average-hides/index.html
 
-Only IDs, labels and positions go into the page. No question or document text.
+IDs, labels and positions go into the page, and the text of the 300 SciFact claims (Allen Institute for AI, CC BY 4.0).
+No other question text and no document text.
 """
 import json, sys
 from pathlib import Path
@@ -17,7 +18,8 @@ DEPTH = {"bm25": 10, "bi": 10, "cross": 10}  # the rerankers reorder ten; the re
 
 
 def build(research):
-    out = {"lists": [n for n, _, _ in LISTS], "corpora": []}
+    claims = json.loads(Path(__file__).with_name("scifact-claims.json").read_text())
+    out = {"lists": [n for n, _, _ in LISTS], "texts": claims, "corpora": []}
     for corpus in CORPORA:
         rows = json.loads((research / "rank-v4" / f"{corpus}.bm25.json").read_text())
         runs = {s: json.loads((research / s / f"{corpus}.json").read_text())
@@ -41,8 +43,7 @@ def build(research):
 
 if __name__ == "__main__":
     repo, target = Path(sys.argv[1]), Path(sys.argv[2])
-    data = json.dumps(build(repo / "research"), separators=(",", ":"))
-    assert "<" not in data
+    data = json.dumps(build(repo / "research"), separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c")
     html = Path(__file__).with_name("template.html").read_text()
     logo = (repo / "docs/brand/memora.svg").read_text()
     logo = logo[logo.index("<svg"):].replace('width="1024" height="1024" role="img" aria-label="Memora"', 'aria-hidden="true"').strip()

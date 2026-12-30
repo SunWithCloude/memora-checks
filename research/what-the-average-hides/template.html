@@ -7,7 +7,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>What the average hides · Memora Checks</title>
 <meta name="description" content="Pick a change to a search system and see which of 3,672 questions lost or gained their source.">
-<meta property="og:title" content="What the average hides">
+<meta property="og:title" content="What the average hides · Memora Checks">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://danielfullsite.github.io/memora-checks/what-the-average-hides/minilm-bge-top3.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="One example from the explorer. Switching from MiniLM-L6 to BGE-small, 382 queries lost a top-three hit and 380 gained one out of 3,672.">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:description" content="Pick a change to a search system and see which of 3,672 questions lost or gained their source.">
 <style>
 :root{color-scheme:light;--bg:#f7f7fc;--panel:#fff;--ink:#191829;--mute:#57566f;--line:#dfdfec;--a:#5832c6;--weak:#f0ecff;--rim:#c8b8fc;--on:#fff;--lost:#d1343f;--gain:#2f74d0;--kept:#b4b3c6;--none:#e4e4ee}
@@ -49,6 +55,12 @@ p{margin:0 0 12px;max-width:72ch}
 .i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}
 .lost{background:var(--lost)}.gained{background:var(--gain)}.kept{background:var(--kept)}.none{background:var(--none);border:1px solid var(--kept)}
 .p-lost{fill:var(--lost)}.p-gained{fill:var(--gain)}.p-kept{fill:var(--kept)}.p-none{fill:var(--none)}
+#eg{border-left:3px solid var(--lost);padding:2px 0 2px 12px;margin:0 0 14px}#eg button{border:0;background:none;color:var(--a);padding:8px 0;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.text{font-weight:600;margin:0 0 8px}
+.cmd{display:flex;align-items:center;gap:12px;background:#201d35;color:#f6f5ff;border-radius:10px;padding:12px 14px;margin:0 0 12px;max-width:560px}
+.cmd code{flex:1;font:14px/1.7 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd button{background:#3a3558;color:#f6f5ff;border-color:#57507e}
+#keep h2{font-size:clamp(21px,3vw,26px)}
 #tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:6px 9px;border-radius:7px;max-width:260px;overflow-wrap:anywhere;z-index:2}
 #filters{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}
 #filters button{text-align:left;padding:10px 14px;line-height:1.3}
@@ -57,7 +69,7 @@ p{margin:0 0 12px;max-width:72ch}
 .item{display:flex;width:100%;align-items:center;gap:12px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:left;padding:9px 4px}
 .item:hover{background:var(--weak)}
 .id{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
-.id small{display:block;font:13px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--mute)}
+.id.words{white-space:normal;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}.id small{display:block;font:13px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--mute)}
 .move{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 .main{background:var(--a);border-color:var(--a);color:var(--on);font-weight:700}
@@ -84,8 +96,8 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 <main>
 <h1 data-t="title"></h1>
 <p class="lead" data-t="lead"></p>
-<a class="try-link try-en" lang="en" href="../try/#en">Try one question from your project →</a>
-<a class="try-link try-es" lang="es" href="../try/#es">Probar una pregunta de tu proyecto →</a>
+<a class="try-link try-en" lang="en" href="../try/#en/one">Try one question from your project →</a>
+<a class="try-link try-es" lang="es" href="../try/#es/one">Probar una pregunta de tu proyecto →</a>
 <div class="controls">
 <label class="field grow"><span class="label" data-t="change"></span><select id="change"></select></label>
 <div class="field"><span class="label" id="klabel" data-t="depth"></span><div class="seg" id="depth" role="group" aria-labelledby="klabel"></div></div>
@@ -95,6 +107,7 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 <h2 id="finding" aria-live="polite"></h2>
 <p id="average"></p>
 <p class="small" id="what"></p>
+<div id="eg" hidden></div>
 <p class="small" data-t="each"></p>
 <div id="field"></div>
 </section>
@@ -104,6 +117,14 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 <p class="small" id="order" style="margin-top:12px"></p>
 <div id="list"></div>
 <div class="bar"><button id="more" type="button" data-t="more"></button><button id="share" type="button" data-t="copyview"></button><span class="small" id="said" role="status"></span></div>
+</section>
+<section class="panel" id="keep">
+<h2 data-t="keep"></h2>
+<p data-t="keeplead"></p>
+<div class="cmd"><code id="cmd">pip install memora-checks
+memora-checks init</code><button id="copycmd" type="button" data-t="copycmd"></button></div>
+<p class="small" data-t="keepnote"></p>
+<p class="bar" style="margin:0"><a href="https://github.com/danielfullsite/memora-demo/pull/1" data-t="seecomment"></a><a href="https://github.com/danielfullsite/memora-checks/blob/v0.1.22/docs/guides/pr-comment.md" data-t="howkeep"></a><a href="https://github.com/danielfullsite/memora-checks/blob/v0.1.22/javascript/README.md#set-it-up-in-your-own-project">Node.js</a><span class="small" id="saidcmd" role="status"></span></p>
 </section>
 </main>
 <footer>
@@ -117,7 +138,7 @@ summary{cursor:pointer;font-weight:600;padding:10px 0}
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),num=n=>n.toLocaleString('en-US');
 const raw=JSON.parse($('data').textContent),NAMES={scifact:'SciFact',nfcorpus:'NFCorpus',arguana:'ArguAna',scidocs:'SCIDOCS',fiqa:'FiQA'};
 // each question: id, number of labeled sources, and the position of every labeled source in each saved list
-const Q=[];
+const Q=[],words=raw.texts;
 for(const c of raw.corpora)for(const line of c.q.split('\n')){const [id,gold,...docs]=line.split('|');
   Q.push({c:c.id,id,gold:+gold,docs:docs.map(d=>{const i=d.lastIndexOf(':');return{id:d.slice(0,i),r:[...d.slice(i+1)].map(x=>x==='.'?0:x.charCodeAt(0)-96)}})})}
 const at=Object.fromEntries(raw.lists.map((n,i)=>[n,i]));
@@ -136,15 +157,19 @@ en:{other:'Español',title:'What the average hides',lead:'Pick a change to a sea
  zero:'A reranker only reorders the same ten results, so nothing changes at 10. Try 3.',
  avg:(k,a,b)=>k===1?`Questions with a source in first place: <b>${a}% → ${b}%</b>.`:`Questions with a source in the first ${k}: <b>${a}% → ${b}%</b>.`,recall:(a,b)=>` Recall@10: ${a} → ${b}.`,
  st:{lost:'Lost it',gained:'Gained it',kept:'Kept it',none:'Never had it'},lost:'lost',gained:'gained',
+ eg:'One that lost its source:',open1:'See this question',
+ keep:'Keep it on in your project',keeplead:'In a Python project on GitHub, run this where your app runs. It finds your search and drafts the questions. Commit what it writes, and each change that makes a question lose its source gets one comment that names it.',keepnote:'Free and open source. No account. If your search uses a paid model, it asks before it runs.',copycmd:'Copy',seecomment:'See a comment',howkeep:'How it works',
  all:'All five datasets',order:{lost:'Biggest falls first.',gained:'Biggest rises first.',kept:'Biggest falls first. All of them still have a source.',none:'No source among the results used, before or after.'},
  q:'question',out:m=>`not in ${m}`,was:r=>`Its source was #${r}.`,wasnt:m=>`Its source wasn’t in the first ${m}.`,now:r=>` Now it’s #${r}.`,nowout:m=>` Now it isn’t in the first ${m}.`,same:r=>`Its source stays at #${r}.`,never:m=>`Its source isn’t in the first ${m}, before or after.`,
  before:'Before',after:'After',cut:k=>`Your app reads ${k}`,srcs:(n,g)=>g===1?'It has one labeled source.':`${n} of its ${g} labeled sources ${n===1?'appears':'appear'} here. The headline uses the best one.`,
- open:'Look up on Semantic Scholar:',theq:'the question’s paper',src:'source',copyq:'Copy link to this question',next:'Next question',close:'Close',copied:'Link copied.',copy:'Copy this link: ',others:'The same question under every change',missing:'That link names a question that isn’t in this set, so this is the full view.',none:'No questions here.',field:(n,l,g,k,o)=>`${n}: ${l} lost, ${g} gained, ${k} kept, ${o} never had a source`,
+ open:'Look up on Semantic Scholar:',theq:'the question’s paper',src:'source',copyq:'Copy link to this question',next:'Next question',close:'Close',copied:'Link copied.',done:'Copied.',copy:'Copy this link: ',others:'The same question under every change',missing:'That link names a question that isn’t in this set, so this is the full view.',none:'No questions here.',field:(n,l,g,k,o)=>`${n}: ${l} lost, ${g} gained, ${k} kept, ${o} never had a source`,
  about:`<p>The data is public: 3,672 test queries from five <a href="https://github.com/beir-cellar/beir">BEIR</a> datasets. Some are questions, others are claims, arguments or paper titles. Each one has documents labeled as its sources. A question counts as having its source when at least one labeled document is within the results your app uses.</p>
  <p>The two rerankers reorder the first ten results. The other changes keep twenty. A position beyond those isn’t known.</p>
  <p>In ArguAna, the query’s own text is also in the collection. It is never the right answer, so it is removed from every list. <a href="https://discuss.huggingface.co/t/a-reranker-left-recall-10-identical-and-214-of-1-388-queries-lost-their-evidence/194610/4">John6666 found this</a>, and our published counts were corrected on December 26, 2026.</p>
  <p>The labels are incomplete. A question that lost its labeled source may have received another useful document. This page measures search results, not the answers a model writes, and it doesn’t say which model is better.</p>
- <p>The page shows IDs and not texts, because the datasets don’t share one license that allows republishing them.</p>
+ <p>In the embedding model changes, every model runs in 8-bit, except where the page says fp32, and reads the first 128 tokens of each document. bge-small runs without the query instruction its authors suggest, and it can read up to 512 tokens. With other settings the counts would be different.</p>
+ <p>For scale, the smallest change here is the same MiniLM-L6 in fp32 instead of 8-bit. At 3 results, 104 questions lost their source and 83 gained it.</p>
+ <p>SciFact shows its claims, by the Allen Institute for AI, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The other four show IDs, because the datasets don’t share one license that allows republishing their texts.</p>
  <p>Everything runs in your browser. The page loads nothing else and sends nothing. The saved rankings and the code are in the repository: <a href="https://github.com/danielfullsite/memora-checks/tree/main/research/rank-v4">rerankers</a>, <a href="https://github.com/danielfullsite/memora-checks/tree/main/research/rank-v5">embedding models</a> and <a href="https://github.com/danielfullsite/memora-checks/tree/main/research/rank-v6">chunk size</a>.</p>`},
 es:{other:'English',title:'Lo que el promedio esconde',lead:'Elige un cambio en un buscador. Mira cuáles de 3,672 preguntas perdieron su fuente y cuáles la ganaron.',change:'Cambio',depth:'Resultados que usa tu app',dataset:'Conjunto de datos',more:'Ver más',each:'Cada cuadro es una pregunta. Elige uno para ver qué le pasó.',copyview:'Copiar enlace a esta vista',how:'Cómo se midió',repo:'Haz la misma prueba con tu buscador: Memora Checks en GitHub',
  groups:['Reranker','Modelo de embeddings','Tamaño de fragmento'],
@@ -155,19 +180,24 @@ es:{other:'English',title:'Lo que el promedio esconde',lead:'Elige un cambio en 
  zero:'Un reranker sólo reordena los mismos diez resultados, así que con 10 nada cambia. Prueba con 3.',
  avg:(k,a,b)=>k===1?`Preguntas con una fuente en primer lugar: <b>${a}% → ${b}%</b>.`:`Preguntas con una fuente en los primeros ${k}: <b>${a}% → ${b}%</b>.`,recall:(a,b)=>` Recall@10: ${a} → ${b}.`,
  st:{lost:'La perdieron',gained:'La ganaron',kept:'La conservan',none:'Nunca la tuvieron'},lost:'perdidas',gained:'ganadas',
+ eg:'Una que perdió su fuente:',open1:'Ver esta pregunta',
+ keep:'Déjala puesta en tu proyecto',keeplead:'En un proyecto de Python en GitHub, corre esto donde corre tu app. Encuentra tu buscador y redacta las preguntas. Guarda en git lo que escribe, y cada cambio que haga perder su fuente a una pregunta recibe un comentario que dice cuál.',keepnote:'Gratis y de código abierto. Sin cuenta. Si tu buscador usa un modelo de pago, pregunta antes de correr.',copycmd:'Copiar',seecomment:'Ver un comentario',howkeep:'Cómo funciona',
  all:'Los cinco conjuntos',order:{lost:'Primero las caídas más grandes.',gained:'Primero las subidas más grandes.',kept:'Primero las caídas más grandes. Todas conservan una fuente.',none:'Sin fuente entre los resultados usados, ni antes ni después.'},
  q:'pregunta',out:m=>`fuera de ${m}`,was:r=>`Su fuente estaba en el #${r}.`,wasnt:m=>`Su fuente no estaba en los primeros ${m}.`,now:r=>` Ahora está en el #${r}.`,nowout:m=>` Ahora no está en los primeros ${m}.`,same:r=>`Su fuente sigue en el #${r}.`,never:m=>`Su fuente no está en los primeros ${m}, ni antes ni después.`,
  before:'Antes',after:'Después',cut:k=>`Tu app lee ${k}`,srcs:(n,g)=>g===1?'Tiene una sola fuente marcada.':`Aquí ${n===1?'aparece':'aparecen'} ${n} de sus ${g} fuentes marcadas. El título usa la mejor.`,
- open:'Buscar en Semantic Scholar:',theq:'el artículo de la pregunta',src:'fuente',copyq:'Copiar enlace a esta pregunta',next:'Siguiente pregunta',close:'Cerrar',copied:'Enlace copiado.',copy:'Copia este enlace: ',others:'La misma pregunta con cada cambio',missing:'Ese enlace nombra una pregunta que no está en este conjunto, así que ves la vista completa.',none:'Aquí no hay preguntas.',field:(n,l,g,k,o)=>`${n}: ${l} perdidas, ${g} ganadas, ${k} conservan su fuente, ${o} nunca la tuvieron`,
+ open:'Buscar en Semantic Scholar:',theq:'el artículo de la pregunta',src:'fuente',copyq:'Copiar enlace a esta pregunta',next:'Siguiente pregunta',close:'Cerrar',copied:'Enlace copiado.',done:'Copiado.',copy:'Copia este enlace: ',others:'La misma pregunta con cada cambio',missing:'Ese enlace nombra una pregunta que no está en este conjunto, así que ves la vista completa.',none:'Aquí no hay preguntas.',field:(n,l,g,k,o)=>`${n}: ${l} perdidas, ${g} ganadas, ${k} conservan su fuente, ${o} nunca la tuvieron`,
  about:`<p>Los datos son públicos: 3,672 consultas de prueba de cinco conjuntos de <a href="https://github.com/beir-cellar/beir">BEIR</a>. Algunas son preguntas; otras son afirmaciones, argumentos o títulos de artículos. Cada una tiene documentos marcados como sus fuentes. Una pregunta tiene su fuente cuando al menos un documento marcado está entre los resultados que usa tu app.</p>
  <p>Los dos rerankers reordenan los primeros diez resultados. Los demás cambios guardan veinte. Más allá de eso no se conoce la posición.</p>
  <p>En ArguAna, el texto de la propia consulta también está en la colección. Nunca es la respuesta correcta, así que se quita de todas las listas. <a href="https://discuss.huggingface.co/t/a-reranker-left-recall-10-identical-and-214-of-1-388-queries-lost-their-evidence/194610/4">Lo encontró John6666</a>, y corregimos nuestras cifras publicadas el 26 de diciembre de 2026.</p>
  <p>Las marcas están incompletas. Una pregunta que perdió su fuente marcada pudo recibir otro documento útil. Esta página mide resultados de búsqueda, no las respuestas que escribe un modelo, y no dice qué modelo es mejor.</p>
- <p>La página muestra identificadores y no textos, porque los conjuntos no comparten una licencia que permita volver a publicarlos.</p>
+ <p>En los cambios de modelo de embeddings, todos corren en 8 bits, salvo donde la página dice fp32, y leen los primeros 128 tokens de cada documento. bge-small corre sin la instrucción que sus autores sugieren para las consultas, y puede leer hasta 512 tokens. Con otra configuración, los conteos serían distintos.</p>
+ <p>Como referencia, el cambio más chico es el mismo MiniLM-L6 en fp32 en vez de 8 bits. Con 3 resultados, 104 preguntas perdieron su fuente y 83 la ganaron.</p>
+ <p>SciFact muestra sus afirmaciones, del Allen Institute for AI, con licencia <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Los otros cuatro muestran identificadores, porque los conjuntos no comparten una licencia que permita volver a publicar sus textos.</p>
  <p>Todo corre en tu navegador. La página no carga nada más ni envía nada. Las listas guardadas y el código están en el repositorio: <a href="https://github.com/danielfullsite/memora-checks/tree/main/research/rank-v4">rerankers</a>, <a href="https://github.com/danielfullsite/memora-checks/tree/main/research/rank-v5">modelos de embeddings</a> y <a href="https://github.com/danielfullsite/memora-checks/tree/main/research/rank-v6">tamaño de fragmento</a>.</p>`}};
 
 const START=CH.find(c=>c.id==='bge');
 let S={lang:'en',ch:START,k:3,set:'',q:null},filter='lost',shown=12,bad=false,jump=false;
+const text=q=>q.c==='scifact'?words[q.id]||'':'';
 const best=(q,l)=>q.docs.reduce((m,d)=>d.r[l]&&(!m||d.r[l]<m)?d.r[l]:m,0);
 const look=(q,ch=S.ch,k=S.k)=>{const a=best(q,ch.a),b=best(q,ch.b),A=a>0&&a<=k,B=b>0&&b<=k;return{q,a,b,s:A?(B?'kept':'lost'):(B?'gained':'none')}};
 const pos=(r,m)=>r?'#'+r:T[S.lang].out(m);
@@ -193,11 +223,17 @@ function draw(){const t=T[S.lang],rows=all(),n={lost:0,gained:0,kept:0,none:0};r
   $('finding').textContent=mean+(fixed?'':t.find(num(n.lost),num(n.gained)));
   const recall=l=>(Q.reduce((s,q)=>s+q.docs.filter(d=>d.r[l]&&d.r[l]<=10).length/q.gold,0)/Q.length).toFixed(3);
   $('average').innerHTML=(bad?esc(t.missing)+' ':'')+(fixed?t.zero:t.avg(S.k,pct(had),pct(has))+t.recall(recall(S.ch.a),recall(S.ch.b)));
-  $('what').textContent=t.what(S.ch);
+  $('what').textContent=t.what(S.ch);example(rows);
   $('filters').innerHTML=['lost','gained','kept','none'].map(f=>`<button type="button" data-f="${f}" aria-pressed="${f===filter}"><strong>${num(n[f])}</strong><i class="i ${f}"></i>${t.st[f]}</button>`).join('');
   $('set').innerHTML=`<option value="">${t.all}</option>`+Object.entries(NAMES).map(([k,v])=>`<option value="${k}"${k===S.set?' selected':''}>${v}</option>`).join('');
   $('about').innerHTML=t.about;field(rows);list(rows);story=mean;one();
   if(jump){jump=false;if(S.q)$('case').scrollIntoView({block:'start'})}}
+
+// the biggest fall among the questions whose text can be shown
+function example(rows){const t=T[S.lang],far=S.ch.max+1,x=rows.filter(x=>x.s==='lost'&&text(x.q)).sort((x,y)=>((y.b||far)-y.a)-((x.b||far)-x.a)||x.a-y.a)[0],box=$('eg');
+  box.hidden=!x||!!S.q;if(box.hidden){box.innerHTML='';return}
+  box.innerHTML=`<span class="small">${t.eg}</span><p class="text" lang="en" style="margin:0">“${esc(text(x.q))}”</p>${t.was(x.a)}${x.b?t.now(x.b):t.nowout(S.ch.max)} <button type="button">${t.open1}</button>`;
+  box.querySelector('button').onclick=()=>pick(x.q.c,x.q.id)}
 
 let grid={},story='';
 function field(rows){const t=T[S.lang],box=$('field'),w=box.clientWidth||600,p=w<560?6:9,z=p-1.5,per=Math.floor(w/p);grid={p,per};
@@ -210,7 +246,7 @@ function hit(e){const s=e.target.closest&&e.target.closest('svg[data-c]');if(!s)
 
 function list(rows){const t=T[S.lang],r=ranked(rows,filter);
   $('order').textContent=r.length?t.order[filter]:t.none;
-  $('list').innerHTML=r.slice(0,shown).map(x=>`<button type="button" class="item" data-c="${x.q.c}" data-q="${esc(x.q.id)}"><i class="i ${x.s}" style="flex:none;margin:0"></i><span class="id">${esc(x.q.id)}<small>${NAMES[x.q.c]}</small></span><span class="move">${pos(x.a,S.ch.max)} → ${pos(x.b,S.ch.max)}</span></button>`).join('');
+  $('list').innerHTML=r.slice(0,shown).map(x=>`<button type="button" class="item" data-c="${x.q.c}" data-q="${esc(x.q.id)}"><i class="i ${x.s}" style="flex:none;margin:0"></i>${text(x.q)?`<span class="id words" lang="en">${esc(text(x.q))}<small>${NAMES[x.q.c]} ${esc(x.q.id)}</small></span>`:`<span class="id">${esc(x.q.id)}<small>${NAMES[x.q.c]}</small></span>`}<span class="move">${pos(x.a,S.ch.max)} → ${pos(x.b,S.ch.max)}</span></button>`).join('');
   $('more').hidden=r.length<=shown}
 
 function ladder(x,w){const t=T[S.lang],m=S.ch.max,left=62,end=w-left>400?70:16,step=(w-left-end)/m,X=r=>left+(r-.5)*step,off=w-end/2,ya=34,yb=112,size=Math.min(14,step-3);
@@ -228,7 +264,7 @@ function one(){const box=$('case'),t=T[S.lang];box.hidden=!S.q;if(!S.q){box.inne
   const head=x.a&&x.a===x.b?t.same(x.a):!x.a&&!x.b?t.never(m):(x.a?t.was(x.a):t.wasnt(m))+(x.b?t.now(x.b):t.nowout(m));
   const s2=q.c==='scidocs'?i=>'https://www.semanticscholar.org/paper/'+i:q.c==='scifact'?i=>'https://api.semanticscholar.org/CorpusID:'+i:null;
   const links=s2?[...(q.c==='scidocs'?[[q.id,t.theq]]:[]),...docs.slice(0,3).map((d,i)=>[d.id,docs.length>1?`${t.src} ${i+1}`:t.src])].map(([i,n])=>`<a href="${esc(s2(i))}" rel="noreferrer">${n}</a>`).join(', '):'';
-  box.innerHTML=`<p class="small" style="margin:0 0 4px"><i class="i ${x.s}"></i>${NAMES[q.c]}, ${t.q} <span class="full">${esc(q.id)}</span></p><h2>${head}</h2><p>${t.names[S.ch.id]}. ${story}</p><div id="ladder"></div><p class="small">${t.srcs(docs.length,q.gold)}${links?` ${t.open} ${links}.`:''}</p>
+  box.innerHTML=`<p class="small" style="margin:0 0 4px"><i class="i ${x.s}"></i>${NAMES[q.c]}, ${t.q} <span class="full">${esc(q.id)}</span></p>${text(q)?`<p class="text" lang="en">“${esc(text(q))}”</p>`:''}<h2>${head}</h2><p>${t.names[S.ch.id]}. ${story}</p><div id="ladder"></div><p class="small">${t.srcs(docs.length,q.gold)}${links?` ${t.open} ${links}.`:''}</p>
   <div class="bar"><button type="button" class="main" id="copyq">${t.copyq}</button><button type="button" id="next">${t.next}</button><button type="button" id="close">${t.close}</button><span class="small" id="saidq" role="status"></span></div>
   <details><summary>${t.others}</summary><table><thead><tr><th>${t.change}</th><th>${t.before}</th><th>${t.after}</th></tr></thead><tbody>${CH.map(c=>{const y=look(q,c);return`<tr${c===S.ch?' class="on"':''}><td><a href="${esc(hash({ch:c}))}"><i class="i ${y.s}"></i>${t.names[c.id]}</a></td><td>${pos(y.a,c.max)}</td><td>${pos(y.b,c.max)}</td></tr>`}).join('')}</tbody></table></details>`;
   $('ladder').innerHTML=ladder(x,$('ladder').clientWidth||600);
@@ -245,6 +281,7 @@ $('set').onchange=e=>{shown=12;go({set:e.target.value,q:null})};
 $('filters').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;shown=12;draw();$('filters').querySelector(`[data-f="${filter}"]`).focus()}};
 $('list').onclick=e=>{const b=e.target.closest('[data-q]');if(b)pick(b.dataset.c,b.dataset.q)};
 $('more').onclick=()=>{shown+=50;list(all())};$('share').onclick=()=>copy('said');
+$('copycmd').onclick=async()=>{const t=T[S.lang],c=$('cmd').textContent;try{await navigator.clipboard.writeText(c);$('saidcmd').textContent=t.done}catch{getSelection().selectAllChildren($('cmd'))}};
 $('field').onclick=e=>{const q=hit(e);if(q)pick(q.c,q.id)};
 $('field').onpointermove=e=>{const q=hit(e),tip=$('tip');tip.hidden=!q;if(!q)return;const x=look(q),t=T[S.lang];tip.textContent=`${NAMES[q.c]} ${q.id}: ${pos(x.a,S.ch.max)} → ${pos(x.b,S.ch.max)}`;tip.style.left=Math.min(e.pageX+12,document.documentElement.clientWidth-270)+'px';tip.style.top=e.pageY+16+'px'};
 $('field').onpointerleave=()=>{$('tip').hidden=true};
