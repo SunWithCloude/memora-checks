@@ -194,7 +194,7 @@ td[data-label]:before{display:block;content:attr(data-label);font-size:11px;font
     <pre id="ciPreview" tabindex="0"><code id="yaml"></code></pre>
     <div class="group">
       <button id="copyCI" class="primary"></button><button id="downloadCI"></button>
-      <a id="ciGuide" href="https://github.com/danielfullsite/memora-checks/blob/v0.1.25/docs/guides/github-action.md" target="_blank" rel="noopener noreferrer"></a>
+      <a id="ciGuide" href="https://github.com/danielfullsite/memora-checks/blob/v0.1.26/docs/guides/github-action.md" target="_blank" rel="noopener noreferrer"></a>
     </div>
     <small id="ciStatus" role="status"></small>
     <p id="ciCheck"></p>
@@ -1205,9 +1205,9 @@ function memoraCiStep(k, language = 'en') {
           cd "$RUNNER_TEMP/memora-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           tool=$(mktemp)
           trap 'rm -f "$tool"' EXIT
-          # memora-checks v0.1.25 · Python 3.10+
-          curl -qfsS --max-time 30 -o "$tool" https://raw.githubusercontent.com/danielfullsite/memora-checks/da11ac4056f9659faf9a195107f0b31227d8f140/examples/ranked/ranked_diff.py
-          echo "426e0d2496da8b02d8e847681d4d4f073c5003b586a2ce6961a88462b6ac652b  $tool" | sha256sum --check --status -
+          # memora-checks v0.1.26 · Python 3.10+
+          curl -qfsS --max-time 30 -o "$tool" https://raw.githubusercontent.com/danielfullsite/memora-checks/8eef3af348a596ad441d333b748f04cdda7fe2e2/examples/ranked/ranked_diff.py
+          echo "7d21d8b2a5a03d175f68ec76e98ee3e5e0eb29ddf0779e34c2e1f978acda3d1e  $tool" | sha256sum --check --status -
           python3 -I -S - "$tool" <<'PY'
           import os, runpy, sys
           from pathlib import Path
@@ -1253,7 +1253,7 @@ function pythonWorkflow(k, search) {
     "    timeout-minutes: 10",
     "    steps:",
     "      # Public test data only. Logs and run artifacts may contain names.",
-    "      - uses: danielfullsite/memora-checks@da11ac4056f9659faf9a195107f0b31227d8f140 # v0.1.25",
+    "      - uses: danielfullsite/memora-checks@8eef3af348a596ad441d333b748f04cdda7fe2e2 # v0.1.26",
     "        with:",
     "          k: '"+k+"'",
     "          report-only: 'true'",
