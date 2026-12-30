@@ -33,6 +33,22 @@ To inspect a local pair from `make_pair`, call `report(pair["before_json"], pair
 
 The helper expands the fixed rule to exact IDs from both saved rankings, keeps the same labels for both runs, then calls the unchanged adapter. Recompute for each new pair. It preserves the adapter’s limits, including 100 forbidden IDs per question. Stop on exceptions, invalid data or missing output. The helper raises `ValueError` for a malformed revision rule or a conflict with a required passage. This example takes the adapter’s two JSON strings directly. The original capture mapper still requires a registry of exact IDs.
 
+### What if a passage has an ID but no verified revision?
+
+A [reader reproduced this case](https://github.com/langgenius/dify/discussions/49430#discussioncomment-20892673). With the approved source first, `policy#returns` in second place can still pass the rank example. It is a non-null string and the prefix `policy` does not match `policy@1`. Neither flag verifies which revision was indexed.
+
+Check each hit against the original indexing record in the exporter and check the saved captures again before scoring. If the revision cannot be established on either side, stop. Preserve the rank for diagnosis. Using the current page revision could hide a stale copy.
+
+For a concrete test, the existing `make_pair` mapper uses a frozen registry of exact IDs. Keep `policy@2#main` first and set k to 2. The test uses these three controls.
+
+| Second hit | Registry evidence | Expected result |
+| --- | --- | --- |
+| `policy#returns` | Unregistered in either capture | Incomplete · the mapper raises `InvalidCapture` |
+| `policy@1#returns` | Registered and explicitly forbidden in the candidate | BLOCK |
+| `policy@2#returns` | Registered and permitted in the candidate | PASS |
+
+Run the controls from the repository root with `python3 -m unittest discover -s examples/dify-capture -p test_forbidden_ranks.py`. The registry must be independent of the two rankings. If only page revisions are available, use the verified revision attached to each indexed hit. Keep the same controls for the next update.
+
 ## Try one authorized change in your own Dify app
 
 1. Before measuring, freeze anonymous case IDs, independently reviewed required and forbidden **revision-specific source IDs**, explicit abstention flags, k, and the approved registry of revision IDs (including neutral distractors and old revisions). Keep the same query meaning, labels and result cutoff across both runs. Change only the intended index or document configuration; record provenance separately. Do not create expected IDs from retrieved results.

@@ -2,6 +2,7 @@
 import json
 import unittest
 
+from capture_pair import InvalidCapture, make_pair
 from forbidden_ranks import report
 from memora_dify.policy import evaluate
 
@@ -100,6 +101,40 @@ class RevisionRuleTest(unittest.TestCase):
         self.assertEqual(result["decision"]["verdict"], "INVALID")
         self.assertEqual(result["forbidden_ranks"], [])
         self.assertFalse(result["decision"]["allow_release"])
+
+
+class RevisionEvidenceTest(unittest.TestCase):
+    def test_missing_revision_requires_an_independent_registry_on_both_sides(self):
+        current, retired = "policy@2#main", "policy@1#returns"
+        unknown, verified = "policy#returns", "policy@2#returns"
+        labels = {"id": "q", "relevant": [current], "abstain": False}
+
+        def labeled(second):
+            return json.dumps([{**labels, "forbidden": ["policy@1#*"],
+                                "retrieved": [current, second]}])
+
+        # The non-null ID has no revision. Neither flag can infer its age.
+        result = report(labeled(verified), labeled(unknown), 2,
+                        revision_rules=True, require_known_sources=True)
+        self.assertEqual(result["decision"]["verdict"], "PASS")
+        self.assertEqual(result["forbidden_ranks"], [])
+
+        # Exact identities come from the reviewed indexing record, fixed before either run.
+        policy = {"k": 2, "revision_ids": [current, retired, verified],
+                  "cases": [{**labels, "forbidden": [retired]}]}
+
+        def captured(second):
+            hits = [{"metadata": {"memora_revision_id": source}}
+                    for source in (current, second)]
+            return [{"id": "q", "result": hits}]
+
+        for before, after in [(unknown, verified), (verified, unknown)]:
+            with self.assertRaises(InvalidCapture):
+                make_pair(policy, captured(before), captured(after))
+        stale = make_pair(policy, captured(verified), captured(retired))
+        self.assertEqual(stale["decision"]["verdict"], "BLOCK")
+        fixed = make_pair(policy, captured(retired), captured(verified))
+        self.assertEqual(fixed["decision"]["verdict"], "PASS")
 
 
 if __name__ == "__main__":
