@@ -6,9 +6,13 @@ Changes that can stop a command you already use are marked **Check this**.
 
 ## Unreleased
 
-Not yet in a package.
+Nothing yet.
 
-- **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
+## langchain-memora-checks 0.1.1 (2026-12-31)
+
+Its own package on PyPI, with its own number.
+
+- **Python:** `RetrievalRecorder` and `compare_retrievers` take one expected source as plain text. Before, they split it into letters and reported it as never found. Thanks @ironutility1996-stack.
 
 ## 0.1.27 (2026-12-31), npm only
 

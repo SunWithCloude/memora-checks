@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Publish only the selected registry after a reviewed tag (PyPI v0.1.26, npm v0.1.27, LangChain langchain-v0.1.0)
+        description: Publish only the selected registry after a reviewed tag (PyPI v0.1.26, npm v0.1.27, LangChain langchain-v0.1.1)
         type: choice
         default: verify
         options: [verify, npm, pypi, pypi-langchain]
@@ -90,7 +90,7 @@ jobs:
   # Second project on PyPI (langchain-memora-checks); needs its own trusted publisher for this workflow and environment.
   # Its own job and tag, so it can ship without a new memora-checks version.
   pypi-langchain:
-    if: inputs.target == 'pypi-langchain' && github.repository == 'danielfullsite/memora-checks' && github.ref == 'refs/tags/langchain-v0.1.0'
+    if: inputs.target == 'pypi-langchain' && github.repository == 'danielfullsite/memora-checks' && github.ref == 'refs/tags/langchain-v0.1.1'
     needs: verify
     environment: pypi
     runs-on: ubuntu-latest
