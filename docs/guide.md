@@ -208,7 +208,7 @@ repos:
       - id: memora-checks
         name: memora-checks (paired retrieval regression check)
         language: node
-        additional_dependencies: ["memora-checks@0.1.17"]
+        additional_dependencies: ["memora-checks@0.1.27"]
         entry: memora-checks
         args: ["--baseline-from-git", "HEAD", "results.jsonl", "--k", "5"]
         pass_filenames: false
