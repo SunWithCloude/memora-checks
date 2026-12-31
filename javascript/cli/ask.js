@@ -35,6 +35,30 @@ const failure = (error) => {
 };
 
 let app;
+
+let accepted = Infinity;
+/** Ask for the usual number of results or, when the file says that the search refuses that many, for the most that it accepts. */
+async function ask(question) {
+  if (app.FEWER !== true) return app.search(question);
+  const most = Math.min(Math.max(Number(app.K) || 0, 10), accepted);
+  try {
+    return await app.search(question, most);
+  } catch (error) {
+    let found, low = 0, high = most;
+    while (high - low > 1) {
+      const middle = low ? Math.floor((low + high) / 2) : 1; // When one result fails too, the number is not the reason.
+      try {
+        [found, low] = [await app.search(question, middle), middle];
+      } catch {
+        high = middle;
+      }
+    }
+    if (!low) throw error;
+    accepted = low;
+    return found;
+  }
+}
+
 process.on("message", async (job) => {
   try {
     if (job.load) {
@@ -42,10 +66,11 @@ process.on("message", async (job) => {
       if (typeof app.search !== "function") throw Error("it does not export a function called search");
       return process.send({ k: app.K, used: [...used] });
     }
-    let found = await app.search(job.question);
+    let found = await ask(job.question);
+    const most = Number.isFinite(accepted) ? accepted : undefined;
     if (job.probe) {
       const reading = readIds(found, 3, job.gold);
-      return process.send({ reading, shape: shape(found), empty: !reading && (() => { try { return !readSources(found).length; } catch { return false; } })(), reached: [...reached], used: [...used] });
+      return process.send({ most, reading, shape: shape(found), empty: !reading && (() => { try { return !readSources(found).length; } catch { return false; } })(), reached: [...reached], used: [...used] });
     }
     if (!Array.isArray(found) || found.some((value) => value !== null && typeof value === "object")) found = readSources(found);
     found = found.map((value) => (value === null || value === undefined ? "" : String(value)));

@@ -219,6 +219,69 @@ test("CommonJS, and a function that takes an object", (t) => {
   assert.match(app.read("retrieval-check/search.mjs"), /searchDocs\(\{ query: question, limit: Math\.max\(K, 10\) \}\)/);
 });
 
+test("a formula is never proposed, and whoever names it still gets it", (t) => {
+  const files = { "lib/maths.ts": "export function similarity(query: Float32Array, docs: Float32Array[]) { return docs.map((doc) => doc[0]); }\nexport function rankByCosine(query: string, matrix: number[][]) { return matrix; }\nexport function cosineSimilarity(q, d) { return [1]; }\nexport async function findSimilar(query: string, k = 4): Promise<Hit[]> { return []; }\nexport async function similaritySearch(query: string, k = 4): Promise<Hit[]> { return []; }\n" };
+  const app = project(t, files, false), found = findSearches(app.root, [path.join(app.root, "lib/maths.ts")]);
+  assert.deepEqual(found.filter((item) => item.score > 0).map((item) => item.name).sort(), ["findSimilar", "similaritySearch"]);
+  assert.ok(found.some((item) => item.name === "cosineSimilarity"));
+});
+
+test("a search that refuses more results than it has documents", (t) => {
+  const strict = SEARCH.replace("const asked", 'if (topK > readdirSync("docs").length) throw Error(`${topK} is too many`);\n  const asked');
+  const app = project(t, { "find.js": strict, ...DOCS });
+  const said = app.init(["--k", "1"]);
+  assert.match(said, /asked for more than 3 results, it fails, so I ask for the most that it accepts/);
+  const wrote = app.read("retrieval-check/search.mjs");
+  assert.match(wrote, /K = 1;[\s\S]*FEWER = true;[\s\S]*search\(question, most = Math\.max\(K, 10\)\)[\s\S]*yourSearch\(question, most\)/);
+  assert.match(app.go(["run"]), /0 worse/);
+  // With one document less the search accepts less, and what is said is which source was lost.
+  const page = app.read("docs/returns.md");
+  rmSync(path.join(app.root, "docs/returns.md"));
+  assert.match(app.go(["run"]), /lost docs\/returns\.md/);
+  app.put("docs/returns.md", page);
+  for (let i = 0; i < 12; i++) app.put(`docs/more${i}.md`, `# More ${i}\n`);
+  assert.match(app.go(["run"]), /0 worse/);
+  // With ten documents or more, the file is the one that it always was.
+  rmSync(path.join(app.root, "retrieval-check"), { recursive: true });
+  assert.doesNotMatch(app.init(), /it fails/);
+  assert.match(app.read("retrieval-check/search.mjs"), /results reach your model\n\n\/\*\*[\s\S]*search\(question\) \{\n  const found = await yourSearch\(question, Math\.max\(K, 10\)\);/);
+});
+
+test("the number of results is not blamed for another failure", (t) => {
+  const app = project(t, { "find.js": 'export async function search(query, topK = 3) {\n  console.log("called");\n  throw Error(`no index for ${topK}`);\n}\n', ...DOCS });
+  const said = app.init([], 2);
+  assert.match(said, /Error: no index for 10/);
+  assert.equal(said.split("called").length - 1, 2);
+  assert.ok(!app.has("retrieval-check"));
+});
+
+test("a switch is written down and is not asked as a secret", (t) => {
+  const app = project(t, { "find.js": SEARCH.replace("const asked", "const { SEARCH_KEY, SHOP_TELEMETRY_ENABLED, SHOP_PIN } = process.env;\n  const asked"),
+    ".env.local": "SEARCH_KEY=abcdef-very-private\nSHOP_TELEMETRY_ENABLED=False\nSHOP_PIN=0\n", ".gitignore": ".env*\n", ...DOCS });
+  assert.match(app.init(), /add these as repository secrets: SEARCH_KEY, SHOP_PIN\./);
+  const flow = app.read(".github/workflows/retrieval-check.yml");
+  assert.match(flow, /SEARCH_KEY: \$\{\{ secrets\.SEARCH_KEY \}\}\n      SHOP_PIN: \$\{\{ secrets\.SHOP_PIN \}\}\n      SHOP_TELEMETRY_ENABLED: "False"\n    steps:/);
+});
+
+test("the last line tells a draft from a confirmed question", (t) => {
+  const app = project(t, { "find.js": SEARCH, ...DOCS });
+  assert.match(app.init(), /never stops a change, so for now the check only watches/);
+  assert.match(app.go(["run"]), /4 questions, all drafts: nobody has confirmed one yet\. This check only watches/);
+  app.put("docs/returns.md", "Moved.\n");
+  let said = app.go(["run"], 0, { GITHUB_ACTIONS: "true" });
+  assert.match(said, /4 questions, all drafts: nobody has confirmed one yet\.\nNOT STOPPED: 2 drafts got worse/);
+  assert.match(said, /::warning title=Memora Checks did not stop this change::Lost their source: Returns: Refund window \(draft\)/);
+  const data = JSON.parse(app.read("retrieval-check/questions.json"));
+  delete data.questions.find((item) => item.question === "Returns: Refund window").draft;
+  app.put("retrieval-check/questions.json", JSON.stringify(data));
+  said = app.go(["run"], 1);
+  assert.match(said, /4 questions: 1 confirmed, 3 drafts\.\nFAILED: 1 confirmed question and 1 draft got worse\./);
+  assert.match(app.go(["run", "--max-lost", "1"]), /NOT STOPPED: 1 confirmed question and 1 draft got worse/);
+  app.put("retrieval-check/questions.json", JSON.stringify({ questions: data.questions.map(({ draft, ...item }) => item) }));
+  app.go(["run", "--accept"]);
+  assert.match(app.go(["run"]).trimEnd(), /4 questions, all confirmed\.$/);
+});
+
 test("which functions it proposes", (t) => {
   const names = (files) => {
     const app = project(t, files, false);

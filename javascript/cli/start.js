@@ -24,6 +24,10 @@ const GOLD = ["expect", "relevant_paths", "relevantPaths", "expected_paths", "ex
 const NOT_DOCS = new Set(["AGENTS", "CLAUDE", "GEMINI", "CHANGELOG", "CONTRIBUTING", "CODE_OF_CONDUCT", "SECURITY", "LICENSE", "NOTICE"]);
 const PLAIN_HEADINGS = new Set(["introduction", "overview", "installation", "table of contents", "contents", "license", "references", "summary", "conclusion", "getting started", "usage", "requirements", "contributing", "changelog"]);
 const ORDINARY = /^(HOME|PATH|USER|LOGNAME|SHELL|TERM|LANG|LC_.*|TMP|TEMP|TMPDIR|PWD|TZ|CI|EDITOR|DISPLAY|HOSTNAME|PORT|DEBUG|(NO|FORCE)_COLOR|NODE_.*|npm_.*|NPM_.*|NEXT_RUNTIME|TSX_.*|ESBUILD_.*|XDG_.*|GITHUB_.*|RUNNER_.*|MEMORA_.*|SSL_.*|.*_proxy|.*_PROXY)$/;
+// A switch or a size, such as TELEMETRY_ENABLED=false, is no secret.
+const SIZES = /(^|_)(K|TOP_K|SIZE|LIMIT|TIMEOUT|COUNT|MAX|MIN|DIM|DIMS|DIMENSIONS?|WORKERS|THREADS|OVERLAP|BATCH|ENABLED|DISABLED|DEBUG|VERBOSE|LEVEL)(_|$)/;
+const isPlain = (name, value) => !/KEY|TOKEN|SECRET|PASS|CREDENTIAL|AUTH|PIN(_|$)/.test(name)
+  && (/^(true|false|yes|no|on|off|none|debug|info|warning|error|critical)$/i.test(value) || value === "0" || value === "1" || SIZES.test(name) && /^\d{1,6}(\.\d{1,4})?$/.test(value));
 const PRIVATE = /KEY|TOKEN|SECRET|PASS|PWD|URL|URI|DSN|CREDENTIAL|AUTH/;
 const UNREADY = /not (?:yet |been )*(?:initiali[sz]ed|open(?:ed)?|loaded|ready|connected|configured)|\bcall \S+\(\)|\b(?:initiali[sz]e|open|load|connect) \w+ first/i;
 const NOTE = "Drafts by memora-checks init. Nobody has checked them. Read each one: is it something people ask, and is that the source it should find? Fix or delete it, then remove its \"draft\" line. A draft that loses its source is named and never fails the check. A checked question does fail it.";
@@ -160,6 +164,7 @@ class Search {
     const said = await this.hear();
     for (const name of said.reached ?? []) this.reached.add(name);
     for (const name of said.used ?? []) this.used.add(name);
+    if (said.most) this.most = said.most;
     return said;
   }
 
@@ -219,10 +224,10 @@ function adapter(item, from, k, reading, fill = false) {
 import ${names} from ${JSON.stringify(specifier(from, source.file))};
 ${item.helps.map((help) => `import { ${help.name} } from ${JSON.stringify(specifier(from, help.file))};\n`).join("")}
 export const K = ${k}; // how many results reach your model
-${setup}
+${item.refuses ? "export const FEWER = true; // your search refuses to return more results than it has, so the check asks for the most that it accepts\n" : ""}${setup}
 /** Return the source of each result, best first. Use names that survive a rebuild of the index. */
-export async function search(question) {
-  const found = await ${target}(${item.args});
+export async function search(question${item.refuses ? ", most = Math.max(K, 10)" : ""}) {
+  const found = await ${target}(${item.refuses ? item.args.replace("Math.max(K, 10)", "most") : item.args});
   return ${last}
 }
 `;
@@ -397,11 +402,12 @@ function mainBranch(top) {
   return far || ["main", "master"].find((name) => names.includes(name)) || (git(top, "symbolic-ref", "--short", "HEAD") ?? "main").trim();
 }
 
-function workflow(root, top, build, secrets) {
+function workflow(root, top, build, secrets, plain = []) {
   const [install, source] = installOf(root, top);
   const folder = posix(top, root);
   const where = folder ? `\n    defaults:\n      run:\n        working-directory: ${JSON.stringify(folder)}` : "";
-  const env = secrets.length ? `\n    env:  # add each one in Settings, Secrets and variables, Actions${secrets.map((name) => `\n      ${name}: \${{ secrets.${name} }}`).join("")}` : "";
+  const env = (secrets.length ? `\n    env:  # add each secret in Settings, Secrets and variables, Actions${secrets.map((name) => `\n      ${name}: \${{ secrets.${name} }}`).join("")}` : plain.length ? "\n    env:" : "")
+    + plain.map((name) => `\n      ${name}: ${JSON.stringify(process.env[name])}`).join("");
   const index = build ? `\n      - name: Prepare what git does not keep\n        run: |\n          ${build}` : "";
   return `# Written by memora-checks init. It asks your questions on every change and names the ones that lost their source.
 name: Retrieval check
@@ -513,12 +519,16 @@ async function probe(item, root, k, asks, typed) {
   let search;
   try {
     const file = path.join(place, "search.mjs");
-    writeFileSync(file, adapter(item, null, k));
+    writeFileSync(file, adapter({ ...item, refuses: Boolean(item.limit) }, null, k)); // Nobody knows yet whether it refuses.
     search = await Search.open(root, file, typed);
     let last, first;
     for (const { text: question, gold = [] } of asks) {
       if (first && !gold.length) break; // Only a question whose source is known can still say more.
       last = await search.send({ question, probe: true, gold });
+      if (search.most && !item.refuses) {
+        item.refuses = true;
+        say(`  asked for more than ${search.most} result${search.most === 1 ? "" : "s"}, it fails, so I ask for the most that it accepts`);
+      }
       if (last.error) throw new Stop(failure(`${item.label} failed on ${JSON.stringify(question)}`, last.error));
       if (last.reading?.[3]) return last.reading;
       first ??= last.reading;
@@ -544,7 +554,7 @@ async function init(args) {
   if (!existsSync(target)) {
     let have = root;
     while (!existsSync(path.join(have, "node_modules/tsx")) && have !== path.dirname(have)) have = path.dirname(have);
-    const item = await choose(findSearches(root, files), args.search, findCalls(root, files), 10 + 5 * args.count, typed && have === path.dirname(have) ? "download" : "");
+    const item = await choose(findSearches(root, files), args.search, findCalls(root, files), 20 + 5 * args.count, typed && have === path.dirname(have) ? "download" : "");
     const missing = [...item.build, ...item.needs];
     if (missing.length) {
       write(target, adapter(item, folder, args.k ?? 5), root);
@@ -636,7 +646,8 @@ async function init(args) {
   } finally {
     search.close();
   }
-  const secrets = [...search.used].filter((name) => process.env[name] && !ORDINARY.test(name) && (settings.includes(name) || PRIVATE.test(name))).sort();
+  const wanted = [...search.used].filter((name) => process.env[name] && !ORDINARY.test(name) && (settings.includes(name) || PRIVATE.test(name))).sort();
+  const plain = wanted.filter((name) => isPlain(name, process.env[name])), secrets = wanted.filter((name) => !plain.includes(name));
   say("\nTrying it in a clean copy, with only what git keeps, as GitHub will.");
   if (args.build) say(`  first, there: ${args.build}`);
   const loose = (git(top, "ls-files", "-o", "--exclude-standard", "-z") ?? "").split("\0").filter((name) => name && !name.split("/").includes(FOLDER) && name !== WORKFLOW);
@@ -655,17 +666,30 @@ async function init(args) {
     return 1;
   }
   if (git(root, "rev-parse", "--show-toplevel") === null) say("This folder is not a git repository, so there is no workflow. In your own build, run: memora-checks run");
-  else if (!write(path.join(top, WORKFLOW), workflow(root, top, args.build, secrets), top) && !/memora-checks\S* run/.test(readFileSync(path.join(top, WORKFLOW), "utf8"))) {
+  else if (!write(path.join(top, WORKFLOW), workflow(root, top, args.build, secrets, plain), top) && !/memora-checks\S* run/.test(readFileSync(path.join(top, WORKFLOW), "utf8"))) {
     say(`  that workflow is yours and does not run this check. Add a step to it: npx --yes memora-checks@${VERSION} run`);
   }
   say(`\n${questions.length} questions, ${questions.filter((item) => item.draft).length} of them drafts that nobody has checked:`);
   for (const item of questions.slice(0, 5)) say(`  ${safe(item.question)}  ->  ${safe(item.expected[0])}`);
   say(`\nNext:\n  1. Read ${FOLDER}/questions.json. Fix or delete each draft and remove its "draft" line.
+     Until then a draft that breaks is named and never stops a change${questions.every((item) => item.draft) ? ", so for now the check only watches" : ""}.
   2. Commit these files. Every pull request then names the questions that lost their source.
   3. When a change is meant: npx memora-checks run --accept saves the new results.
   ${FOLDER}/ holds your questions and the names of your sources. In a public repository anyone can read them.`);
   if (secrets.length) say(`  Before that, add these as repository secrets: ${secrets.join(", ")}. Pull requests from forks do not get them.`);
   return 0;
+}
+
+/** The last lines of a run: what is confirmed, what is a draft, and whether what got worse stopped the change. */
+function verdict(rows, lost, code) {
+  const total = rows.length, drafts = rows.filter((row) => row.group === "draft").length, loose = lost.filter((item) => item.group === "draft").length;
+  const said = total === 1 ? `1 question, ${drafts ? "a draft: nobody has confirmed it yet" : "confirmed"}.`
+    : !drafts ? `${total} questions, all confirmed.` : drafts === total ? `${total} questions, all drafts: nobody has confirmed one yet.`
+      : `${total} questions: ${total - drafts} confirmed, ${drafts} drafts.`;
+  const count = [[lost.length - loose, "confirmed question"], [loose, "draft"]].filter(([n]) => n).map(([n, what]) => `${n} ${what}${n === 1 ? "" : "s"}`).join(" and ");
+  if (code) return `${said}\nFAILED: ${count} got worse.`;
+  if (lost.length) return `${said}\nNOT STOPPED: ${count} got worse and this check lets it pass.${loose ? ` To make a draft count, read it in ${FOLDER}/questions.json and take out its "draft" line.` : ""}`;
+  return said + (drafts === total ? " This check only watches: nothing here can stop a change." : "");
 }
 
 async function run(args) {
@@ -694,12 +718,12 @@ async function run(args) {
   const [before, after, extra] = ranked.shared([ranked.parse(linesOf(saved))], [ranked.parse(linesOf(rows))]);
   const result = { ...ranked.compareRuns(before, after, args.k ?? search.k), ...extra };
   const lost = [...result.worse, ...result.mixed], drafts = lost.filter((item) => item.group === "draft");
-  let report = ranked.text(result);
-  if (drafts.length) report += `\n${drafts.length} of the questions that got worse are drafts nobody has checked: named, not counted as a failure`;
+  const code = Number(lost.length > (process.env.MEMORA_STRICT ? 0 : args.maxLost + drafts.length));
+  const report = `${ranked.text(result)}\n${verdict(rows, lost, code)}`;
   say(report);
   if (args.summary && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Questions that lost their source\n\n\`\`\`\`text\n${report}\n\`\`\`\`\n`);
-  if (process.env.GITHUB_ACTIONS && lost.length) say(`::${drafts.length === lost.length ? "warning" : "error"}::Lost their source: ${lost.slice(0, 5).map((item) => item.id).join("; ").replaceAll("%", "%25").replace(/[\r\n]/g, " ")}`);
-  return Number(lost.length > (process.env.MEMORA_STRICT ? 0 : args.maxLost + drafts.length));
+  if (process.env.GITHUB_ACTIONS && lost.length) say(`::${code ? "error" : "warning title=Memora Checks did not stop this change"}::Lost their source: ${lost.slice(0, 5).map((item) => item.id + (item.group === "draft" ? " (draft)" : "")).join("; ").replaceAll("%", "%25").replace(/[\r\n]/g, " ")}`);
+  return code;
 }
 
 export const usage = `Usage: memora-checks init [options]   set up the check in this project

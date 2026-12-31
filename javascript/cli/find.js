@@ -17,6 +17,12 @@ const ELSEWHERE = /web|google|bing|tavily|serp|duckduckgo|brave|exa(?![a-z])|fir
 const PLAIN = /^(Promise<\s*)?(string|number|boolean|void|never|bigint|RegExp|Response|NextResponse|JSX\.Element|React\w*|ReadableStream|AsyncGenerator|SQL|Buffer)\b(?!\s*\[)/;
 const ASKED = new Set(["query", "question", "q", "text", "prompt", "querytext", "searchquery", "userquery", "querystr", "userquestion", "input", "term", "searchterm", "message", "usermessage", "keyword"]);
 const LIMITS = ["k", "topk", "topn", "nresults", "limit", "numresults", "maxresults", "matchcount", "n", "top", "size", "take", "count"];
+// A formula that compares numbers is part of a search, not a search that takes a question.
+const MATHS = /cosine|euclid|manhattan|jaccard|levenshtein|hamming|dot_?product|distance|similarity(_scores?|_matrix)?$/;
+const NUMBERS = /\b(Float(32|64)Array|number\[\]|Array<number>|Tensor\w*|Vector|Embedding|NdArray)\b|\bnumber\[\]/;
+const MATRICES = new Set(["vectors", "vector", "matrix", "matrices", "embeddings", "docembeddings", "documentembeddings", "corpusembeddings", "queryembedding"]);
+const isMaths = (name, { askType, needs }, gives) => /^(Promise<\s*)?Float(32|64)Array/.test(gives) || needs.some((need) => MATRICES.has(plain(need)))
+  || NUMBERS.test(askType) && !/\bstring\b|Document|Query|\bany\b/.test(askType) || MATHS.test(name) && !/search|retriev|find|top/.test(name);
 const STORES = /\bnew\s+\w*(?:VectorStore|PineconeStore|QdrantVectorStore|MemoryVectorStore|Chroma|PGVectorStore|FaissStore|HNSWLib|MongoDBAtlasVectorSearch|SupabaseVectorStore)\s*\(|\b(?:\w*VectorStore|PineconeStore|Chroma|PGVectorStore|FaissStore|HNSWLib|LanceDB|MongoDBAtlasVectorSearch|Weaviate\w*|Redis\w*Store)\s*\.\s*(?:from|load|initialize)\w*\s*\(/;
 
 const snake = (name) => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
@@ -125,7 +131,7 @@ function fields(type, types) {
 
 /** What the parameters take: how to pass the question, what limits the results, and what else is needed. */
 function signature(code, types, given = new Map()) {
-  let ask = null, limit = null;
+  let ask = null, askType = "", limit = null;
   const args = [], needs = [], helps = [];
   const list = parts(code).filter((part) => !/^this\s*:/.test(part));
   for (const part of list) {
@@ -158,7 +164,7 @@ function signature(code, types, given = new Map()) {
       args.push(pairs.length ? `{ ${pairs.join(", ")} }` : null);
       if (!pairs.length && !free) { args[args.length - 1] = "{}"; }
     } else if (!ask && ASKED.has(plain(own)) && !/^(number|boolean)\b/.test(type) && type.split("|").some((one) => !/\[\]$|^\s*(readonly|Array<|null|undefined)/.test(one))) {
-      ask = own;
+      [ask, askType] = [own, type];
       args.push("question");
     } else if (!limit && LIMITS.includes(plain(own))) {
       limit = own;
@@ -171,7 +177,7 @@ function signature(code, types, given = new Map()) {
     }
   }
   while (args.length && args.at(-1) === null) args.pop();
-  return { ask, limit, needs, helps, args: args.map((arg) => arg ?? "undefined").join(", ") };
+  return { ask, askType, limit, needs, helps, args: args.map((arg) => arg ?? "undefined").join(", ") };
 }
 
 /** After the parameters: the return type and where the body starts and ends. */
@@ -317,6 +323,7 @@ export function findSearches(root, files) {
     score += /embedding|vector|similarity|cosine|<=>|rpc\(/i.test(said) ? 3 : 0;
     score -= 2 * !/\bawait\b|\basync\b|Promise/.test(`${item.type} ${code.slice(Math.max(0, item.at - 8), item.from ?? item.at)} ${item.body}`);
     score += /hybrid/i.test(`${place} ${extra.owner ?? ""} ${item.name}`);
+    score -= 20 * isMaths(name, item.signature, item.type); // Never proposed, and still there for whoever names it.
     found.push({
       score, file, name: item.name, out: extra.out, owner: extra.owner ?? null, fixed: extra.fixed ?? false, ready: extra.ready ?? null,
       maker: extra.maker ?? null, build, buildArgs: extra.buildArgs ?? "", seen: (extra.owner ? builtAt.get(extra.owner) : calledAt.get(item.name))?.slice(0, 3) ?? [],
