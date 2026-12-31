@@ -21,7 +21,7 @@ From this directory in a clone, choose one of these commands.
 ```sh
 python ../ranked/ranked_diff.py before.jsonl after.jsonl --k 5
 uvx memora-checks@0.1.17 before.jsonl after.jsonl --k 5
-npx memora-checks@0.1.17 before.jsonl after.jsonl --k 5
+npx memora-checks@0.1.27 before.jsonl after.jsonl --k 5
 ```
 
 The standalone Python script works offline. The package runners may download the published CLI on first use.

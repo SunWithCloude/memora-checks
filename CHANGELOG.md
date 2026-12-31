@@ -6,12 +6,22 @@ Changes that can stop a command you already use are marked **Check this**.
 
 ## Unreleased
 
-On `main`, not yet in a package.
+Not yet in a package.
 
-- **npm:** the two changes of Python 0.1.18 that npm shares: a question now counts as worse when its source is found clearly less often in several runs, and `init` treats the Windows `NUL` device as "nobody is there to answer". Thanks @chaster987.
-- **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
-- **npm:** `memora-checks --version` prints the installed version, as Python already did. Thanks @epangar.
 - **`langchain-memora-checks`:** one expected source as plain text, as in Python 0.1.18. Thanks @ironutility1996-stack.
+
+## 0.1.27 (2026-12-31), npm only
+
+The fixes that Python already had since 0.1.17. Python stays at 0.1.26 and the GitHub Action does the same as before.
+
+- **npm:** `memora-checks init` no longer stops when your search refuses to return more results than it has documents, as `hnswlib-node` does. It asks for the most that the search accepts, in `init` and in every later run, so nothing has to be changed when documents are added or removed. When the search fails for another reason, the error is the same as before. `init` now announces up to 80 calls for the default 12 questions, not 70.
+- **npm:** a green check is no longer taken for more than it is. The last line of `run` says how many questions are confirmed and how many are drafts, whether something got worse without stopping the change, and when nothing could have stopped it.
+- **Check this, npm:** with several runs of each version, a question now counts as worse when its source is found clearly less often, not only when it goes from every run to none. This can stop a command that passed before. The details are in 0.1.18, below: the rule is the same. If both versions have fewer than 5 runs, or each has a single file, no verdict changes.
+- **npm:** `init` no longer proposes a formula, such as `cosineSimilarity(query, vectors)`, as your search. A setting such as `TELEMETRY_ENABLED=false` is written in the workflow instead of being listed as a secret.
+- **npm:** two new functions turn search results into cases: `elasticsearchToCases`, for Elasticsearch and OpenSearch, thanks @namanraii, and `weaviateToCases`, thanks @trydavidqix.
+- **npm:** `memora-checks --version` prints the installed version. Thanks @epangar.
+
+Only in Python and the GitHub Action: the comment on each pull request, questions watched for good, the history, the Radar, trying the install step before writing the workflow, and questions taken from your own tests as confirmed.
 
 ## 0.1.26 (2026-12-31)
 

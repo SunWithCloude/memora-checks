@@ -19,17 +19,17 @@ La política actual aparece en primer lugar, pero una revisión obsoleta llega a
 ## Instalar desde npm
 
 ```sh
-npm install --save-dev --ignore-scripts memora-checks@0.1.17
+npm install --save-dev --ignore-scripts memora-checks@0.1.27
 ```
 
-[npm 0.1.17](https://www.npmjs.com/package/memora-checks/v/0.1.17) incluye `init`, `run`, `seed`, comparaciones con salida en texto, JSON, CSV, HTML o Markdown, `--against` para varias versiones y adaptadores para resultados de Qdrant, Chroma, Pinecone, pgvector y LlamaIndex.TS.
+[npm 0.1.27](https://www.npmjs.com/package/memora-checks/v/0.1.27) incluye `init`, `run`, `seed`, comparaciones con salida en texto, JSON, CSV, HTML o Markdown, `--against` para varias versiones y adaptadores para resultados de Qdrant, Chroma, Pinecone, pgvector y LlamaIndex.TS.
 
 ## Ve qué preguntas perdieron su fuente
 
 `memora-checks` compara resultados ordenados, pregunta por pregunta. Funciona como el [comando de Python](https://github.com/danielfullsite/memora-checks/tree/main/python) e imprime el mismo informe.
 
 ```sh
-npx memora-checks@0.1.17 --demo
+npx memora-checks@0.1.27 --demo
 ```
 
 ```
@@ -43,14 +43,14 @@ La demo termina con **código 0**. Una pregunta gana su fuente y otra la pierde.
 **Prueba el [ejemplo de LanceDB con 300 preguntas](https://github.com/danielfullsite/memora-checks/tree/main/examples/lancedb-upgrade).** Ejecuta este comando en la carpeta que contiene los dos archivos JSONL del ejemplo.
 
 ```sh
-npx memora-checks@0.1.17 before.jsonl after.jsonl --k 5
+npx memora-checks@0.1.27 before.jsonl after.jsonl --k 5
 ```
 
 El **código 1** es el resultado esperado. Doce preguntas ganaron su fuente entre los cinco primeros resultados, ocho la perdieron y trece la conservaron en una posición inferior. Añade `--report-only` si solo quieres revisar los cambios.
 
 ## Configura tu proyecto
 
-Desde la carpeta de tu aplicación, ejecuta `npx memora-checks@0.1.17 init` con un índice local o de prueba. Cuando eliges una función de búsqueda, el comando la ejecuta varias veces. Si usa servicios externos, las consultas pueden salir de tu equipo y generar cargos. Revisa las preguntas y fuentes propuestas antes de incluirlas en Git. Usa `npx memora-checks@0.1.17 run` para repetir la comprobación.
+Desde la carpeta de tu aplicación, ejecuta `npx memora-checks@0.1.27 init` con un índice local o de prueba. Cuando eliges una función de búsqueda, el comando la ejecuta varias veces. Si usa servicios externos, las consultas pueden salir de tu equipo y generar cargos. Revisa las preguntas y fuentes propuestas antes de incluirlas en Git. Usa `npx memora-checks@0.1.27 run` para repetir la comprobación.
 
 También puedes registrar dos ejecuciones manualmente. Guarda la primera en `before.jsonl` y la segunda en `after.jsonl` con los mismos identificadores de fuente.
 
@@ -62,7 +62,7 @@ await record("after.jsonl", questions, async (question) => (await search(questio
 ```
 
 ```sh
-npx memora-checks@0.1.17 before.jsonl after.jsonl --k 5
+npx memora-checks@0.1.27 before.jsonl after.jsonl --k 5
 ```
 
 `--k` es cuántos resultados llegan a tu modelo. El comando sale con 0 cuando ninguna pregunta empeoró, 1 cuando más de `--max-lost` lo hicieron (por defecto 0) y 2 cuando no puede comparar. `--json` imprime la comparación completa. Cada línea de un archivo es `{"id", "relevant", "retrieved"}`, con un `group` opcional, o `abstain: true` para una pregunta que no debería devolver nada. Escribe los IDs mayores que 2^53 como texto.
@@ -70,7 +70,7 @@ npx memora-checks@0.1.17 before.jsonl after.jsonl --k 5
 ¿Tu archivo de resultados ya está en git? Compáralo consigo mismo en otro commit, sin guardar un segundo archivo:
 
 ```sh
-npx memora-checks@0.1.17 --baseline-from-git HEAD~1 results.jsonl --k 5
+npx memora-checks@0.1.27 --baseline-from-git HEAD~1 results.jsonl --k 5
 ```
 
 `load`, `compare`, `compareRuns` y `text` de `memora-checks/ranked` hacen lo mismo dentro de una prueba.
@@ -80,7 +80,7 @@ npx memora-checks@0.1.17 --baseline-from-git HEAD~1 results.jsonl --k 5
 ¿Ya guardas resultados por pregunta? Indica tus campos y omite la conversión. Funcionan tanto archivos JSON Lines como JSON, y los puntos acceden a campos anidados.
 
 ```sh
-npx memora-checks@0.1.17 before.json after.json --k 5 \
+npx memora-checks@0.1.27 before.json after.json --k 5 \
   --fields rows=results,id=query_id,relevant=gold,retrieved=hits.ids \
   --same dataset,index
 ```
@@ -94,10 +94,10 @@ Si solo guardas si cada pregunta fue un acierto, usa `hit` y omite `--k`: `--fie
 Coloca varias ejecuciones de cada versión en dos carpetas:
 
 ```sh
-npx memora-checks@0.1.17 runs/before runs/after --k 5
+npx memora-checks@0.1.27 runs/before runs/after --k 5
 ```
 
-Una pregunta cuenta como peor solo cuando todas las ejecuciones anteriores tenían su fuente y ninguna ejecución posterior la tiene. Lo que cambia entre ejecuciones de la misma versión se lista aparte.
+Una pregunta cuenta como peor cuando su fuente aparece claramente menos veces después: en todas las ejecuciones anteriores y en ninguna posterior, o con una caída que el azar casi no explica, como 6 de 6 antes y 2 de 6 después. Una caída menor aparece como `WEAKER` y no detiene la comprobación. Lo que cambia entre ejecuciones de la misma versión se lista aparte.
 
 ### Informar sin bloquear
 
@@ -108,16 +108,16 @@ Una pregunta cuenta como peor solo cuando todas las ejecuciones anteriores tení
 `--format html` escribe una sola página. Pruébalo en la carpeta con los dos [archivos del ejemplo de LanceDB](https://github.com/danielfullsite/memora-checks/tree/main/examples/lancedb-upgrade).
 
 ```sh
-npx memora-checks@0.1.17 before.jsonl after.jsonl --k 5 --format html --output report.html --report-only
+npx memora-checks@0.1.27 before.jsonl after.jsonl --k 5 --format html --output report.html --report-only
 ```
 
 Abre `report.html` en tu equipo. Los informes incluyen preguntas e identificadores de fuentes. Revísalos antes de compartirlos.
 
 `--format markdown` imprime una tabla que puedes pegar en un pull request. Con `--output report.md` la guarda en un archivo.
 
-Para comparar varias versiones contra una referencia, ejecuta `npx memora-checks@0.1.17 base.jsonl --against a.jsonl b.jsonl --k 5 --labels A,B`. El informe muestra las pérdidas comunes y las preguntas que perdió cada versión.
+Para comparar varias versiones contra una referencia, ejecuta `npx memora-checks@0.1.27 base.jsonl --against a.jsonl b.jsonl --k 5 --labels A,B`. El informe muestra las pérdidas comunes y las preguntas que perdió cada versión.
 
-Para seleccionar preguntas de un registro local, ejecuta `npx memora-checks@0.1.17 seed queries.jsonl --out questions.txt`. Por defecto selecciona hasta diez preguntas frecuentes y descarta las que solo aparecen una vez. Filtra algunos datos personales y claves, pero puede incluir nombres. Revisa el archivo antes de usar `init --questions questions.txt` en tu aplicación.
+Para seleccionar preguntas de un registro local, ejecuta `npx memora-checks@0.1.27 seed queries.jsonl --out questions.txt`. Por defecto selecciona hasta diez preguntas frecuentes y descarta las que solo aparecen una vez. Filtra algunos datos personales y claves, pero puede incluir nombres. Revisa el archivo antes de usar `init --questions questions.txt` en tu aplicación.
 
 ## Prueba una regresión conocida
 
@@ -240,6 +240,6 @@ Esta distribución independiente está bajo licencia Apache-2.0; consulta LICENS
 
 ## Privacidad del CLI / CLI privacy
 
-Checks 0.1.17 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.
+Checks 0.1.27 no transmite datos de uso ni crea un identificador incluso con MEMORA_TELEMETRY_URL configurada. Usa `--no-telemetry` o `MEMORA_TELEMETRY=0` para desactivar la medición. El aviso aparece en stderr. El SDK sigue siendo local.
 
-Checks 0.1.17 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
+Checks 0.1.27 does not transmit usage data or create an installation ID, even with MEMORA_TELEMETRY_URL set. Use `--no-telemetry` or `MEMORA_TELEMETRY=0` to opt out. The notice goes to stderr. SDK calls remain local.
